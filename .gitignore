@@ -1,0 +1,30 @@
+# 데이터셋/이미지 (git에 올리지 않음)
+#  - 예외: 시험지 정답 라벨·촬영 메타(텍스트, 작음)는 올림 — 2차 모델도 같은 시험지로 채점
+data/*
+!data/testset/
+data/testset/*
+!data/testset/white/
+data/testset/white/*
+!data/testset/white/labels/
+!data/testset/white/meta.jsonl
+!data/testset/white/data.yaml
+datasets/
+*.jpg
+*.jpeg
+*.png
+*.mp4
+
+# 학습 산출물
+runs/
+runs_testset/
+*.pt
+*.onnx
+*.engine
+*.trt
+
+# 환경
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
