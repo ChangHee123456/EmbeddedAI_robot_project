@@ -9,10 +9,10 @@ Jetson Nano (Python 3.6) YOLO11 TensorRT USB 카메라 실시간 객체 검출 &
 import argparse
 import os
 import signal
-import socket
 import sys
-import threading
 import time
+
+from collection_web import CollectionServer as MJPEGServer, PhotoCollector
 
 import cv2
 import numpy as np
@@ -49,58 +49,6 @@ COLORS = [
     (255, 255, 0),  # eraser - 청록
     (0, 255, 255),  # square - 노랑
 ]
-
-
-class MJPEGServer(object):
-    """Flask 없이 동작하는 가벼운 백그라운드 MJPEG 웹 스트리밍 서버 (CUDA 스레드 충돌 방지)."""
-
-    def __init__(self, port=5000):
-        self.jpg = None
-        self.lock = threading.Lock()
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.sock.bind(("0.0.0.0", port))
-        self.sock.listen(5)
-        t = threading.Thread(target=self._accept)
-        t.daemon = True
-        t.start()
-
-    def update(self, frame):
-        ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-        if ok:
-            with self.lock:
-                self.jpg = buf.tobytes()
-
-    def _accept(self):
-        while True:
-            try:
-                conn, _ = self.sock.accept()
-                t = threading.Thread(target=self._serve, args=(conn,))
-                t.daemon = True
-                t.start()
-            except Exception:
-                break
-
-    def _serve(self, conn):
-        try:
-            conn.recv(1024)
-            conn.sendall(
-                b"HTTP/1.0 200 OK\r\n"
-                b"Cache-Control: no-cache\r\n"
-                b"Content-Type: multipart/x-mixed-replace; boundary=frame\r\n\r\n"
-            )
-            while True:
-                with self.lock:
-                    jpg = self.jpg
-                if jpg is not None:
-                    conn.sendall(
-                        b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
-                    )
-                time.sleep(0.04)
-        except (BrokenPipeError, ConnectionResetError, OSError):
-            pass
-        finally:
-            conn.close()
 
 
 def letterbox(im, new_shape=(640, 640), color=(114, 114, 114)):
@@ -246,6 +194,7 @@ def main():
     p.add_argument("--iou", type=float, default=0.45, help="NMS IoU 임계값")
     p.add_argument("--port", type=int, default=5000, help="웹 스트리밍 포트")
     p.add_argument("--show", action="store_true", help="모니터 연결 시 OpenCV 창(imshow)도 함께 표시")
+    p.add_argument("--save-dir", default=os.path.expanduser("~/datasets/raw"), help="원본 사진 저장 폴더")
     args = p.parse_args()
 
     if not os.path.exists(args.engine):
@@ -267,53 +216,60 @@ def main():
         print("  sudo fuser -k /dev/video0")
         sys.exit(1)
 
-    server = MJPEGServer(port=args.port)
+    collector = PhotoCollector(args.save_dir)
+    server = MJPEGServer(port=args.port, collector=collector)
     print("[3/3] 준비 완료! 웹 브라우저에서 접속하세요: http://192.168.0.20:%d" % args.port)
     print("      종료하려면 Ctrl+C를 누르세요.")
 
     stop = {"flag": False}
     signal.signal(signal.SIGINT, lambda *_: stop.update(flag=True))
+    signal.signal(signal.SIGTERM, lambda *_: stop.update(flag=True))
 
     prev_t = time.time()
     fps = 0.0
-    while not stop["flag"]:
-        ok, frame = cap.read()
-        if not ok:
-            time.sleep(0.02)
-            continue
+    try:
+        while not stop["flag"]:
+            ok, frame = cap.read()
+            if not ok:
+                time.sleep(0.02)
+                continue
+    
+            collector.update(frame)  # Save the raw frame before drawing detection overlays.
+            t0 = time.time()
+            detections = detector.infer(frame, conf_thres=args.conf, iou_thres=args.iou)
+            infer_ms = (time.time() - t0) * 1000.0
+    
+            now = time.time()
+            fps = 0.9 * fps + 0.1 * (1.0 / max(now - prev_t, 1e-4))
+            prev_t = now
+    
+            # 검출 박스, 중심 좌표(cx, cy) 및 라벨 그리기
+            for (x1, y1, x2, y2), score, cid in detections:
+                cx = int((x1 + x2) / 2)
+                cy = int((y1 + y2) / 2)
+                color = COLORS[cid % len(COLORS)]
+                name = CLASSES[cid] if cid < len(CLASSES) else str(cid)
+                label = "%s %.2f [%d,%d]" % (name, score, cx, cy)
+                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+                cv2.circle(frame, (cx, cy), 4, (255, 0, 0), -1)
+                (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
+                cv2.rectangle(frame, (x1, max(0, y1 - th - 8)), (x1 + tw + 4, y1), color, -1)
+                cv2.putText(frame, label, (x1 + 2, max(th + 2, y1 - 4)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 2)
+    
+            status = "FPS: %.1f | TRT: %.1fms | Det: %d" % (fps, infer_ms, len(detections))
+            cv2.putText(frame, status, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+    
+            server.update(frame)
+            if args.show:
+                cv2.imshow("YOLO11 TensorRT", frame)
+                if cv2.waitKey(1) & 0xFF == ord("q"):
+                    break
+    
+    finally:
+        server.close()
+        cap.release()
 
-        t0 = time.time()
-        detections = detector.infer(frame, conf_thres=args.conf, iou_thres=args.iou)
-        infer_ms = (time.time() - t0) * 1000.0
-
-        now = time.time()
-        fps = 0.9 * fps + 0.1 * (1.0 / max(now - prev_t, 1e-4))
-        prev_t = now
-
-        # 검출 박스, 중심 좌표(cx, cy) 및 라벨 그리기
-        for (x1, y1, x2, y2), score, cid in detections:
-            cx = int((x1 + x2) / 2)
-            cy = int((y1 + y2) / 2)
-            color = COLORS[cid % len(COLORS)]
-            name = CLASSES[cid] if cid < len(CLASSES) else str(cid)
-            label = "%s %.2f [%d,%d]" % (name, score, cx, cy)
-            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-            cv2.circle(frame, (cx, cy), 4, (255, 0, 0), -1)
-            (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
-            cv2.rectangle(frame, (x1, max(0, y1 - th - 8)), (x1 + tw + 4, y1), color, -1)
-            cv2.putText(frame, label, (x1 + 2, max(th + 2, y1 - 4)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 2)
-
-        status = "FPS: %.1f | TRT: %.1fms | Det: %d" % (fps, infer_ms, len(detections))
-        cv2.putText(frame, status, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-
-        server.update(frame)
-        if args.show:
-            cv2.imshow("YOLO11 TensorRT", frame)
-            if cv2.waitKey(1) & 0xFF == ord("q"):
-                break
-
-    cap.release()
     if args.show:
         cv2.destroyAllWindows()
     print("\n[종료] 카메라를 해제했습니다.")
