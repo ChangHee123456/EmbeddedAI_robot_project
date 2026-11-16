@@ -8,6 +8,29 @@ data/testset/white/*
 !data/testset/white/labels/
 !data/testset/white/meta.jsonl
 !data/testset/white/data.yaml
+# 2차(11/16): 매트 시험지 2차 정답·메타, 데이터셋 장수 근거, 사람 판단 기록(drop/fix/pair)
+!data/testset/mat2/
+data/testset/mat2/*
+!data/testset/mat2/meta.jsonl
+!data/testset/mat2_eval/
+data/testset/mat2_eval/*
+!data/testset/mat2_eval/labels/
+!data/testset/mat2_eval/data.yaml
+!data/v2/
+data/v2/*
+!data/v2/counts.json
+!data/v2/data.yaml
+!data/collect/
+data/collect/*
+!data/collect/train2/
+data/collect/train2/*
+!data/collect/train2/drop.txt
+!data/collect/train3/
+data/collect/train3/*
+!data/collect/train3/fix.txt
+!data/collect/train3/pair.json
+!data/collect/train3/recover.json
+!data/collect/train3/meta.jsonl
 datasets/
 *.jpg
 *.jpeg
@@ -28,3 +51,6 @@ __pycache__/
 *.pyc
 .vscode/
 .idea/
+
+# 학습 진행 로그(진행 막대로 큼)
+runs_*.log

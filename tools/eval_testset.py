@@ -4,13 +4,14 @@
 - 세트: P0(물체 P0 7장 + 빈 배경 P0 3장) / ALL(물체 38장 + 빈 배경 19장) / OBJ(물체만)
 - ultralytics val → mAP@0.5, mAP@0.5:0.95, 클래스별 AP, 혼동행렬
 - conf 0.45(yolo_cam_web.py 기준) 예측 → IoU 0.5 클래스 일치로 P/R 직접 계산, 빈 배경 오탐 수
-사용: python tools/eval_testset.py [모델경로]
+사용: python tools/eval_testset.py [모델경로] [이름표]   예) runs_v2/v2/weights/best.onnx v2
 """
 import json, os, sys
 from ultralytics import YOLO
 R = os.path.abspath("data/testset/white")
 MODEL = sys.argv[1] if len(sys.argv) > 1 else "best.onnx"
-OUT = os.path.abspath("runs_testset")
+# 결과 폴더: 모델 이름표(두 번째 인자)가 있으면 runs_testset/<이름표>, 없으면 1차 결과 자리(runs_testset)
+OUT = os.path.abspath(os.path.join("runs_testset", sys.argv[2]) if len(sys.argv) > 2 else "runs_testset")
 NAMES = ["AA", "ball", "bita500", "cup", "defective", "eraser", "square"]
 OBJ = list(range(26, 41)) + list(range(46, 61)) + [66, 67, 68, 69, 70, 71, 72, 74]
 BG = list(range(6, 11)) + list(range(21, 26)) + list(range(75, 84))

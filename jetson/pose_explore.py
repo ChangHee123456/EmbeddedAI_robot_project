@@ -74,7 +74,10 @@ def go(pose, cur):
         cur[j] = move_joint(j, cur[j], pose[j])
     time.sleep(0.5)
     got = {j: read(j) for j in (1, 2, 3, 4)}
-    bad = [(j, pose[j], got[j]) for j in (1, 2, 3, 4) if got[j] is None or abs(got[j] - pose[j]) > TOL]
+    # 목표가 범위 끝(0/180)이면 살짝 넘어가 읽기 None 이 날 수 있음 -> 그 경우만 걸림으로 보지 않음
+    bad = [(j, pose[j], got[j]) for j in (1, 2, 3, 4)
+           if (got[j] is None and pose[j] not in (0, 180)) or (got[j] is not None and abs(got[j] - pose[j]) > TOL)]
+    got = {j: (pose[j] if got[j] is None else got[j]) for j in got}
     return got, bad
 
 

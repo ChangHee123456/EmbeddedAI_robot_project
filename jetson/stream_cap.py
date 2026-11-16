@@ -10,6 +10,12 @@
 - 안내 문구: /say?text=...
 - 저장: ~/work/vla/testset/{set}/images/NNN.jpg, 기록 ~/work/vla/testset/{set}/meta.jsonl
 - 모델 추론은 하지 않음 (수집 중 모델 결과를 보지 않기 위해)
+[2차 학습 수집용 추가]
+- 연속 저장: /rec?on=1&set=train2&tag=s01&items=pingpong&bg=mat&light=room  -> /rec?on=0 (저장 장수 반환)
+  INTERVAL초마다 저장, 직전 저장 사진과 거의 같으면(DIFF 미만) 건너뜀
+  저장: ~/work/vla/collect/{set}/images/{tag}_NNN.jpg, 기록 ~/work/vla/collect/{set}/meta.jsonl
+- 현재 자세 기록: /pose?p=P1
+- 폰 버튼: 화면의 [촬영 시작]/[건너뛰기]/[끝내기] -> /btn?b=go|skip|stop, collect.py 가 /btn_poll 로 받아감
 """
 import json
 import os
@@ -24,9 +30,47 @@ import numpy as np
 
 ROOT = os.path.expanduser("~/work/vla/testset")
 PORT = int(os.environ.get("PORT", "5000"))
+COLLECT = os.path.expanduser("~/work/vla/collect")
+INTERVAL = float(os.environ.get("INTERVAL", "1.2"))  # 순회(약 35초)당 약 15~20장
+DIFF = float(os.environ.get("DIFF", "2.0"))
 CENTER = (int(os.environ.get("CX", "310")), int(os.environ.get("CY", "255")))  # 연필 점 위치(픽셀)
 
-state = {"frame": None, "say": "준비 중", "last": "", "lock": threading.Lock()}
+state = {"frame": None, "say": "준비 중", "last": "", "lock": threading.Lock(),
+         "rec": None, "pose": "", "btn": ""}
+
+
+def rec_save(f):
+    r = state["rec"]
+    now = time.time()
+    if now - r["t"] < INTERVAL:
+        return
+    r["t"] = now
+    small = cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (64, 48)).astype(np.float32)
+    if r["prev"] is not None and float(np.mean(np.abs(small - r["prev"]))) < DIFF:
+        return
+    r["prev"] = small
+    d = os.path.join(COLLECT, r["set"])
+    name = "%s_%03d.jpg" % (r["tag"], r["n"])
+    cv2.imwrite(os.path.join(d, "images", name), f, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    r["n"] += 1
+    row = {"file": name, "tag": r["tag"], "items": r["items"], "bg": r["bg"], "light": r["light"],
+           "note": r["note"], "pose": state["pose"],
+           "brightness": round(float(np.mean(small)), 1), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+    with open(os.path.join(d, "meta.jsonl"), "a") as fo:
+        fo.write(json.dumps(row, ensure_ascii=False) + "\n")
+    state["last"] = "연속 저장 %s: %d장" % (r["tag"], r["n"])
+
+
+def rec_ctl(q):
+    g = lambda k, dv="": q.get(k, [dv])[0]
+    if g("on") == "1":
+        d = os.path.join(COLLECT, g("set", "train2"))
+        os.makedirs(os.path.join(d, "images"), exist_ok=True)
+        state["rec"] = {"set": g("set", "train2"), "tag": g("tag", "x"), "items": g("items"), "bg": g("bg"),
+                        "light": g("light"), "note": g("note"), "n": 0, "t": 0.0, "prev": None}
+        return {"ok": True}
+    r, state["rec"] = state["rec"], None
+    return {"ok": True, "saved": r["n"] if r else 0}
 
 
 def cam_loop():
@@ -39,6 +83,11 @@ def cam_loop():
         if ok:
             with state["lock"]:
                 state["frame"] = f
+            if state["rec"] is not None:
+                try:
+                    rec_save(f)
+                except Exception as e:
+                    state["last"] = "저장 오류: %s" % e
         else:
             time.sleep(0.05)
 
@@ -99,9 +148,14 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>시험지 촬�
 <style>body{background:#111;color:#eee;font-family:sans-serif;text-align:center;margin:0;padding:12px}
 #say{font-size:28px;font-weight:bold;color:#ffd84d;margin:8px}#last{color:#8fd;margin:4px}
 img{max-width:100%%;border:2px solid #444}</style></head><body>
-<div id="say"></div><div id="last"></div><img src="/stream">
+<div id="say"></div><div id="last"></div>
+<div style="margin:8px"><button onclick="b('go')" style="font-size:24px;padding:10px 22px;background:#2a7;color:#fff;border:0;border-radius:8px">촬영 시작</button>
+<button onclick="b('skip')" style="font-size:18px;padding:10px 14px">건너뛰기</button>
+<button onclick="b('stop')" style="font-size:18px;padding:10px 14px">끝내기</button></div>
+<img src="/stream">
 <p style="color:#999">빨간 십자 = 연필 점(기준점), 주황 선 = 3x3 안내선 (저장 사진에는 안 들어감)</p>
 <script>
+function b(x){fetch('/btn?b='+x)}
 async function poll(){try{const r=await fetch('/state');const j=await r.json();
 document.getElementById('say').textContent=j.say;document.getElementById('last').textContent=j.last;}catch(e){}
 setTimeout(poll,700)}poll();
@@ -149,6 +203,17 @@ class H(BaseHTTPRequestHandler):
         elif u.path == "/say":
             state["say"] = q.get("text", [""])[0]
             self._json({"ok": True})
+        elif u.path == "/rec":
+            self._json(rec_ctl(q))
+        elif u.path == "/pose":
+            state["pose"] = q.get("p", [""])[0]
+            self._json({"ok": True})
+        elif u.path == "/btn":
+            state["btn"] = q.get("b", [""])[0]
+            self._json({"ok": True})
+        elif u.path == "/btn_poll":
+            v, state["btn"] = state["btn"], ""
+            self._json({"b": v})
         elif u.path == "/snap":
             self._json(snap(q))
         elif u.path == "/drop":

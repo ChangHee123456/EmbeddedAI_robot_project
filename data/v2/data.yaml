@@ -1,0 +1,5 @@
+path: C:/Users/js033/EmbeddedAI_robot_project/data/v2
+train: images/train
+val: images/val
+test: images/test
+names: ['AA', 'ball', 'bita500', 'cup', 'defective', 'eraser', 'square']
