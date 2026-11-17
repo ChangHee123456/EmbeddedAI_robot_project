@@ -1,0 +1,16 @@
+# 사진번호 코드 (촬영 순서 착오 정정: 000~012는 뚜껑 연 상태로 촬영, 사진에서 열린 병목 확인)
+000 vita_a_nocap
+001 vita_a_nocap
+002 vita_a_nocap
+004 vita_a_nocap
+005 vita_a_nocap
+006 vita_a_nocap
+007 vita_a_nocap
+008 vita_a_nocap
+009 vita_a_nocap
+010 vita_a_nocap
+012 vita_b_nocap
+003 drop  # 병목이 화면 아래 끝에 잘림
+011 drop  # 병목이 화면 오른쪽 위 끝에 잘림
+071 drop  # 손이 화면에 있음
+073 drop  # 두 공 모두 찌그러진 면이 안 보여 구분 불가
