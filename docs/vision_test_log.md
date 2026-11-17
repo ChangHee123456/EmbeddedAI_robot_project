@@ -3,7 +3,7 @@
 적응멀티모달인공지능과정 **DOFBOT 로봇 팔 제어 프로젝트**의 **L1 비전 파이프라인**으로, 사전 학습된 **`yolo11n.pt` 가중치를 활용한 전이 학습(Transfer Learning)** 으로 커스텀 객체 7종(381장)을 학습하고 **ONNX(`opset=12`) → TensorRT(`best.engine`)** 경량화 변환을 거쳐 **Jetson Nano USB 카메라 실시간 웹 스트리밍(`http://192.168.0.20:5000`)** 및 **그리퍼 파지용 중심 좌표 `(cx, cy)` 추출**을 구현한 저장소입니다.
 
 > 💡 **팀원들을 위한 쉬운 개념 설명(전이 학습 원리 포함), 학습 결과 해석, 그리고 '흰 배경 촬영 문제점 및 해결 가이드'는 [`docs/TEAM_GUIDE.md`](./docs/TEAM_GUIDE.md)를 확인해 주세요!**
-> 📦 **전체 소스코드(`yolo_cam_web.py`, `train_and_export.py`), ONNX 모델(`best.onnx`), 데이터셋 압축본은 [`changhee` 브랜치](https://github.com/ChangHee123456/EmbeddedAI_robot_project/tree/changhee)에 보관되어 있습니다.**
+> 📦 **전체 소스코드(`yolo_cam_web.py`, `train_and_export.py`), ONNX 모델(`best.onnx`), 데이터셋 압축본은 [`minjeong` 브랜치](https://github.com/ChangHee123456/EmbeddedAI_robot_project/tree/minjeong)에 보관되어 있습니다.**
 
 ---
 
