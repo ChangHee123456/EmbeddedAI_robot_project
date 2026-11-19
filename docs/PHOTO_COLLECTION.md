@@ -48,7 +48,10 @@ Nano에서 문법 검사와 합성 영상 기반 HTTP/저장 테스트를 통과
 실제 카메라 사진 저장과 브라우저 버튼 조작 검증은 아직 완료하지 않았습니다.
 
 ## Nano 적용 위치
-기존 /home/nano/yolo_cam_web.py와 cam_web2.py는 보존하고,
 작업본은 /home/nano/hyeseong_collection/에 배치했습니다.
-서버 로그는 해당 폴더의 server.log입니다.
+2026-11-19에는 기존 실행 경로에서도 수집 버튼이 나오도록
+/home/nano/yolo_cam_web.py와 /home/nano/collection_web.py에 반영했습니다.
+이전 영상 전용 파일은 /home/nano/yolo_cam_web.py.before_collection_20261119_162715에 백업했습니다.
+cam_web2.py는 변경하지 않았습니다. 실행 중인 모델 경로는 /home/nano/best.engine입니다.
+localhost:8765 SSH 연결에서 수집 시작·중지 버튼과 영상 응답, 수집 중지 상태를 확인했습니다.
 현재 실행 여부는 접속 후 다시 확인해야 합니다.
