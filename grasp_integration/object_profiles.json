@@ -37,6 +37,15 @@
       "target_policy": "explicit_grasp_height",
       "destination": null
     },
+    "eraser": {
+      "pose": "upright",
+      "measured_height_mm": null,
+      "grasp_height_from_surface_mm": 20,
+      "grasp_height_source": "user_specified_upright_2026-11-19",
+      "width_at_grasp_height_mm": null,
+      "target_policy": "explicit_grasp_height",
+      "destination": null
+    },
     "square": {
       "pose": "upright",
       "measured_height_mm": null,

@@ -16,11 +16,11 @@ class GeometryTests(unittest.TestCase):
             profile_grasp_z(profiles, "bita500", "upright")
         profiles["surface_z_base_mm"] = 10
         for name, height in (("bita500", 65), ("cup", 35), ("AA", 25),
-                             ("ball", 20), ("square", 15)):
+                             ("ball", 20), ("square", 15), ("eraser", 20)):
             self.assertEqual(profile_grasp_z(profiles, name, "upright"), 10 + height)
             with self.assertRaises(ValueError):
                 profile_grasp_z(profiles, name, "lying")
-        for name in ("defective", "eraser", "unknown"):
+        for name in ("defective", "unknown"):
             with self.assertRaises(ValueError):
                 profile_grasp_z(profiles, name, "upright")
         self.assertEqual(profile_grasp_z(profiles, "vita500", "upright"), 75)
