@@ -1,0 +1,18 @@
+{
+  "unit": "mm",
+  "coordinate_frame": "robot_base",
+  "observation_pose_id": null,
+  "camera_fixed_during_samples": false,
+  "image_size_px": null,
+  "pixel_convention": "raw",
+  "reference_plane_z_base_mm": null,
+  "max_check_error_mm": null,
+  "points": [
+    {"id": "P0", "role": "fit", "pixel_uv": null, "base_xy_mm": null},
+    {"id": "P1", "role": "fit", "pixel_uv": null, "base_xy_mm": null},
+    {"id": "P2", "role": "fit", "pixel_uv": null, "base_xy_mm": null},
+    {"id": "P3", "role": "fit", "pixel_uv": null, "base_xy_mm": null},
+    {"id": "V0", "role": "check", "pixel_uv": null, "base_xy_mm": null},
+    {"id": "V1", "role": "check", "pixel_uv": null, "base_xy_mm": null}
+  ]
+}
