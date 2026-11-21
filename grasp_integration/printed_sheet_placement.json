@@ -1,13 +1,13 @@
 {
   "unit": "mm",
-  "near_edge_x_mm": 200,
+  "near_edge_x_mm": 250,
   "near_edge_center_y_mm": 0,
   "yaw_deg": 0,
   "placement_verified": false,
   "print_scale_verified": false,
-  "distance_source": "user_estimate_2026-11-21",
+  "distance_source": "user_reported_250mm_2026-11-21",
   "provenance": {
-    "near_edge_x_mm": "User said the near sheet edge seems about 20 cm from the base; this is an estimate, not a confirmed measurement.",
+    "near_edge_x_mm": "User updated the current sheet distance to 250 mm, replacing the earlier approximate 200 mm. Base-axis reference and physical measurement have not been independently verified.",
     "near_edge_center_y_mm": "Assumed: sheet remains centered on the robot forward axis; not measured.",
     "yaw_deg": "Assumed: the near edge stays perpendicular to robot +X and the sheet extends forward; not measured.",
     "print_scale": "Original landscape calib_sheet_A4.pdf at nominal 100 percent size; actual printed scale has not been measured."
