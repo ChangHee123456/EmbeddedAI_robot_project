@@ -1,0 +1,64 @@
+{
+  "operation": "guarded_open_gripper_descent_stage_1",
+  "date_local": "2026-11-21",
+  "previous_execution": "cube-hover-execution-20261121_154915.json",
+  "operator_before": {
+    "xy_alignment": "directly above cube",
+    "gap_gripper_tip_to_object_top_mm": 45,
+    "object_height_mm": 30,
+    "derived_gripper_tip_height_from_table_mm": 75,
+    "measurement_is_contact_center": false
+  },
+  "start_read_servo_angles_deg": [
+    92,
+    54,
+    57,
+    16,
+    90,
+    30
+  ],
+  "requested_descent_mm": 10,
+  "commanded_servo_angles_deg": [
+    92,
+    57,
+    45,
+    25,
+    90,
+    30
+  ],
+  "final_read_servo_angles_deg": [
+    92,
+    54,
+    45,
+    25,
+    90,
+    30
+  ],
+  "final_read_repeated": true,
+  "model_before_tcp_tabletop_xyz_mm": [
+    240.24356179319403,
+    8.38949004325658,
+    72.97709569480685
+  ],
+  "model_commanded_tcp_tabletop_xyz_mm": [
+    240.3612163615889,
+    8.393598631319149,
+    62.96859322954404
+  ],
+  "model_final_tcp_tabletop_xyz_mm": [
+    236.63040211764175,
+    8.263315727089742,
+    50.470514627089614
+  ],
+  "motion_executed": true,
+  "grasp_executed": false,
+  "lift_executed": false,
+  "status": "holding_position_waiting_for_physical_gap_check",
+  "notes": [
+    "Six interpolation steps, at most two degrees per joint per step; gripper held at 30 degrees.",
+    "Joint 2 readback was 54 degrees versus command 57 degrees. Existing actuator tolerance accepted this, but Cartesian model indicates greater descent than requested.",
+    "No further descent or closure issued. Physical tip gap must be checked before continuing.",
+    "Model values are predictions using reported geometry, not physical height measurements.",
+    "Do not reuse observation homography after camera movement."
+  ]
+}
