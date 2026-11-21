@@ -1,0 +1,75 @@
+{
+  "operation": "operator_requested_forward_and_down_alignment_stage1",
+  "date_local": "2026-11-21",
+  "operator_request": {
+    "forward_mm": 10,
+    "down_mm": 25,
+    "direction": "away from robot body"
+  },
+  "start_read_servo_angles_deg": [
+    92,
+    44,
+    42,
+    47,
+    90,
+    30
+  ],
+  "start_model_tcp_tabletop_xyz_mm": [
+    271.659583883382,
+    9.486561709015689,
+    40.81591883518476
+  ],
+  "full_requested_target_model_xyz_mm": [
+    281.659583883382,
+    9.486561709015689,
+    15.81591883518476
+  ],
+  "executed_stage_requested_delta_xyz_mm": [
+    10,
+    0,
+    -10
+  ],
+  "remaining_requested_descent_mm": 15,
+  "remaining_descent_executed": false,
+  "remaining_descent_reason": "Full relative descent would go below the previously requested 25mm contact-center height; stop for physical verification.",
+  "commanded_servo_angles_deg": [
+    92,
+    33,
+    55,
+    45,
+    90,
+    30
+  ],
+  "helper_final_read_servo_angles_deg": [
+    92,
+    33,
+    54,
+    46,
+    90,
+    30
+  ],
+  "subsequent_read_servo_angles_deg": [
+    92,
+    32,
+    54,
+    46,
+    90,
+    30
+  ],
+  "final_model_tcp_tabletop_xyz_mm": [
+    279.87318643358566,
+    9.773387030368182,
+    24.926970351315305
+  ],
+  "motion_executed": true,
+  "grasp_executed": false,
+  "lift_executed": false,
+  "status": "holding_open_at_modeled_25mm_waiting_for_physical_contact_alignment",
+  "notes": [
+    "Seven interpolation steps, at most two degrees per joint per step; gripper held at 30 degrees.",
+    "Readback differed 1 degree at joint 2 between reads; joint 3 and 4 differed 1 degree from commanded.",
+    "Model predicts 8.21mm forward and 15.89mm downward displacement; physical values are not yet measured.",
+    "Contact-center tabletop height is a kinematic prediction, not verified by camera or physical measurement.",
+    "No remaining descent, closure, lift, or return issued."
+  ]
+}
