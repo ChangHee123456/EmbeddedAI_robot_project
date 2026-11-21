@@ -1,0 +1,22 @@
+{
+  "unit": "mm",
+  "near_edge_x_mm": 200,
+  "near_edge_center_y_mm": 0,
+  "yaw_deg": 0,
+  "placement_verified": false,
+  "print_scale_verified": false,
+  "distance_source": "user_estimate_2026-11-21",
+  "provenance": {
+    "near_edge_x_mm": "User said the near sheet edge seems about 20 cm from the base; this is an estimate, not a confirmed measurement.",
+    "near_edge_center_y_mm": "Assumed: sheet remains centered on the robot forward axis; not measured.",
+    "yaw_deg": "Assumed: the near edge stays perpendicular to robot +X and the sheet extends forward; not measured.",
+    "print_scale": "Original landscape calib_sheet_A4.pdf at nominal 100 percent size; actual printed scale has not been measured."
+  },
+  "assumptions": [
+    "Distances use the robot base rotation-axis origin projected onto the worktable, not the front of the robot housing.",
+    "Robot-base +X is forward, +Y is left, and the near-edge center is at (near_edge_x_mm, near_edge_center_y_mm).",
+    "The sheet is flat in one plane and its position remains fixed during image sampling.",
+    "Marker coordinates use the unscaled original landscape PDF geometry; print scale must be checked separately.",
+    "These estimated coordinates do not verify camera calibration, gripper offsets, reachability, or grasp motion."
+  ]
+}

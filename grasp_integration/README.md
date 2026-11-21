@@ -2,6 +2,30 @@
 
 현재 단계는 **실측값 입력 전, 좌표 계산 모듈 준비**입니다. 실제 카메라의 좌표 보정, 집게 중심점 보정, 역기구학 검증 및 파지·분류 동작은 아직 완료하지 않았습니다.
 
+## 인쇄한 A4를 약 20cm에 둔 경우
+
+사용자 설명(2026-11-21)에 따라 `printed_sheet_placement.json`에 가까운 종이변의 X를 **200mm 추정값**으로 기록했습니다. 기준은 작업대 위로 투영한 로봇 베이스 **회전축 중심**입니다. 로봇 정면은 +X, 왼쪽은 +Y이며, 현재 Y=0·회전각=0은 종이가 정면 중앙에 똑바로 놓였다는 미검증 가정입니다. 종이 배치·실제 인쇄 배율의 검증 플래그는 모두 false입니다.
+
+`printed_sheet.py`는 원본 가로 `calib_sheet_A4.pdf`의 배치로부터 마커 중심을 계산합니다. 100mm에서 200mm로 정면 이동한 경우에만 원본 X에 100mm를 더한 결과가 됩니다.
+
+| 마커 ID | X (mm) | Y (mm) |
+| --- | --- | --- |
+| 0 | 227 | 86.5 |
+| 1 | 383 | 86.5 |
+| 2 | 383 | -86.5 |
+| 3 | 227 | -86.5 |
+
+실제 거리·좌우 위치·종이 방향을 측정하여 JSON을 수정한 뒤, **현재 관측 자세에서 새로 촬영한 저장 영상**으로 보정값을 계산합니다. 원본 `calib_homography.py`를 카메라 모드로 실행하면 LOOK 자세를 명령하므로 현재 구도를 유지해야 할 때 그대로 실행하지 않습니다. 아래 도구는 저장된 사진만 읽습니다. `--pose-id`에는 촬영 당시 기록한 관측 자세의 식별자를 넣습니다.
+
+```bash
+python3 calibrate_printed_sheet.py frame.jpg --placement printed_sheet_placement.json --pose-id recorded-pose-id --output plane-estimate.json
+python3 -m unittest test_printed_sheet test_calibrate_printed_sheet
+```
+
+`calibrate_printed_sheet.py`는 중복 없이 네 마커가 전부 여백을 두고 보일 때만 평면 변환 초안을 새 JSON에 저장합니다. 추정 로봇 좌표는 `coordinate_frame=robot_base_estimate`, 변환 키는 `H_pixel_to_estimated_base_plane_mm`로 구분합니다. 기존 `H.npy`나 `object_profiles.json`에 적용하지 않으며 `validated=false`, `planning_only=true`, 독립 검증점 없음, 작업대 Z와 카메라 광학 중심 미측정 상태를 유지합니다. 네 맞춤점의 작은 계산 잔차는 실제 좌표 정확도를 증명하지 않습니다.
+
+이 변환에는 새 종이 위치가 이미 반영되므로 결과 좌표에 이동량을 다시 더하지 않습니다. 카메라 자세가 바뀌면 같은 H를 새 영상에 재사용하지 않습니다. 마커 자체는 팔이 닿지 않는 곳에 있어도 되지만, 잡을 물체는 검증한 도달 범위 안에 놓아야 합니다. 예를 들어 이 배치의 먼 마커 X=383mm는 원본 구동 코드의 X 상한 300mm 밖입니다. 이 상한을 자동으로 풀지 않습니다. 독립 검증점, 물체 이미지 기준점의 높이 보정, 집게 접촉 중심 보정과 경로 검증은 별도로 진행합니다.
+
 A4가 없어도 자·줄자로 실측한 점을 이용할 수 있습니다. [종이 없는 보정 절차와 정상·불량 분류](PAPERLESS_CALIBRATION.md)에 입력 양식, 실행 방법과 남은 실측 항목을 정리했습니다. `calibrate_plane.py`는 카메라나 팔을 열지 않고 평면 보정 초안을 계산하며, `sorting_rules.py`는 검출 라벨의 정상·불량 목적지만 구분합니다.
 
 ## 관측 자세 시험
