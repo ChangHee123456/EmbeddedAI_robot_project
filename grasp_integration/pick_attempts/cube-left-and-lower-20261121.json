@@ -1,0 +1,115 @@
+{
+  "operation": "robot_left_100mm_then_lower_toward_table",
+  "date_local": "2026-11-21",
+  "operator_request": {
+    "robot_left_mm": 100,
+    "lower_to_worktable": true
+  },
+  "direction_resolution": "Latest operator correction: robot-frame left, positive Y; supersedes earlier viewer-frame left. No negative-Y motion was issued.",
+  "lateral": {
+    "start": [
+      92,
+      50,
+      68,
+      23,
+      90,
+      129
+    ],
+    "command": [
+      112,
+      42,
+      72,
+      32,
+      90,
+      129
+    ],
+    "final": [
+      111,
+      41,
+      70,
+      31,
+      90,
+      129
+    ],
+    "start_xyz": [
+      273.8979412791506,
+      9.564726871673471,
+      110.79162678974922
+    ],
+    "final_xyz": [
+      270.36196963280634,
+      103.78223658337158,
+      95.06959485981658
+    ],
+    "steps": 10,
+    "robot_left_positive_y": true
+  },
+  "descent": {
+    "requested_intermediate_contact_height_mm": 60,
+    "start_read_servo_angles_deg": [
+      111,
+      41,
+      70,
+      31,
+      90,
+      129
+    ],
+    "commanded_servo_angles_deg": [
+      111,
+      46,
+      37,
+      59,
+      90,
+      129
+    ],
+    "steps": 17,
+    "helper_final_read_servo_angles_deg": [
+      111,
+      41,
+      37,
+      59,
+      89,
+      129
+    ],
+    "subsequent_read_servo_angles_deg": [
+      111,
+      41,
+      37,
+      59,
+      90,
+      129
+    ],
+    "final_model_tcp_tabletop_xyz_mm": [
+      263.7592692195617,
+      101.2476973606135,
+      35.5493185557375
+    ],
+    "final_feedback_passed": false,
+    "reason": "Joint 2 read 41 versus commanded 46, exceeding 3 degree final tolerance."
+  },
+  "motion_executed": true,
+  "gripper_held_deg": 129,
+  "release_executed": true,
+  "physical_table_contact_verified": true,
+  "status": "operator_confirmed_table_contact_released_then_returned_default",
+  "notes": [
+    "Slow interpolation at most two degrees per joint per command.",
+    "Model predicts overall Y displacement about 91.68mm; physical translation is unmeasured.",
+    "Model contact center height about 35.55mm; cube bottom height cannot be treated as physically measured.",
+    "No negative-Y move, additional descent after feedback failure, release, or automatic recovery issued.",
+    "Release occurred in the next task after operator confirmed table contact; previous no-release note describes the preceding descent stage."
+  ],
+  "operator_table_contact_report": "닿았어",
+  "release_result": {
+    "servo6_command_deg": 30,
+    "duration_ms": 1500,
+    "final_read_servo_angles_deg": [
+      111,
+      41,
+      37,
+      59,
+      90,
+      30
+    ]
+  }
+}
