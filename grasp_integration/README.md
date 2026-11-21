@@ -68,7 +68,7 @@ python3 inspect_printed_markers.py frame.jpg --annotated frame-markers.jpg
 | 종이컵 | `cup` | 35mm (3.5cm) |
 | 배터리 | `AA` | 25mm (2.5cm) |
 | 탁구공 | `ball` | 20mm (2cm) |
-| 큐브블럭 | `square` | 15mm (1.5cm) |
+| 큐브블럭 | `square` | 25mm (2.5cm), 2026-11-21 수정 |
 | 지우개 | `eraser` | 20mm (2cm) |
 
 `profile_grasp_z(profiles, class_name, pose="upright")`는 설정의 높이에 작업대의 로봇 기준 Z를 더합니다. 작업대 Z 미측정, 지원하지 않는 클래스, 확인되지 않은 자세는 거부합니다. 배터리는 현재 검출기의 `AA` 클래스에 대응하며 실제 배터리 종류가 다르면 별도 프로필이 필요합니다. 이 함수는 6종의 Z만 계산하며 XY, TCP, 경로 또는 모터 명령을 생성하지 않습니다. `upright_target()`의 병·컵 전용 XY 모델을 공·블럭·지우개에 그대로 적용하지 않습니다.
@@ -79,11 +79,19 @@ python3 inspect_printed_markers.py frame.jpg --annotated frame-markers.jpg
 
 작업대와 로봇의 좌표 원점 높이가 다르면 그 차이도 포함해야 합니다. `Z목표 = 작업대의 로봇 기준 Z + 지정 파지 높이`입니다. 실습 파일의 비타500 128mm, 컵 56mm, 카메라 위치, 박스 위치, 관측 자세는 이 팀에서 검증한 값이 아니므로 가져와 사용하지 않습니다.
 
-사용자 실측 보고(2026-11-21): **2번 관절의 회전축 중심에서 작업대까지 수직 높이 128mm**를 `vertical_geometry.joint2_axis_height_from_surface_mm`에 기록했습니다. 이것은 물체 높이나 파지 높이가 아닙니다. 작업대를 Z=0으로 정의한 모델에서는 2번축이 Z=128mm이고, 2번축을 Z=0으로 정의하면 작업대가 Z=-128mm입니다. 후자의 기준에서 square의 15mm 파지 높이는 `15 - 128 = -113mm`입니다. 이 값을 작업대 기준 Z를 받는 구동 함수에 그대로 전달하면 안 됩니다. 기존 robot_base의 Z 원점과 작업대 관계가 확정된 것은 아니므로 `surface_z_base_mm`는 null을 유지합니다.
+사용자 실측 보고(2026-11-21): **2번 관절의 회전축 중심에서 작업대까지 수직 높이 128mm**를 `vertical_geometry.joint2_axis_height_from_surface_mm`에 기록했습니다. 이것은 물체 높이나 파지 높이가 아닙니다. 작업대를 Z=0으로 정의한 모델에서는 2번축이 Z=128mm이고, 2번축을 Z=0으로 정의하면 작업대가 Z=-128mm입니다. 후자의 기준에서 square의 새 25mm 파지 높이는 `25 - 128 = -103mm`입니다. 이 값을 작업대 기준 Z를 받는 구동 함수에 그대로 전달하면 안 됩니다. 기존 robot_base의 Z 원점과 작업대 관계가 확정된 것은 아니므로 `surface_z_base_mm`는 null을 유지합니다.
 
-나노의 팀원 구동 코드 `/home/nano/work/move_xyz.py`에는 `Z_BASE=110mm`, `L3=170mm`가 적혀 있었습니다. 보고된 128mm는 전자와 18mm 차이가 있으며, 후자는 4번축부터 실제 집게 접촉 중심까지의 실측 확인이 필요합니다. 현재 단계에서는 팀원 파일이나 실제 구동에 자동 적용하지 않았습니다.
+나노의 팀원 구동 코드 `/home/nano/work/move_xyz.py`에는 `Z_BASE=110mm`, `L3=170mm`가 적혀 있었습니다. 사용자는 2번축 높이를 128mm, **4번축 중심부터 집게 접촉 중심까지를 190mm**로 보고했습니다. 각각 기존 코드보다 18mm, 20mm 큽니다. square의 **전체 높이 30mm, 파지할 부분 폭 30mm, 파지 높이 25mm**도 기록했으며 이전 15mm 파지 높이를 대체합니다. 기록은 `object_profiles.json`에 보관하며, 팀원 파일이나 실제 구동에 자동 적용하지 않았습니다.
 
-사용자는 현재 화면의 빨간 물체를 `square`로 식별했습니다. 기하 프로필은 square의 **15mm**를 사용하고, 영상의 `defective` 품질 판정과는 구분합니다. main 브랜치의 [2차 검증 문서](https://github.com/ChangHee123456/EmbeddedAI_robot_project/blob/main/docs/vision_2nd_model_validation.md)는 빨강 큐브를 얼룩 큐브 대신 불량품으로 쓰고, 노랑 큐브를 정상 square로 쓰는 팀 기준을 명시합니다. 따라서 사용자 형상 확인을 이유로 빨강 큐브의 품질을 정상으로 바꾸지 않습니다. 전체 높이·폭 및 집게 접촉 중심 보정은 별도로 필요합니다. Hyeseong·main·changhee·minjeong 브랜치의 파일 목록과 관련 문서를 확인했지만, 이 물체의 전체 높이/폭 또는 실제 집게 접촉 중심 거리의 실측 기록은 찾지 못했습니다.
+사용자는 현재 화면의 빨간 물체를 `square`로 식별했습니다. 기하 프로필은 수정된 **25mm** 파지 높이를 사용하고, 영상의 `defective` 품질 판정과는 구분합니다. main 브랜치의 [2차 검증 문서](https://github.com/ChangHee123456/EmbeddedAI_robot_project/blob/main/docs/vision_2nd_model_validation.md)는 빨강 큐브를 얼룩 큐브 대신 불량품으로 쓰고, 노랑 큐브를 정상 square로 쓰는 팀 기준을 명시합니다. 따라서 사용자 형상 확인을 이유로 빨강 큐브의 품질을 정상으로 바꾸지 않습니다. 네 브랜치에서 찾지 못했던 치수는 이후 사용자가 보고한 높이 30mm·폭 30mm·접촉 중심 거리 190mm로 보완했습니다. 별도 위치 검증과 집게 보정 완료를 뜻하지는 않습니다.
+
+`tabletop_kinematics.py`는 위 높이/접촉 길이와 제공 실습의 공칭 링크 82.85mm 두 개를 사용한 **계산 전용** 모델입니다. 작업대 Z=0 프레임을 명시하고, 기존 X 0~300mm·Y -260~260mm·Z 5~300mm 범위와 IK 관절 여유 3도를 유지합니다. 같은 pitch로 열린 집게의 접근·하강 후보를 구하고, 정수 서보 각도의 근방에서 2mm 이내 모델 오차를 찾습니다. 보간 접근 경로의 링크 끝점과 접촉 중심 높이를 검사하지만, 팔/카메라 전체 형상의 충돌이나 실제 TCP 정확도를 검증하지는 않습니다. 하드웨어를 열거나 명령을 보내지 않습니다.
+
+첫 파지 계산 기록은 [cube-20261121_153643.json](pick_attempts/cube-20261121_153643.json)에 있습니다. YOLO 박스 중심 대신 작업대에 닿는 앞쪽 아래 변을 원본 영상에서 선택했고, 30×30mm 정사각 바닥을 가정하여 중심을 계산했습니다. 투영한 변은 30.47mm로 보고된 폭 30mm와 가깝지만 독립적인 절대 위치 검증은 아닙니다. 추정 중심 X=305.32mm는 기존 X 상한 300mm 밖이므로 실제 이동을 하지 않았습니다. 큐브만 로봇 쪽으로 약 50mm 옮긴 뒤 새 사진에서 재계산해야 합니다. 모델 테스트의 가상 X=250mm 목표를 실제 큐브 위치로 사용하지 않습니다.
+
+```bash
+python3 -m unittest test_grasp_targets test_tabletop_kinematics
+```
 
 `object_profiles.json`의 null 항목에 실제 값을 넣습니다. 아직 목적지와 로봇 보정값은 정해지지 않았습니다.
 

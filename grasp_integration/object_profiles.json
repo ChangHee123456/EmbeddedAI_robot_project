@@ -48,10 +48,10 @@
     },
     "square": {
       "pose": "upright",
-      "measured_height_mm": null,
-      "grasp_height_from_surface_mm": 15,
-      "grasp_height_source": "user_specified_upright_2026-11-19",
-      "width_at_grasp_height_mm": null,
+      "measured_height_mm": 30,
+      "grasp_height_from_surface_mm": 25,
+      "grasp_height_source": "user_updated_upright_2026-11-21",
+      "width_at_grasp_height_mm": 30,
       "target_policy": "explicit_grasp_height",
       "destination": null
     }
@@ -62,7 +62,9 @@
     "source": "user_reported_2026-11-21",
     "measurement_interpretation": "Vertical distance from the center of joint 2 rotation axis to the worktable surface.",
     "independently_verified": false,
-    "applied_to_motion": false
+    "applied_to_motion": false,
+    "joint4_axis_to_jaw_contact_center_mm": 190,
+    "joint4_to_contact_source": "user_reported_2026-11-21"
   },
   "camera_mount": "on_robot_arm",
   "calibration": {
