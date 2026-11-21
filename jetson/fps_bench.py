@@ -39,7 +39,7 @@ def read_temps():
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--engine", default=os.path.expanduser("~/best.engine"))
+    p.add_argument("--engine", default=os.path.expanduser("~/work/vla/v3/v3.engine"))
     p.add_argument("--seconds", type=float, default=60)
     p.add_argument("--warmup", type=float, default=5)
     p.add_argument("--stream", action="store_true")
