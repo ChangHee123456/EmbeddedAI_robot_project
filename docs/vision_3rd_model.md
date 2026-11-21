@@ -53,13 +53,14 @@ scp models/vision_v3.onnx nano:~/work/vla/v3/vision_v3.onnx
 mkdir -p ~/work/vla/v3 && cd ~/work/vla/v3
 /usr/src/tensorrt/bin/trtexec --onnx=vision_v3.onnx --saveEngine=v3.engine --fp16
 
-# 3) 스트리밍 서버 (기본 엔진 경로가 ~/work/vla/v3/v3.engine 로 바뀜)
-python3 ~/yolo_cam_web.py --port 5000          # 브라우저 http://<젯슨IP>:5000
+# 3) 스트리밍 서버 (엔진 경로 직접 지정)
+python3 ~/yolo_cam_web.py --engine ~/work/vla/v3/v3.engine --port 5000   # 브라우저 http://<젯슨IP>:5000
 
 # 4) FPS 측정 (v2c와 같은 조건: MAXN, 스트리밍 켬, 60초)
 python3 ~/work/vla/fps/fps_bench.py --seconds 60 --stream --port 5001
 ```
-- `yolo_cam_web.py`와 `fps_bench.py`의 `--engine` 기본값이 `~/work/vla/v3/v3.engine`으로 바뀌었습니다.
+- **Jetson의 `~/yolo_cam_web.py`를 저장소 버전으로 덮어쓰지 마세요.** Jetson 파일에만 제어용 검출 결과 내보내기(`/dev/shm/yolo_dets.json`)가 들어 있습니다. 전체 반영 절차는 [APPLY_LATEST.md](APPLY_LATEST.md)를 보세요.
+- 저장소의 `yolo_cam_web.py`와 `fps_bench.py`는 `--engine` 기본값이 `~/work/vla/v3/v3.engine`으로 바뀌었습니다.
   - 예전 모델을 쓰려면 경로를 직접 지정하세요. 예: `--engine ~/work/vla/v2/v2c.engine`
 - 제어 코드(`jetson/ctrl/detect_bridge.py`, `sort_l2.py`)는 스트리밍 서버가 쓰는 검출 결과를 읽습니다.
   - 그래서 서버만 v3 엔진으로 켜면 제어 코드에도 v3가 적용됩니다.
