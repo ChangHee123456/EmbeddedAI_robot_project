@@ -1,0 +1,60 @@
+{
+  "operation": "operator_requested_forward_alignment",
+  "date_local": "2026-11-21",
+  "operator_request": {
+    "direction": "away from robot body",
+    "requested_translation_mm": 20
+  },
+  "start_read_servo_angles_deg": [
+    92,
+    54,
+    36,
+    33,
+    90,
+    30
+  ],
+  "start_model_tcp_tabletop_xyz_mm": [
+    234.8862512299777,
+    8.202408635982797,
+    35.67965007433381
+  ],
+  "desired_model_tcp_tabletop_xyz_mm": [
+    254.8862512299777,
+    8.202408635982797,
+    35.67965007433381
+  ],
+  "original_pitch_deg": -57,
+  "planned_pitch_deg": -53,
+  "commanded_servo_angles_deg": [
+    92,
+    46,
+    44,
+    37,
+    90,
+    30
+  ],
+  "final_read_servo_angles_deg": [
+    92,
+    46,
+    42,
+    37,
+    90,
+    30
+  ],
+  "final_read_repeated": true,
+  "final_model_tcp_tabletop_xyz_mm": [
+    249.17961290532978,
+    8.70154382430995,
+    29.066990741346643
+  ],
+  "motion_executed": true,
+  "grasp_executed": false,
+  "lift_executed": false,
+  "status": "holding_open_waiting_for_physical_jaw_alignment_and_tip_height",
+  "notes": [
+    "Fixed -57 degree pitch returned no IK solution; -53 degree pitch provided an in-range solution and modeled interpolation height 35.77 to 35.86mm.",
+    "Four interpolation steps at most two degrees per joint. Gripper held at 30 degrees.",
+    "Joint 3 final readback 42 degrees versus commanded 44 degrees. Predicted actual delta X is 14.29mm and delta Z is -6.61mm; these are model predictions, not physical measurements.",
+    "No automatic compensation, closure, lift, or observation-pose return issued."
+  ]
+}
