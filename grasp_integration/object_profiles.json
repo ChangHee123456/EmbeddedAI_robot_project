@@ -62,7 +62,8 @@
     "source": "user_reported_2026-11-21",
     "measurement_interpretation": "Vertical distance from the center of joint 2 rotation axis to the worktable surface.",
     "independently_verified": false,
-    "applied_to_motion": false,
+    "applied_to_motion": true,
+    "motion_application_scope": "Open-gripper tabletop hover only; physical alignment and grasp are not verified; teammate move_xyz.py is unchanged.",
     "joint4_axis_to_jaw_contact_center_mm": 190,
     "joint4_to_contact_source": "user_reported_2026-11-21"
   },
