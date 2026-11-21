@@ -79,6 +79,12 @@ python3 inspect_printed_markers.py frame.jpg --annotated frame-markers.jpg
 
 작업대와 로봇의 좌표 원점 높이가 다르면 그 차이도 포함해야 합니다. `Z목표 = 작업대의 로봇 기준 Z + 지정 파지 높이`입니다. 실습 파일의 비타500 128mm, 컵 56mm, 카메라 위치, 박스 위치, 관측 자세는 이 팀에서 검증한 값이 아니므로 가져와 사용하지 않습니다.
 
+사용자 실측 보고(2026-11-21): **2번 관절의 회전축 중심에서 작업대까지 수직 높이 128mm**를 `vertical_geometry.joint2_axis_height_from_surface_mm`에 기록했습니다. 이것은 물체 높이나 파지 높이가 아닙니다. 작업대를 Z=0으로 정의한 모델에서는 2번축이 Z=128mm이고, 2번축을 Z=0으로 정의하면 작업대가 Z=-128mm입니다. 후자의 기준에서 square의 15mm 파지 높이는 `15 - 128 = -113mm`입니다. 이 값을 작업대 기준 Z를 받는 구동 함수에 그대로 전달하면 안 됩니다. 기존 robot_base의 Z 원점과 작업대 관계가 확정된 것은 아니므로 `surface_z_base_mm`는 null을 유지합니다.
+
+나노의 팀원 구동 코드 `/home/nano/work/move_xyz.py`에는 `Z_BASE=110mm`, `L3=170mm`가 적혀 있었습니다. 보고된 128mm는 전자와 18mm 차이가 있으며, 후자는 4번축부터 실제 집게 접촉 중심까지의 실측 확인이 필요합니다. 현재 단계에서는 팀원 파일이나 실제 구동에 자동 적용하지 않았습니다.
+
+사용자는 현재 화면의 빨간 물체를 `square`로 식별했습니다. 기하 프로필은 square의 **15mm**를 사용하고, 영상의 `defective` 품질 판정과는 구분합니다. main 브랜치의 [2차 검증 문서](https://github.com/ChangHee123456/EmbeddedAI_robot_project/blob/main/docs/vision_2nd_model_validation.md)는 빨강 큐브를 얼룩 큐브 대신 불량품으로 쓰고, 노랑 큐브를 정상 square로 쓰는 팀 기준을 명시합니다. 따라서 사용자 형상 확인을 이유로 빨강 큐브의 품질을 정상으로 바꾸지 않습니다. 전체 높이·폭 및 집게 접촉 중심 보정은 별도로 필요합니다. Hyeseong·main·changhee·minjeong 브랜치의 파일 목록과 관련 문서를 확인했지만, 이 물체의 전체 높이/폭 또는 실제 집게 접촉 중심 거리의 실측 기록은 찾지 못했습니다.
+
 `object_profiles.json`의 null 항목에 실제 값을 넣습니다. 아직 목적지와 로봇 보정값은 정해지지 않았습니다.
 
 ## 팀원의 검출 코드와 연결할 지점

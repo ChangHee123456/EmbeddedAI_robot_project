@@ -57,6 +57,13 @@
     }
   },
   "surface_z_base_mm": null,
+  "vertical_geometry": {
+    "joint2_axis_height_from_surface_mm": 128,
+    "source": "user_reported_2026-11-21",
+    "measurement_interpretation": "Vertical distance from the center of joint 2 rotation axis to the worktable surface.",
+    "independently_verified": false,
+    "applied_to_motion": false
+  },
   "camera_mount": "on_robot_arm",
   "calibration": {
     "validated": false,
