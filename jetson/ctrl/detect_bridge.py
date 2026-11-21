@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""[제어 쪽] 스트리밍 서버의 v2c 검출 결과 -> 로봇 기준 mm (비전 모델 파일 아님, 모델은 서버가 돌림).
+"""[제어 쪽] 스트리밍 서버의 v3 검출 결과 -> 로봇 기준 mm (비전 모델 파일 아님, 모델은 서버가 돌림).
 
-스트리밍 서버(~/yolo_cam_web.py, v2c)가 매 프레임 검출 결과를 /dev/shm/yolo_dets.json 에 쓴다.
+스트리밍 서버(~/yolo_cam_web.py, v3)가 매 프레임 검출 결과를 /dev/shm/yolo_dets.json 에 쓴다.
 (같은 엔진을 이 프로세스에서 한 번 더 올리면 GPU/메모리 부족으로 추론이 멈춤 -> 이 방식으로 바꿈)
 
 물체 위치: 카메라가 비스듬히 앞을 보기 때문에 상자 '아래쪽 가운데' (물체가 바닥에 닿는 앞쪽 끝)를
@@ -68,7 +68,7 @@ def read_dets(after=0.0, timeout=3.0):
         except (IOError, OSError, ValueError, KeyError):
             pass
         time.sleep(0.05)
-    raise RuntimeError("검출 결과가 갱신되지 않음: 스트리밍 서버(v2c, 검출 내보내기 버전)가 켜져 있는지 확인")
+    raise RuntimeError("검출 결과가 갱신되지 않음: 스트리밍 서버(v3, 검출 내보내기 버전)가 켜져 있는지 확인")
 
 
 def detect(H=None, settle=0.5, frames=3):

@@ -54,3 +54,11 @@ __pycache__/
 
 # 학습 진행 로그(진행 막대로 큼)
 runs_*.log
+
+# 3차(11/21): 팀원 배포용 모델(ONNX)만 예외로 올림, 데이터셋 장수 근거
+!models/
+!models/*.onnx
+!data/v3/
+data/v3/*
+!data/v3/counts.json
+!data/v3/data.yaml
