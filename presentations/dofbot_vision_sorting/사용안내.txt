@@ -1,4 +1,20 @@
-DOFBOT 비전–로봇 통합 발표 자료
+최신 권장 파일: DOFBOT_vision_sorting_easy.pptx (24장)
+
+GitHub 실제 작업 흐름에 맞춰 쉽게 다시 만들었습니다.
+- 수동 큐브 파지 → 위치 보정 → 최신 비전·제어 연결 → 자동 분류 결과.
+- Jetson 이전 보정 기록에서 마커 ID 1, 2의 모서리 8점을 사용한 것을 확인했습니다.
+- 그 이후에는 큐브를 7개 위치에 놓아 보정값을 갱신했고 최근 분류는 이 값을 사용했습니다.
+- 확인 기록: docs/deployments/calibration-history-verified-20261122.json.
+- 강의 PDF는 용어 설명 참고용이며 발표 흐름의 기준으로 사용하지 않았습니다.
+- 발표자_설명.txt는 새 24장 기준으로 교체했습니다.
+- 영상 삽입 자리는 새 PPT의 21페이지입니다. 현재 동영상은 포함되어 있지 않습니다.
+- 새 미리보기: 전체_슬라이드_미리보기_easy.jpg.
+- 재생성: python artifacts/build_dofbot_easy_presentation.py
+- 미리보기: python artifacts/preview_dofbot_presentation.py DOFBOT_vision_sorting_easy.pptx
+
+아래는 이전 31장 상세본에 대한 안내입니다. 최신 발표에는 위 easy 파일을 사용하세요.
+
+DOFBOT 비전–로봇 통합 발표 자료 (이전 상세본)
 
 파일
 - DOFBOT_vision_sorting_detailed.pptx: 수정 가능한 16:9 PowerPoint, 31장.

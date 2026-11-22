@@ -6,8 +6,11 @@ from pptx import Presentation
 from PIL import Image, ImageDraw, ImageFont
 from pptx.enum.shapes import MSO_SHAPE_TYPE, MSO_SHAPE
 from io import BytesIO
-OUT=ROOT/'presentations/dofbot_vision_sorting'; PRE=OUT/'previews';PRE.mkdir(exist_ok=True)
-prs=Presentation(OUT/'DOFBOT_vision_sorting_detailed.pptx')
+OUT=ROOT/'presentations/dofbot_vision_sorting'
+deck_name=sys.argv[1] if len(sys.argv)>1 else 'DOFBOT_vision_sorting_detailed.pptx'
+suffix='_easy' if deck_name.endswith('_easy.pptx') else ''
+PRE=OUT/('previews'+suffix);PRE.mkdir(exist_ok=True)
+prs=Presentation(OUT/deck_name)
 S=120; W=1600; H=900;EMU=914400
 fontdir=pathlib.Path('C:/Windows/Fonts')
 def xy(v):return float(v)/EMU*S
@@ -97,6 +100,6 @@ for i,slide in enumerate(prs.slides,1):
 cw,ch=400,225; sheet=Image.new('RGB',(cw*5,ch*math.ceil(len(prs.slides)/5)),'white')
 for i in range(len(prs.slides)):
     pic=Image.open(PRE/f'slide-{i+1:02}.png');pic.thumbnail((cw,ch));sheet.paste(pic,((i%5)*cw,(i//5)*ch))
-sheet.save(OUT/'전체_슬라이드_미리보기.jpg',quality=90)
-(OUT/'layout_audit.json').write_text(json.dumps({'renderer':'Pillow approximate preview; not Microsoft Office rendering','warnings':warnings},ensure_ascii=False,indent=2),encoding='utf-8')
+sheet.save(OUT/('전체_슬라이드_미리보기'+suffix+'.jpg'),quality=90)
+(OUT/('layout_audit'+suffix+'.json')).write_text(json.dumps({'renderer':'Pillow approximate preview; not Microsoft Office rendering','warnings':warnings},ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps({'warnings':len(warnings),'details':warnings},ensure_ascii=False),flush=True)
