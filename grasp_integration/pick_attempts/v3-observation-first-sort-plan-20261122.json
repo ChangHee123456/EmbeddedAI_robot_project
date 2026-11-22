@@ -1,0 +1,104 @@
+{
+  "operation": "align_camera_calibration_observation_pose_and_plan_first_sort",
+  "date_local": "2026-11-22",
+  "start_read_servo_angles_deg": [
+    90,
+    120,
+    0,
+    1,
+    90,
+    7
+  ],
+  "commanded_servo_angles_deg": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    7
+  ],
+  "final_read_servo_angles_deg": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    7
+  ],
+  "calibration_look_pose_deg": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "arm_joints_match_calibration": true,
+  "gripper_preserved_deg": 7,
+  "steps": 3,
+  "minimum_modeled_link_endpoint_height_mm": 78.31341757013942,
+  "observation_move_executed": true,
+  "grasp_executed": false,
+  "sort_executed": false,
+  "dry_run": {
+    "detect_bridge_exit_code": 0,
+    "sort_l2_exit_code": 0,
+    "detected_count": 5,
+    "candidates": [
+      {
+        "class": "ball",
+        "robot_xy_mm": [
+          201,
+          -2
+        ],
+        "destination": "right"
+      },
+      {
+        "class": "eraser",
+        "robot_xy_mm": [
+          213,
+          -62
+        ],
+        "destination": "right"
+      },
+      {
+        "class": "defective",
+        "robot_xy_mm": [
+          252,
+          44
+        ],
+        "destination": "left"
+      },
+      {
+        "class": "defective",
+        "robot_xy_mm": [
+          284,
+          -70
+        ],
+        "destination": "left"
+      },
+      {
+        "class": "AA",
+        "robot_xy_mm": [
+          297,
+          9
+        ],
+        "skip": "X exceeds 290mm"
+      }
+    ],
+    "selected_class": "ball",
+    "selected_robot_xy_mm": [
+      201,
+      -2
+    ],
+    "grasp_height_mm": 21,
+    "commanded_closure_deg": 170
+  },
+  "status": "observation_pose_aligned_first_sort_plan_ready_not_executed",
+  "notes": [
+    "Only the calibration observation move was executed; gripper unchanged.",
+    "The scene changed while snapshots and plans were being captured. First snapshot showed one defective ball; later live planning showed five objects. A fresh frame must be used for actual execution.",
+    "Physical coordinate accuracy and grasp remain unverified for this current scene.",
+    "Actual sorting execution is subject to the explicit confirmation rule in docs/APPLY_LATEST.md."
+  ]
+}
