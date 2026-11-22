@@ -1,0 +1,113 @@
+{
+  "date_local": "2026-11-22",
+  "status": "control_applied_vision_blocked_waiting_for_model_file",
+  "source_branch": "main",
+  "source_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "procedure": "docs/APPLY_LATEST.md",
+  "pc_snapshot": {
+    "path": "C:/Users/SAMSUNG/OneDrive/Desktop/codex/main-latest",
+    "files_verified": 180,
+    "git_checkout": false,
+    "reason": "No Git executable or existing Git checkout in PC workspace; source files fetched via connected GitHub and verified against blob hashes.",
+    "missing": [
+      "models/vision_v3.onnx"
+    ]
+  },
+  "jetson_control": {
+    "path": "/home/nano/work/vla/ctrl",
+    "files": [
+      {
+        "name": "calib_by_cube.py",
+        "git_blob_sha": "a4b098cd520bde8376f3311c6ec384fd80bb37fc"
+      },
+      {
+        "name": "calib_from_markers.py",
+        "git_blob_sha": "147a5ed55344448885ec6a11a644eeadd93d94f8"
+      },
+      {
+        "name": "calib_homography.py",
+        "git_blob_sha": "3ff2fabb5b218174527a24623ee674eaaaabb08d"
+      },
+      {
+        "name": "click_move.py",
+        "git_blob_sha": "730f19c4df910b1c18c47c769f60fe7ce8cb5c99"
+      },
+      {
+        "name": "detect_bridge.py",
+        "git_blob_sha": "6e57528226708a40f7f530a206cfeed0cfe1ef0b"
+      },
+      {
+        "name": "dofbot_arm.py",
+        "git_blob_sha": "d3e65f4871d9ba2838e0b70d4829637a5942753d"
+      },
+      {
+        "name": "dofbot_kin.py",
+        "git_blob_sha": "da37c333bfddaa048144efeabbbf24a4ffd907a3"
+      },
+      {
+        "name": "pick_place_l2.py",
+        "git_blob_sha": "e23e659470f80fd2d0971010a705483192b994e9"
+      },
+      {
+        "name": "sort_l2.py",
+        "git_blob_sha": "785bdf008ff39cae9064659c7b2e5918ea788b4e"
+      },
+      {
+        "name": "touch_test.py",
+        "git_blob_sha": "5c51594b7190d3e325edb71e1341e76123be2898"
+      }
+    ],
+    "backup": "/home/nano/work/vla/ctrl.bak_20261122_183753_35b284",
+    "manifest": "/home/nano/work/vla/deploy_main_881ec17_20261122/control-apply-20261122_183753_35b284.json",
+    "python36_syntax_passed": true
+  },
+  "protected_files": {
+    "server": "/home/nano/yolo_cam_web.py",
+    "calibration_directory": "/home/nano/work/vla/ctrl/calib",
+    "before_after_hashes_identical": true
+  },
+  "model": {
+    "source": "models/vision_v3.onnx",
+    "expected_git_blob_sha": "dc0e3823b2be2dfedde49847b2b730cd0daee716",
+    "expected_bytes": 10669233,
+    "deployed": false,
+    "engine_built": false,
+    "engine_target": "/home/nano/work/vla/v3/v3.engine"
+  },
+  "streaming": {
+    "initially_running": false,
+    "started": false,
+    "engine_in_use": null
+  },
+  "checks": {
+    "detect_bridge_exit_code": 1,
+    "sort_l2_dry_run_exit_code": 1,
+    "reason": "Streaming server is stopped; no fresh detection export. Both report detection results not updating.",
+    "motor_commands_sent": false
+  },
+  "blockers": [
+    "Private model download URL returned HTTP 404.",
+    "Connected GitHub fetch_file returned empty content for the 10MB model; binary blob fetch failed UTF-8 decoding.",
+    "Jetson Git access requires authentication; no configured credentials available.",
+    "No matching v3 model found in PC Desktop/Downloads or Jetson existing ONNX files."
+  ],
+  "remaining_steps": [
+    "Obtain exact vision_v3.onnx and verify Git blob SHA/size.",
+    "Copy ONNX to Jetson work/vla/v3 and build FP16 engine using documented trtexec command.",
+    "Start existing unmodified yolo_cam_web.py with explicit v3.engine; ask before stopping any server that becomes active.",
+    "Re-run detect_bridge.py and sort_l2.py without --execute and inspect camera stream."
+  ],
+  "calibration_observation_pose_deg": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "notes": [
+    "Do not replace on-site calibration with repository values.",
+    "Camera moves with arm; current default pose differs from stored observation pose. No robot movement was performed for this deployment.",
+    "No source-code fixes, dependency upgrades, servo calibration resets, or model substitution performed."
+  ]
+}
