@@ -8,9 +8,10 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE, MSO_SHAPE
 from io import BytesIO
 OUT=ROOT/'presentations/dofbot_vision_sorting'
 deck_name=sys.argv[1] if len(sys.argv)>1 else 'DOFBOT_vision_sorting_detailed.pptx'
-suffix=('_L2' if deck_name=='DOFBOT_L2_main_100mm_2markers.pptx' else
+suffix=('_process' if deck_name=='DOFBOT_process_story.pptx' else
+       ('_L2' if deck_name=='DOFBOT_L2_main_100mm_2markers.pptx' else
         ('_main_100mm' if deck_name=='DOFBOT_main_100mm_2markers.pptx'
-         else ('_easy' if deck_name.endswith('_easy.pptx') else '')))
+         else ('_easy' if deck_name.endswith('_easy.pptx') else ''))))
 PRE=OUT/('previews'+suffix);PRE.mkdir(exist_ok=True)
 prs=Presentation(OUT/deck_name)
 S=120; W=1600; H=900;EMU=914400
