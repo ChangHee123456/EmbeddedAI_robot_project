@@ -3,6 +3,9 @@
 This launcher changes session state only. It does not change calibration,
 grasp settings, servo limits, or any deployed main source file.
 Default is a dry run; --execute explicitly enables the existing main loop.
+--fresh-scene excludes old failed locations after objects have been repositioned.
+--single permits one detected object and at most one grasp attempt per invocation.
+--reset-side resets a side's slot count on explicit operator request.
 """
 import argparse
 import csv
@@ -16,6 +19,9 @@ import sys
 parser = argparse.ArgumentParser()
 parser.add_argument("--control-dir", default="/home/nano/work/vla/ctrl")
 parser.add_argument("--execute", action="store_true")
+parser.add_argument("--fresh-scene", action="store_true")
+parser.add_argument("--single", action="store_true")
+parser.add_argument("--reset-side", choices=["left", "right"], action="append", default=[])
 parser.add_argument("--max", type=int, default=12)
 args = parser.parse_args()
 assert 1 <= args.max <= 12
@@ -33,9 +39,11 @@ for path, sha in expected.items():
     assert actual == sha, "Deployed main file changed: " + path
 
 running = subprocess.run(
-    ["pgrep", "-af", "[s]ort_l2|[p]ick_place|[t]ouch_test|[c]alib_by_cube|[c]lick_move"],
+    ["pgrep", "-af", "[s]ort_l2|[p]ick_place|[t]ouch_test|[c]alib_by_cube|[c]lick_move|[d]ofbot_sort_remaining"],
     stdout=subprocess.PIPE, universal_newlines=True)
-assert not running.stdout.strip(), "Another arm controller is running: " + running.stdout
+conflicts = [line for line in running.stdout.splitlines()
+             if line.split(None, 1)[0] != str(os.getpid())]
+assert not conflicts, "Another arm controller is running: " + "\n".join(conflicts)
 
 import sort_l2 as sorter
 
@@ -57,11 +65,32 @@ for row in rows:
     if row["result"] == "ok":
         assert row["side"] in occupied
         occupied[row["side"]] += 1
-    elif row["result"] == "fail":
+    elif row["result"] == "fail" and not args.fresh_scene:
         failed = (row["cls"], float(row["x"]), float(row["y"]))
         sorter.FAILED.extend([failed, failed])
 
+# Keep historical attempt logs; slot offsets change only after an explicit operator restart.
+slot_state_path = ledger.replace(".csv", "_slots.json")
+slot_state = {"ledger": os.path.basename(ledger), "offsets": {"left": 0, "right": 0},
+              "clear_events": []}
+if os.path.exists(slot_state_path):
+    with open(slot_state_path) as stream:
+        slot_state = json.load(stream)
+assert slot_state["ledger"] == os.path.basename(ledger), "Slot ledger mismatch"
+for side in ("left", "right"):
+    offset = slot_state["offsets"][side]
+    assert isinstance(offset, int) and 0 <= offset <= occupied[side], "Inspect slot ledger before resuming"
+for side in set(args.reset_side):
+    slot_state["offsets"][side] = occupied[side]
+    slot_state["clear_events"].append({
+        "time": datetime.datetime.now().isoformat(), "side": side,
+        "success_count": occupied[side], "basis": "operator-requested slot reset"})
+if args.reset_side and args.execute:
+    with open(slot_state_path + ".tmp", "w") as stream:
+        json.dump(slot_state, stream, indent=2)
+    os.replace(slot_state_path + ".tmp", slot_state_path)
 for side in occupied:
+    occupied[side] -= slot_state["offsets"][side]
     sorter.DROP[side] = sorter.DROP[side][occupied[side]:]
 print("already_occupied_slots", occupied, flush=True)
 print("remaining_slots", sorter.DROP, flush=True)
@@ -74,6 +103,8 @@ def guarded_plan(objects):
     import time
     sorter.detect_bridge.read_dets(after=time.time() - 2.0, timeout=3.0)
     for obj in objects:
+        if args.single and len(objects) != 1:
+            obj["skip"] = "Single-object mode requires exactly one detection"
         side = sorter.side_of(obj["cls"])
         if added[side] >= len(sorter.DROP[side]):
             obj["skip"] = "Destination slots full"
@@ -93,7 +124,7 @@ def record_result(row):
             raise RuntimeError("Stopped after motion/place failure; inspect gripper: " + row[7])
 
 sorter.plan, sorter.log = guarded_plan, record_result
-sys.argv = ["sorter", "--max", str(args.max)]
+sys.argv = ["sorter", "--max", str(1 if args.single else args.max)]
 if args.execute:
     sys.argv.append("--execute")
 try:
@@ -103,5 +134,9 @@ finally:
         "previous_successes": occupied,
         "new_successes": added,
         "attempts": results,
-        "execute": args.execute
+        "execute": args.execute,
+        "fresh_scene": args.fresh_scene,
+        "single": args.single,
+        "reset_sides": args.reset_side,
+        "slot_offsets": slot_state["offsets"]
     }, ensure_ascii=False), flush=True)

@@ -144,20 +144,14 @@
     }
   ],
   "controller_reported_successes": {
-    "normal_right": 6,
-    "defective_left": 5
+    "normal_right": 8,
+    "defective_left": 9
   },
   "independent_physical_delivery_verified": false,
-  "remaining": [
-    {
-      "label": "defective",
-      "visual_description": "standing bottle",
-      "reason": "Empty grasp at nearby position; final detection x=290,y=-96 mm was suppressed."
-    }
-  ],
+  "remaining": [],
   "last_camera_snapshot_local": "artifacts/dofbot_sort_followup_final_20261124.jpg",
   "stopped_at_observation_pose": true,
-  "next_step": "Await physical repositioning of remaining bottle about 30 mm toward robot and hands clear, then fresh detection.",
+  "next_step": "Inspect fresh live frame; run one grasp only when exactly one object is present and hands are clear. Reuse slot offsets without resetting every object.",
   "session_launcher": {
     "local": "artifacts/dofbot_sort_remaining.py",
     "remote": "/tmp/dofbot_sort_remaining_20261124.py",
@@ -171,7 +165,20 @@
       "Stop on non-empty motion/place failure"
     ],
     "retry_policy": "Session wrapper supplies two entries to main's existing failed-location suppression rule after an empty grasp; main source and distance limits remain unchanged.",
-    "resolved_issue": "Initial wrapper opened transient detection file directly; after one successful defective placement it stopped on FileNotFoundError. Switched wrapper only to detect_bridge.read_dets retries because server renames the file while pairing a raw frame."
+    "resolved_issue": "Initial wrapper opened transient detection file directly; after one successful defective placement it stopped on FileNotFoundError. Switched wrapper only to detect_bridge.read_dets retries because server renames the file while pairing a raw frame.",
+    "mode_options": {
+      "--fresh-scene": "Ignore historical failed locations for a newly presented/repositioned scene; within-run suppression remains.",
+      "--single": "Reject scenes with detection count other than one and limit the invocation to one grasp attempt.",
+      "--reset-side left/right": "Explicit operator-requested slot reset. Preserve CSV history with persistent per-side offsets; never assume a new day/session silently cleared destinations."
+    },
+    "slot_ledger": "logs/sort_YYYYMMDD_slots.json; offsets validated against CSV success counts, written atomically on explicit reset in execute mode",
+    "competing_controller_check": "Includes other session launchers and excludes the current process PID.",
+    "validation": [
+      "Python compilation passed locally and on Jetson",
+      "Fresh-scene continuation retained used slots and completed three reported placements",
+      "Single-object mode completed two successive one-object placements and retained slot offsets between invocations",
+      "Pinned main calibration and MAX_X unchanged"
+    ]
   },
   "followup_runs": [
     {
@@ -311,6 +318,168 @@
       ],
       "stop_reason": "Remaining defective target is near a prior empty-gripper failure and suppressed by existing failed-location rule.",
       "next_step": "Await physical repositioning of remaining bottle about 30 mm toward robot and hands clear, then fresh detection."
+    },
+    {
+      "phase": "Bottle retry before single-object mode",
+      "attempts": [
+        {
+          "time": "07:07:03",
+          "cls": "defective",
+          "score": 0.892,
+          "x": 228.9,
+          "y": -32.9,
+          "side": "left",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        },
+        {
+          "time": "07:07:16",
+          "cls": "defective",
+          "score": 0.876,
+          "x": 262.3,
+          "y": -50.3,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            80,
+            160
+          ],
+          "gripper_read": 114
+        }
+      ],
+      "controller_reported_new_successes": {
+        "normal_right": 0,
+        "defective_left": 1
+      },
+      "verification": "Main briefly reported zero detections, but the subsequent live image showed a bottle and a white object; do not treat that transient zero as completion.",
+      "final_servo_readback": [
+        86,
+        126,
+        0,
+        2,
+        90,
+        30
+      ]
+    },
+    {
+      "phase": "Changed scene retry with old failed locations excluded",
+      "execute": true,
+      "fresh_scene": true,
+      "max_attempts": 4,
+      "attempts": [
+        {
+          "time": "07:10:28",
+          "cls": "defective",
+          "score": 0.852,
+          "x": 181.3,
+          "y": -68.2,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            0,
+            180
+          ],
+          "gripper_read": 138
+        },
+        {
+          "time": "07:10:47",
+          "cls": "defective",
+          "score": 0.862,
+          "x": 204.9,
+          "y": -31.4,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            115,
+            140
+          ],
+          "gripper_read": 125
+        },
+        {
+          "time": "07:11:02",
+          "cls": "eraser",
+          "score": 0.918,
+          "x": 249.9,
+          "y": 7.7,
+          "side": "right",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        },
+        {
+          "time": "07:11:16",
+          "cls": "square",
+          "score": 0.834,
+          "x": 270,
+          "y": -52.8,
+          "side": "right",
+          "result": "ok",
+          "drop_xy": [
+            0,
+            -180
+          ],
+          "gripper_read": 137
+        }
+      ],
+      "controller_reported_new_successes": {
+        "normal_right": 1,
+        "defective_left": 2
+      },
+      "stop_reason": "Four-attempt bound; left destinations exhausted by historical counts. Operator later requested starting the sorting session over.",
+      "issue_resolved": "Previous whole-day failed-location history also suppressed newly presented objects at overlapping coordinates. --fresh-scene excludes old locations while retaining within-run suppression and all main physical limits."
     }
-  ]
+  ],
+  "single_object_session": {
+    "operator_request": "다시하자 내가 카메라에 물체 보여줄테니까 하나씩 보이면 시작 ㄱㄱ",
+    "restart_request": "걍 다시 첨부터하면돼",
+    "mode": "--single --fresh-scene; at most one detection and one grasp attempt per invocation",
+    "first_command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --single --fresh-scene --reset-side left --reset-side right --execute",
+    "slot_offsets_after_requested_restart": {
+      "left": 8,
+      "right": 7
+    },
+    "slot_reset_basis": "Operator explicitly requested restarting from the beginning after occupied-slot history was explained; physical destination clearing was not independently verified.",
+    "slot_state_file": "/home/nano/work/vla/ctrl/logs/sort_20261124_slots.json",
+    "attempts": [
+      {
+        "time": "07:17:53",
+        "cls": "defective",
+        "score": 0.954,
+        "x": 250,
+        "y": -31.1,
+        "side": "left",
+        "result": "ok",
+        "drop_xy": [
+          45,
+          215
+        ],
+        "gripper_read": 122
+      },
+      {
+        "time": "07:19:55",
+        "cls": "square",
+        "score": 0.915,
+        "x": 247.6,
+        "y": -17.5,
+        "side": "right",
+        "result": "ok",
+        "drop_xy": [
+          45,
+          -215
+        ],
+        "gripper_read": 136
+      }
+    ],
+    "current_session_reported_successes": {
+      "normal_right": 1,
+      "defective_left": 1
+    },
+    "visual_preflight": "One white dented object, no hand visible in the captured frame.",
+    "waiting_for": "Next single object on work surface with hands clear.",
+    "latest_snapshot_local": "artifacts/dofbot_one_at_a_time_20261124.jpg"
+  },
+  "remaining_status": "Awaiting fresh single-object presentation; prior remaining-object list superseded by operator restart."
 }
