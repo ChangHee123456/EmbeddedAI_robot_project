@@ -5,12 +5,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'artifacts/ppt_tools'))
 from PIL import Image
 out = ROOT/'presentations/dofbot_vision_sorting'
-main_version = len(sys.argv) > 1 and sys.argv[1] == 'main_100mm'
-paths = sorted((out/('previews_main_100mm' if main_version else 'previews_easy')).glob('slide-*.png'))
-expected = 25 if main_version else 24
+mode = sys.argv[1] if len(sys.argv)>1 else 'easy'
+main_version = mode == 'main_100mm'
+rubric_version = mode == 'L2'
+preview_dir = 'previews_L2' if rubric_version else ('previews_main_100mm' if main_version else 'previews_easy')
+paths = sorted((out/preview_dir).glob('slide-*.png'))
+expected = 25 if (main_version or rubric_version) else 24
 assert len(paths) == expected, len(paths)
 pages = [Image.open(p).convert('RGB') for p in paths]
-pdf = out/('DOFBOT_main_100mm_2markers_preview.pdf' if main_version else 'DOFBOT_vision_sorting_easy_preview.pdf')
+pdf = out/('DOFBOT_L2_main_100mm_2markers_preview.pdf' if rubric_version else
+           ('DOFBOT_main_100mm_2markers_preview.pdf' if main_version else 'DOFBOT_vision_sorting_easy_preview.pdf'))
 pages[0].save(pdf, save_all=True, append_images=pages[1:], resolution=120.0,
               title='DOFBOT actual project workflow - preview',
               subject='Approximate PNG preview, not a native Office PDF export')
