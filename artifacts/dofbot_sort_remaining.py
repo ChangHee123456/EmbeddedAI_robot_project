@@ -1,7 +1,7 @@
 """Resume a main sorting session without reusing occupied destination slots.
 
 This launcher preserves deployed main source, calibration and servo limits.
-A required sibling transport profile applies operator-requested lift/grip settings.
+Sorting uses the deployed main controller's original transport and grip settings.
 Default is a dry run; --execute explicitly enables the existing main loop.
 --fresh-scene excludes old failed locations after objects have been repositioned.
 --single permits one detected object and at most one grasp attempt per invocation.
@@ -46,9 +46,6 @@ conflicts = [line for line in running.stdout.splitlines()
 assert not conflicts, "Another arm controller is running: " + "\n".join(conflicts)
 
 import sort_l2 as sorter
-
-import dofbot_transport_profile
-dofbot_transport_profile.apply(sorter)
 
 assert sorter.arm._arm is not None, "Arm hardware unavailable"
 assert sorter.arm.LOOK == [86, 126, 0, 1, 90], "Unexpected observation pose"
