@@ -1,0 +1,180 @@
+{
+  "date": "2026-11-24",
+  "scope": "Live sorting session; runtime evidence, not presentation content or a new control model.",
+  "source_main_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "vision": {
+    "server": "/home/nano/yolo_cam_web.py",
+    "engine": "/home/nano/work/vla/v3/v3.engine",
+    "engine_sha256": "f9925c3e1c721f9bb20b64078de40cdb765b164c012ae01ca9e87aaa819d854f",
+    "model": "V3 YOLO11n, 7 merged model labels",
+    "server_has_explicit_version": false
+  },
+  "main_git_blob_sha1": {
+    "sort_l2.py": "785bdf008ff39cae9064659c7b2e5918ea788b4e",
+    "calib/calib.json": "3819ac4ddc67d2973055fefc73b2e2be55424634",
+    "calib/H.npy": "04db094b8cfbdbe0a743925db6c498830efa6e4e",
+    "dofbot_arm.py": "d3e65f4871d9ba2838e0b70d4829637a5942753d",
+    "dofbot_kin.py": "da37c333bfddaa048144efeabbbf24a4ffd907a3"
+  },
+  "observation_pose_saved": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "final_servo_readback": [
+    85,
+    126,
+    0,
+    1,
+    89,
+    30
+  ],
+  "deployed_main_files_modified": false,
+  "controller_log": "/home/nano/work/vla/ctrl/logs/sort_20261124.csv",
+  "time_basis": "Time strings copied from the Jetson CSV; timezone not independently verified.",
+  "attempts": [
+    {
+      "time": "06:36:40",
+      "cls": "AA",
+      "score": 0.779,
+      "x": 186.8,
+      "y": -38,
+      "side": "right",
+      "result": "fail",
+      "reason": "empty gripper",
+      "gripper_read": 169,
+      "gripper_command": 170
+    },
+    {
+      "time": "06:38:53",
+      "cls": "eraser",
+      "score": 0.697,
+      "x": 205.6,
+      "y": -71.9,
+      "side": "right",
+      "result": "ok",
+      "drop_xy": [
+        45,
+        -215
+      ],
+      "gripper_read": 163
+    },
+    {
+      "time": "06:46:21",
+      "cls": "defective",
+      "score": 0.883,
+      "x": 210.5,
+      "y": 35.7,
+      "side": "left",
+      "result": "ok",
+      "drop_xy": [
+        45,
+        215
+      ],
+      "gripper_read": 162
+    },
+    {
+      "time": "06:48:55",
+      "cls": "defective",
+      "score": 0.911,
+      "x": 230.2,
+      "y": -4.5,
+      "side": "left",
+      "result": "ok",
+      "drop_xy": [
+        85,
+        200
+      ],
+      "gripper_read": 120
+    },
+    {
+      "time": "06:49:12",
+      "cls": "defective",
+      "score": 0.903,
+      "x": 273.1,
+      "y": -59.4,
+      "side": "left",
+      "result": "ok",
+      "drop_xy": [
+        5,
+        220
+      ],
+      "gripper_read": 136
+    },
+    {
+      "time": "06:51:32",
+      "cls": "eraser",
+      "score": 0.921,
+      "x": 220.1,
+      "y": -47.3,
+      "side": "right",
+      "result": "fail",
+      "reason": "empty gripper",
+      "gripper_read": 169,
+      "gripper_command": 170
+    },
+    {
+      "time": "06:51:45",
+      "cls": "eraser",
+      "score": 0.937,
+      "x": 263.8,
+      "y": -28.9,
+      "side": "right",
+      "result": "fail",
+      "reason": "empty gripper",
+      "gripper_read": 169,
+      "gripper_command": 170
+    },
+    {
+      "time": "06:51:59",
+      "cls": "AA",
+      "score": 0.814,
+      "x": 272.9,
+      "y": 25.1,
+      "side": "right",
+      "result": "ok",
+      "drop_xy": [
+        85,
+        -200
+      ],
+      "gripper_read": 164
+    }
+  ],
+  "controller_reported_successes": {
+    "normal_right": 2,
+    "defective_left": 3
+  },
+  "independent_physical_delivery_verified": false,
+  "remaining": [
+    {
+      "label": "square",
+      "visual_description": "yellow cube/box",
+      "reason": "Latest planned x=292 mm exceeded unchanged main MAX_X=290 mm."
+    },
+    {
+      "label": "eraser",
+      "reason": "Empty-gripper attempts; suppressed near failed locations."
+    }
+  ],
+  "last_camera_snapshot_local": "artifacts/dofbot_sort_batch_final_20261124.jpg",
+  "stopped_at_observation_pose": true,
+  "next_step": "Await physical repositioning of both remaining objects about 30 mm toward robot, then fresh detection before any further motion.",
+  "session_launcher": {
+    "local": "artifacts/dofbot_sort_remaining.py",
+    "remote": "/tmp/dofbot_sort_remaining_20261124.py",
+    "default": "dry run",
+    "purpose": "Resume existing main loop while reserving destination slots already used in today's CSV.",
+    "checks": [
+      "Pinned main/calibration blob hashes",
+      "Observation pose and open-gripper feedback",
+      "No competing controller",
+      "Fresh detections via main robust reader",
+      "Stop on non-empty motion/place failure"
+    ],
+    "retry_policy": "Session wrapper supplies two entries to main's existing failed-location suppression rule after an empty grasp; main source and distance limits remain unchanged.",
+    "resolved_issue": "Initial wrapper opened transient detection file directly; after one successful defective placement it stopped on FileNotFoundError. Switched wrapper only to detect_bridge.read_dets retries because server renames the file while pairing a raw frame."
+  }
+}
