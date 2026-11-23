@@ -22,6 +22,7 @@ parser.add_argument("--control-dir", default="/home/nano/work/vla/ctrl")
 parser.add_argument("--execute", action="store_true")
 parser.add_argument("--fresh-scene", action="store_true")
 parser.add_argument("--single", action="store_true")
+parser.add_argument("--only", nargs="+", choices=["AA", "square", "eraser", "bita500", "ball", "cup", "defective"])
 parser.add_argument("--reset-side", choices=["left", "right"], action="append", default=[])
 parser.add_argument("--max", type=int, default=12)
 args = parser.parse_args()
@@ -51,9 +52,11 @@ import sort_l2 as sorter
 # Operator requests (2026-11-24): tighter cup wall grip and Vita farther from base.
 # cup_grasp() uses CUP_GRIP; its body-grasp fallback and grasp heights stay in main.
 sorter.CUP_GRIP = 175
-BITA_FORWARD_MM = 30.0
+BITA_FORWARD_MM = 20.0
+sorter.GRASP["bita500"] = (65.0, sorter.GRASP["bita500"][1])
 print("cup_wall_grip", sorter.CUP_GRIP, flush=True)
 print("bita_forward_mm", BITA_FORWARD_MM, flush=True)
+print("bita_grasp_height_mm", sorter.GRASP["bita500"][0], flush=True)
 
 assert sorter.arm._arm is not None, "Arm hardware unavailable"
 assert sorter.arm.LOOK == [86, 126, 0, 1, 90], "Unexpected observation pose"
@@ -111,6 +114,8 @@ def guarded_plan(objects):
     import time
     sorter.detect_bridge.read_dets(after=time.time() - 2.0, timeout=3.0)
     for obj in objects:
+        if args.only and obj["cls"] not in args.only:
+            obj["skip"] = "Outside requested target classes"
         # Apply once to the height-corrected XY, before main checks reach/limits.
         # Radial offset preserves the direction from the base to this bottle.
         if (obj["cls"] == "bita500" and obj.get("x") is not None
@@ -156,6 +161,7 @@ finally:
         "execute": args.execute,
         "fresh_scene": args.fresh_scene,
         "single": args.single,
+        "only_classes": args.only,
         "reset_sides": args.reset_side,
         "slot_offsets": slot_state["offsets"]
     }, ensure_ascii=False), flush=True)

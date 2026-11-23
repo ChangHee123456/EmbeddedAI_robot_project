@@ -1,0 +1,75 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_request": "Vita500 grasp20mm higher and10mm backward, confirmed execute",
+  "direction_interpretation": "Backward means toward the robot body, consistent with preceding outward30mm adjustment.",
+  "settings": {
+    "vita_grasp_height_mm": {
+      "before": 45,
+      "after": 65
+    },
+    "vita_outward_radial_offset_mm": {
+      "before": 30,
+      "after": 20
+    },
+    "vita_grip_degrees": 170,
+    "cup_wall_grip_degrees": 175,
+    "main_transport_constant_mm": 90
+  },
+  "safety": {
+    "main_H_and_source_modified": false,
+    "existing_limits_preserved": true,
+    "only_class": "bita500",
+    "max_attempts": 1
+  },
+  "validation": {
+    "local": {
+      "compiled": true,
+      "vita_height_mm": 65,
+      "vita_radial_offset_mm": 20,
+      "cup_wall_grip": 175,
+      "only_vita_filter_verified": true,
+      "applied_once": true
+    },
+    "remote_compile": "passed",
+    "jetson_dryrun": "passed",
+    "raw_xy": [
+      184.5,
+      13
+    ],
+    "corrected_xy": [
+      204.45053699220273,
+      14.405728893759541
+    ],
+    "grasp_height_mm": 65,
+    "grasp_and_lift_reachable": true,
+    "initial_feedback": [
+      85,
+      126,
+      0,
+      2,
+      90,
+      30
+    ],
+    "preflight_image": "artifacts/dofbot_vita65_forward20_preflight_20261124.jpg",
+    "no_hands_visible": true
+  },
+  "execution_status": "completed; one empty-grasp failure",
+  "attempts": [
+    {
+      "time": "08:35:45",
+      "cls": "bita500",
+      "score": 0.853,
+      "x": 204.4520417959942,
+      "y": 14.184206693705832,
+      "side": "right",
+      "result": "fail",
+      "note": "empty grasp; gripper168 / command170"
+    }
+  ],
+  "slot_counts_after": {
+    "left": 3,
+    "right": 5
+  },
+  "device_time_timezone_unverified": true
+}
