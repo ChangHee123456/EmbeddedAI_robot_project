@@ -70,7 +70,7 @@ def draw_tf(draw,tf,x,y,w,h,slide,shape,anchor=None):
         y+=xy(p.space_after) if p.space_after else 0
 
 for i,slide in enumerate(prs.slides,1):
-    im=Image.new('RGB',(W,H),'#F4F6F9');d=ImageDraw.Draw(im)
+    im=Image.new('RGB',(W,H),fillcolor(slide.background.fill,'#F4F6F9'));d=ImageDraw.Draw(im)
     for sh in slide.shapes:
         x,y,w,h=map(xy,[sh.left,sh.top,sh.width,sh.height])
         if sh.shape_type==MSO_SHAPE_TYPE.PICTURE:
@@ -94,6 +94,10 @@ for i,slide in enumerate(prs.slides,1):
         if fc:
             if getattr(sh,'auto_shape_type',None)==MSO_SHAPE.RIGHT_ARROW:
                 d.polygon([(x,y+h*.25),(x+w*.6,y+h*.25),(x+w*.6,y),(x+w,y+h*.5),(x+w*.6,y+h),(x+w*.6,y+h*.75),(x,y+h*.75)],fill=fc)
+            elif getattr(sh,'auto_shape_type',None)==MSO_SHAPE.OVAL:
+                stroke=fillcolor(sh.line.fill,fc)
+                ww=max(1,round((sh.line.width.pt if sh.line.width else 1)*S/72))
+                d.ellipse((x,y,x+w,y+h),fill=fc,outline=stroke,width=ww)
             else:d.rounded_rectangle((x,y,x+w,y+h),radius=8 if getattr(sh,'auto_shape_type',None)==MSO_SHAPE.ROUNDED_RECTANGLE else 0,fill=fc)
         if sh.has_text_frame and sh.text.strip():draw_tf(d,sh.text_frame,x,y,w,h,i,sh.name)
     im.save(PRE/f'slide-{i:02}.png')

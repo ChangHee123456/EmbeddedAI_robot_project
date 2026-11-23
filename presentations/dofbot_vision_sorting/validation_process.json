@@ -1,6 +1,8 @@
 {
-  "slides": 20,
-  "demo_placeholder_slide": 17,
+  "slides": 26,
+  "main_slides": 22,
+  "appendices": 4,
+  "demo_placeholder_slide": 22,
   "source_main": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
   "initial_sheet_near_edge_mm": 100,
   "initial_marker_ids": [
@@ -8,12 +10,52 @@
     2
   ],
   "initial_corner_count": 8,
+  "offline_ball_example": true,
+  "new_robot_motion": false,
   "grading_content_visible": false,
   "blank_test_forms_embedded": false,
   "zip_integrity": "passed",
   "reopen_with_python_pptx": "passed",
-  "notes_present": true,
+  "all_notes_present": true,
   "outside_slide": false,
+  "text_fit_adjustments": [
+    {
+      "slide": 4,
+      "text": "폰·흰 종이 학습\n로봇·매트 환경과 차이\n물체 외형·잘림도 다름\n\n초기 지표만으로\n실사용 ",
+      "from": 18,
+      "to": 16.5
+    },
+    {
+      "slide": 15,
+      "text": "집게 접촉 위치가 기준점과 같은지\n실제 물체로 확인해야 합니다.",
+      "from": 18,
+      "to": 15.0
+    },
+    {
+      "slide": 19,
+      "text": "같은 위치에 쌓지 않도록 성공 후 다음 슬롯 사용 / 재시작 시 점유 상태 확인",
+      "from": 16,
+      "to": 14.5
+    },
+    {
+      "slide": 21,
+      "text": "종료 화면: AA만 검출\n사라진 불량품의 위치는 미확인",
+      "from": 15,
+      "to": 14.5
+    },
+    {
+      "slide": 23,
+      "text": "main: H=107.5 / L4=160mm\n이전 실측 보고: 128 / 190mm\n\n같은",
+      "from": 17.5,
+      "to": 15.5
+    },
+    {
+      "slide": 24,
+      "text": "CAM: 관측 자세의 카메라 위치 근사\nhh: 놓인 물체 전체 높이\nk: 닮은삼각형의 비율",
+      "from": 17.5,
+      "to": 16.0
+    }
+  ],
   "embedded_video": false,
-  "sha256": "3898cb53f2abec2354f00eb8926466a6573b964290fd19a7adfea5b24377ece8"
+  "sha256": "1a1b668e29744abed819c5b3ba5184ccc2a44dbb7e1bc44f2e9c8ddd02567ca4"
 }

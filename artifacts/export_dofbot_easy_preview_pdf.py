@@ -12,7 +12,7 @@ process_version = mode == 'process'
 preview_dir = ('previews_process' if process_version else
                ('previews_L2' if rubric_version else ('previews_main_100mm' if main_version else 'previews_easy')))
 paths = sorted((out/preview_dir).glob('slide-*.png'))
-expected = 20 if process_version else (25 if (main_version or rubric_version) else 24)
+expected = 26 if process_version else (25 if (main_version or rubric_version) else 24)
 assert len(paths) == expected, len(paths)
 pages = [Image.open(p).convert('RGB') for p in paths]
 pdf = out/('DOFBOT_process_story_preview.pdf' if process_version else

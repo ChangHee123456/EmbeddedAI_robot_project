@@ -1,0 +1,54 @@
+{
+  "basis": "Recalculation from pinned main constants and the saved pre-sort ball box, not a new measurement or new motion.",
+  "source_main": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "calibration_git_blob_sha": "3819ac4ddc67d2973055fefc73b2e2be55424634",
+  "box_px": [
+    204,
+    198,
+    380,
+    379
+  ],
+  "look_pose": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "camera_estimate_mm": [
+    48.301852787496564,
+    -3.3775945763943964,
+    183.29329063403117
+  ],
+  "bbox_center_px": [
+    292.0,
+    288.5
+  ],
+  "H_floor_projection_mm": [
+    219.47920861009226,
+    -2.1116377533751582
+  ],
+  "height_factor": 0.8908852586430314,
+  "height_corrected_xy_mm": [
+    200.80123570333993,
+    -2.2497723046879923
+  ],
+  "width_estimate_mm": 42.741774192321245,
+  "grasp_z_mm": 21.370887096160622,
+  "round_forward_mm": 15,
+  "round_adjusted_xy_mm": [
+    215.80029432381411,
+    -2.4178214034026437
+  ],
+  "CORR_mm": [
+    15,
+    0,
+    8
+  ],
+  "ik_target_after_CORR_mm": [
+    230.80029432381411,
+    -2.4178214034026437,
+    29.370887096160622
+  ]
+}
