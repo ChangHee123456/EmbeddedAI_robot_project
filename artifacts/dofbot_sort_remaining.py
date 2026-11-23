@@ -52,7 +52,7 @@ import sort_l2 as sorter
 # Operator requests (2026-11-24): tighter cup wall grip and Vita farther from base.
 # cup_grasp() uses CUP_GRIP; its body-grasp fallback and grasp heights stay in main.
 sorter.CUP_GRIP = 175
-BITA_FORWARD_MM = 20.0
+BITA_FORWARD_MM = 30.0
 sorter.GRASP["bita500"] = (65.0, sorter.GRASP["bita500"][1])
 print("cup_wall_grip", sorter.CUP_GRIP, flush=True)
 print("bita_forward_mm", BITA_FORWARD_MM, flush=True)
