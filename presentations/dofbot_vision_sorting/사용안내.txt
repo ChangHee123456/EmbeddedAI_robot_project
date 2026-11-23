@@ -1,58 +1,8 @@
-최신 발표 파일: DOFBOT_process_story.pptx
-본문 22장 + 질문 대응용 기술 부록 4장 = 전체 26장
-
-발표 구성
-01~03: 해결하려는 문제와 실제 시스템 구조
-04~06: 실제 환경 데이터 개선, Jetson 배포, 검출 데이터 형식
-07~10: 시트 100mm 배치, 두 마커 8모서리, H 생성·사용, 보정 이력
-11~12: 높이로 생기는 오차와 탁구공 숫자 계산 전체 흐름
-13~15: IK, 관절 한계, TCP와 실제 접촉점
-16~20: 물체별 전략, 경로, 빈손 판정, 분류 규칙, 반복·실패 처리
-21: 현장 실행 기록과 기록만으로 확인하지 못한 결과
-22: 실제 데모 영상 삽입 자리
-23~26: 설정값 비교·높이 수식·로그 해석·출처와 후속 검증
-
-발표에서는 점수표·배점·빈 시험 양식을 보여주지 않습니다.
-학습 지표와 파지 성공 여부, 코드 목표값과 실제 측정값을 구분합니다.
-코드는 줄 번호와 강조를 넣었고, 생략·축약한 경우 화면에 명시했습니다.
-
-이번에 열 파일
-- DOFBOT_process_story.pptx: 편집 가능한 발표 자료. 슬라이드마다 발표자 메모 포함.
-- DOFBOT_process_story_preview.pdf: PPT가 열리지 않을 때 내용을 볼 근사 PDF.
-- 발표자_설명.txt: 26장 순서의 말로 풀어 쓴 설명.
-- 공부노트_단계별.txt: 입력·출력, 계산 예시, 코드 변수, 예상 질문과 답.
-- 전체_슬라이드_미리보기_process.jpg: 전체 흐름 확인용.
-
-영상 넣을 곳
-- 22페이지에 실제 MP4를 넣어야 합니다. 현재 동영상은 없습니다.
-- PowerPoint: 삽입 → 비디오 → 이 디바이스.
-- 영상에는 인식뿐 아니라 물체의 실제 들림, 운반, 목적지 안착이 보여야 합니다.
-- 발표 PC에서 MP4 재생까지 확인해야 합니다.
-
-근거와 구분
-- 핵심 구현 기준: main 881ec1725b4f5d4f53b45669864c79cbea9ce9f1.
-- 100mm: 베이스 회전축에서 A4 가까운 변까지. 카메라 거리가 아닙니다.
-- 초기 보정: 마커 ID 1,2의 모서리 8점. 현장 이전 calib.json으로 확인.
-- 현재 main: 관측 자세를 바꾸고 큐브 7개 위치로 갱신한 후속 보정값.
-- 현장 실행: Hyeseong의 v3-live-sort-20261122.json. main 구현 근거와 구분.
-- 탁구공 숫자: 저장된 영상 상자를 main 수식에 넣어 재계산한 예시.
-  새로운 실측·로봇 명령·위치 정확도 검증 결과가 아닙니다.
-- 강의 PDF는 참고 자료이며 발표 흐름의 기준은 실제 저장소와 현장 기록입니다.
-
-검수 범위
-- PPTX ZIP 무결성, python-pptx 재열기, 26장과 발표자 메모, 도형 경계 검사.
-- 폰트 치수 기반 미리보기, 글자 넘침 및 전체 시각 검토.
-- PDF 페이지 수와 파일 무결성 확인.
-- PNG/PDF는 실제 Office 렌더링이 아닙니다. Office/한컴에서의 글꼴·줄바꿈과
-  발표 PC의 실제 영상 재생은 별도 최종 확인이 필요합니다.
-
-재생성
-python artifacts/calculate_presentation_example.py
-python artifacts/build_dofbot_detailed_process.py
-python artifacts/preview_dofbot_presentation.py DOFBOT_process_story.pptx
-python artifacts/export_dofbot_easy_preview_pdf.py process
-python artifacts/update_dofbot_presentation_docs.py
-기존 build_dofbot_process_story.py 진입점도 상세 버전으로 연결됩니다.
-스크립트는 카메라·SSH에 접속하거나 로봇을 움직이지 않습니다.
-소스·설명·수치 근거는 Hyeseong에 커밋합니다. 사진이 포함된 PPT/PDF는 로컬 보관합니다.
-L2_rubric_reference.json과 L2_12개_시험기록표.csv는 별도 팀 준비용입니다.
+최신 발표 파일: DOFBOT_presentation_10slides.pptx
+총 10장입니다. 부록은 없습니다.
+같은 이름의 PDF는 실제 PowerPoint에서 내보낸 미리보기입니다.
+사진_영상_촬영목록.txt에 맞춰 사진 6종과 영상 1종을 준비하세요.
+10장은 실제 데모 영상이 들어갈 자리입니다.
+발표자_설명.txt와 공부노트_단계별.txt도 이 10장과 순서가 같습니다.
+main 881ec17 구현을 기준으로 하며 초기 두 마커 사용은 사용자 설명으로 출처를 구분합니다.
+다른 이름의 PPT들은 이전 버전입니다.
