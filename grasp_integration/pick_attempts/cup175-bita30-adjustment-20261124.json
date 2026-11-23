@@ -53,5 +53,66 @@
     "main_hash_and_feedback_checks": "passed",
     "peer_readonly_review": "Confirmed main distance, workspace and IK checks receive the corrected target; existing bearing, roll and grasp settings retained."
   },
-  "trial_status": "Three-attempt execution started; outcome to be archived separately."
+  "trial_status": "Execution ended after two attempts; a transient zero-detection frame ended the loop before a 175-degree cup attempt.",
+  "trial": {
+    "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --execute --max 3",
+    "device_times_timezone_unverified": true,
+    "attempts": [
+      {
+        "time": "08:28:36",
+        "cls": "AA",
+        "score": "0.762",
+        "x": "212.3",
+        "y": "-56.4",
+        "side": "right",
+        "result": "ok",
+        "note": "right (120,-180), 그리퍼 164"
+      },
+      {
+        "time": "08:28:51",
+        "cls": "bita500",
+        "score": "0.823",
+        "x": "214.61886579570424",
+        "y": "23.691692977447868",
+        "side": "right",
+        "result": "ok",
+        "note": "right (40,-175), 그리퍼 123"
+      }
+    ],
+    "vita_raw_xy": [
+      184.8,
+      20.4
+    ],
+    "vita_corrected_xy": [
+      214.61886579570424,
+      23.691692977447868
+    ],
+    "vita_gripper_feedback_degrees": 123,
+    "cup_175_attempt_count": 0,
+    "controller_ok_signals": {
+      "AA": 1,
+      "bita500": 1
+    },
+    "independently_verified_correct_deliveries": null,
+    "post_run_feedback_degrees": [
+      85,
+      125,
+      0,
+      2,
+      90,
+      30
+    ],
+    "post_run_image": "artifacts/dofbot_cup175_bita30_after_20261124.jpg",
+    "post_run_visual": "A bottle remains visible and a person's hand is staging an object at the rear. Scene may have been restaged; image does not establish final destination delivery.",
+    "further_motion": "Not started because a hand is visible in the work area.",
+    "slots_after": {
+      "left": 3,
+      "right": 5
+    },
+    "csv_snapshot": {
+      "rows": 87,
+      "last_device_time": "08:28:51",
+      "path": "grasp_integration/pick_attempts/main-sort-controller-log-20261124.csv"
+    }
+  }
 }
