@@ -1,0 +1,180 @@
+<div id="h-position-explainer">
+  <style>
+    #h-position-explainer { display:grid; gap:calc(var(--font-size-base) * 1); color:var(--foreground); }
+    #h-position-explainer .views { display:grid; grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr); gap:calc(var(--font-size-base) * .5); align-items:center; }
+    #h-position-explainer .view { min-width:0; display:grid; gap:calc(var(--font-size-base) * .5); }
+    #h-position-explainer .plot { display:block; width:100%; height:285px; }
+    #h-position-explainer .bridge { display:grid; justify-items:center; gap:calc(var(--font-size-base) * .5); }
+    #h-position-explainer .readout { text-align:center; }
+    #h-position-explainer .plot text { fill:var(--foreground); font-weight:400; }
+    #h-position-explainer .plot .edge { stroke:color-mix(in srgb,var(--foreground) 45%,var(--background)); stroke-width:1; fill:var(--background); }
+    #h-position-explainer .plot .grid { stroke:color-mix(in srgb,var(--foreground) 17%,var(--background)); stroke-width:1; fill:none; }
+    #h-position-explainer .plot .marker { fill:color-mix(in srgb,var(--foreground) 9%,var(--background)); stroke:var(--foreground); stroke-width:1; }
+    #h-position-explainer .plot .corner { fill:var(--background); stroke:var(--foreground); stroke-width:1; }
+    #h-position-explainer .plot .object circle { fill:var(--viz-series-1); }
+    #h-position-explainer .plot .object { transition:transform .25s ease; }
+    #h-position-explainer .legend { text-align:center; }
+    @media(max-width:600px) {
+      #h-position-explainer .views { grid-template-columns:minmax(0,1fr); }
+      #h-position-explainer .bridge { display:flex; justify-content:center; }
+      #h-position-explainer .bridge [data-lucide] { transform:rotate(90deg); }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      #h-position-explainer .plot .object { transition:none; }
+    }
+  </style>
+  <div class="viz-row">
+    <h3>같은 물체, 두 가지 위치</h3>
+    <span class="text-small text-muted">설명용 가상 예시</span>
+  </div>
+  <div class="viz-controls" aria-label="물체 위치 선택">
+    <button class="btn" type="button" data-pos="0" aria-pressed="true">가운데 물체</button>
+    <button class="btn" type="button" data-pos="1" aria-pressed="false">왼쪽 물체</button>
+    <button class="btn" type="button" data-pos="2" aria-pressed="false">오른쪽 물체</button>
+  </div>
+  <div class="views">
+    <div class="view">
+      <div class="readout">카메라 사진 · 픽셀</div>
+      <svg class="plot" data-role="camera" role="img" aria-label="비스듬한 사진 속 마커 두 개와 물체"></svg>
+      <div class="readout tabular-nums" data-role="pixel"></div>
+    </div>
+    <div class="bridge" aria-label="변환값 H 적용">
+      <code>H</code>
+      <i data-lucide="arrow-right" aria-hidden="true"></i>
+    </div>
+    <div class="view">
+      <div class="readout">로봇 기준 · mm</div>
+      <svg class="plot" data-role="world" role="img" aria-label="베이스 원점, 로봇 정면 X축, 왼쪽 Y축과 같은 물체의 위치"></svg>
+      <div class="readout tabular-nums" data-role="robot" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="legend text-small text-muted">작은 점: 마커 모서리 기준점 8개 · 큰 점: 물체</div>
+  <script>
+    (() => {
+      const root = document.getElementById("h-position-explainer");
+      if (!root) return;
+      // MODEL-BEGIN: all values below are synthetic, not experiment results.
+      function linearSolve(a, b) {
+        const m = a.map((row, i) => row.slice().concat(b[i]));
+        const n = b.length;
+        for (let c=0; c<n; c++) {
+          let pivot=c;
+          for(let r=c+1; r<n; r++) if(Math.abs(m[r][c])>Math.abs(m[pivot][c])) pivot=r;
+          const row=m[c];m[c]=m[pivot];m[pivot]=row;
+          const div=m[c][c];
+          if(Math.abs(div)<1e-12) throw new Error("Degenerate example geometry");
+          for(let j=c;j<=n;j++) m[c][j]/=div;
+          for(let r=0;r<n;r++) if(r!==c) {
+            const k=m[r][c];
+            for(let j=c;j<=n;j++) m[r][j]-=k*m[c][j];
+          }
+        }
+        return m.map(row=>row[n]);
+      }
+      function fitH(src, dst) {
+        const a=[],b=[];
+        src.forEach(([u,v],i)=>{
+          const [x,y]=dst[i];
+          a.push([u,v,1,0,0,0,-x*u,-x*v]); b.push(x);
+          a.push([0,0,0,u,v,1,-y*u,-y*v]); b.push(y);
+        });
+        const scale=a[0].map((_,j)=>Math.sqrt(a.reduce((s,row)=>s+row[j]*row[j],0)) || 1);
+        const an=a.map(row=>row.map((v,j)=>v/scale[j]));
+        const ata=scale.map((_,i)=>scale.map((_,j)=>an.reduce((s,row)=>s+row[i]*row[j],0)));
+        const atb=scale.map((_,i)=>an.reduce((s,row,k)=>s+row[i]*b[k],0));
+        return linearSolve(ata,atb).map((v,j)=>v/scale[j]).concat(1);
+      }
+      function transform(h, [u,v]) {
+        const w=h[6]*u+h[7]*v+h[8];
+        return [(h[0]*u+h[1]*v+h[2])/w,(h[3]*u+h[4]*v+h[5])/w];
+      }
+      const sheet=[[100,148.5],[100,-148.5],[310,-148.5],[310,148.5]];
+      const projection=fitH(sheet,[[40,440],[600,440],[500,60],[140,60]]);
+      const markers=[{id:1,center:[283,86.5]},{id:2,center:[283,-86.5]}];
+      const corners=markers.map(({center:[x,y]})=>[[x+15,y+15],[x+15,y-15],[x-15,y-15],[x-15,y+15]]);
+      const worldPoints=corners.flat();
+      const pixelPoints=worldPoints.map(p=>transform(projection,p));
+      const H=fitH(pixelPoints,worldPoints);
+      const examples=[[200,0],[220,50],[170,-40]];
+      // MODEL-END
+      const camera=root.querySelector('[data-role="camera"]');
+      const world=root.querySelector('[data-role="world"]');
+      const pixelOutput=root.querySelector('[data-role="pixel"]');
+      const robotOutput=root.querySelector('[data-role="robot"]');
+      const buttons=Array.from(root.querySelectorAll("[data-pos]"));
+      const ns="http://www.w3.org/2000/svg";
+      let selected=0, camMap=null, worldMap=null, camObject=null, worldObject=null;
+      function node(tag, attrs, parent, value) {
+        const el=document.createElementNS(ns,tag);
+        Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));
+        if(value!==undefined) el.textContent=value;
+        parent.appendChild(el);return el;
+      }
+      function poly(svg, points, cls) { return node("polygon",{points:points.map(p=>p.join(",")).join(" "),class:cls},svg); }
+      function segment(svg,a,b,cls="grid") { node("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],class:cls},svg); }
+      function label(svg,p,value,anchor="start") { node("text",{x:p[0],y:p[1],"text-anchor":anchor},svg,value); }
+      function object(svg) {
+        const g=node("g",{class:"object"},svg);
+        node("circle",{cx:0,cy:0,r:7},g);label(g,[11,5],"물체");return g;
+      }
+      function draw() {
+        const cw=Math.max(260,camera.getBoundingClientRect().width || 320);
+        const ww=Math.max(260,world.getBoundingClientRect().width || 320);
+        camera.setAttribute("viewBox","0 0 "+cw+" 285");
+        world.setAttribute("viewBox","0 0 "+ww+" 285");
+        camera.replaceChildren();world.replaceChildren();
+        const pw=Math.min(cw-32,320),ph=pw*.75,left=(cw-pw)/2,top=27;
+        camMap=([u,v])=>[left+u/640*pw,top+v/480*ph];
+        node("rect",{x:left,y:top,width:pw,height:ph,class:"edge"},camera);
+        label(camera,[left,18],"(0,0)");label(camera,[left+pw-33,18],"u →");
+        label(camera,[left,top+ph+20],"v ↓");
+        poly(camera,sheet.map(p=>camMap(transform(projection,p))),"edge");
+        const s=Math.min(.64,(ww-72)/297),cx=ww/2,base=251;
+        worldMap=([x,y])=>[cx-y*s,base-x*s];
+        poly(world,sheet.map(worldMap),"edge");
+        [150,200,250].forEach(x=>segment(world,worldMap([x,148.5]),worldMap([x,-148.5])));
+        [-100,-50,0,50,100].forEach(y=>segment(world,worldMap([100,y]),worldMap([310,y])));
+        segment(world,[cx,base],[cx,27]);segment(world,[cx,base],[12,base]);
+        node("circle",{cx,cy:base,r:4,fill:"var(--foreground)"},world);
+        label(world,[cx+8,25],"앞 +X");label(world,[12,base-9],"왼쪽 +Y");
+        label(world,[cx+8,base+20],"(0,0)");
+        markers.forEach((m,i)=>{
+          const a=corners[i].map(p=>camMap(transform(projection,p))),b=corners[i].map(worldMap);
+          poly(camera,a,"marker");poly(world,b,"marker");
+          a.forEach(p=>node("circle",{cx:p[0],cy:p[1],r:2.4,class:"corner"},camera));
+          b.forEach(p=>node("circle",{cx:p[0],cy:p[1],r:2.4,class:"corner"},world));
+          const ca=camMap(transform(projection,m.center)),cb=worldMap(m.center);
+          label(camera,[ca[0],Math.min(...a.map(p=>p[1]))-9],"ID"+m.id,"middle");
+          label(world,[cb[0],Math.min(...b.map(p=>p[1]))-9],"ID"+m.id,"middle");
+        });
+        camObject=object(camera);worldObject=object(world);update(false);
+      }
+      function update(remember) {
+        const px=transform(projection,examples[selected]),xy=transform(H,px);
+        const cp=camMap(px),wp=worldMap(xy);
+        camObject.style.transform="translate("+cp[0]+"px,"+cp[1]+"px)";
+        worldObject.style.transform="translate("+wp[0]+"px,"+wp[1]+"px)";
+        pixelOutput.textContent="("+Math.round(px[0])+", "+Math.round(px[1])+") 픽셀";
+        const y=Math.round(xy[1]);
+        robotOutput.textContent="앞 "+Math.round(xy[0])+"mm · "+(Math.abs(y)<1?"좌우 0mm":(y>0?"왼쪽 ":"오른쪽 ")+Math.abs(y)+"mm");
+        buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===selected)));
+        if(remember && window.openai && typeof window.openai.setWidgetState==="function") {
+          Promise.resolve(window.openai.setWidgetState({modelContent:{example:"synthetic homography illustration",selected_position:selected,pixel:px,robot_mm:xy},privateContent:null})).catch(()=>{});
+        }
+      }
+      function restore(state) {
+        const s=state && (state.modelContent || state);
+        if(s && Number.isInteger(s.selected_position) && s.selected_position>=0 && s.selected_position<examples.length) selected=s.selected_position;
+      }
+      restore(window.openai && window.openai.widgetState);
+      buttons.forEach(b=>b.addEventListener("click",()=>{selected=Number(b.dataset.pos);update(true);}));
+      window.addEventListener("openai:set_globals",e=>{
+        const state=e.detail && e.detail.globals && e.detail.globals.widgetState;
+        if(state!==undefined){restore(state);update(false);}
+      });
+      if(typeof ResizeObserver!=="undefined") new ResizeObserver(draw).observe(root.querySelector(".views"));
+      else window.addEventListener("resize",draw);
+      draw();
+    })();
+  </script>
+</div>
