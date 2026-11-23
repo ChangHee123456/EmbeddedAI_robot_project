@@ -1,7 +1,7 @@
 """Resume a main sorting session without reusing occupied destination slots.
 
 This launcher preserves deployed main source, calibration and servo limits.
-Sorting uses the deployed main controller's original transport and grip settings.
+Sorting uses main transport with the operator-requested 170 degree cup wall grip.
 Default is a dry run; --execute explicitly enables the existing main loop.
 --fresh-scene excludes old failed locations after objects have been repositioned.
 --single permits one detected object and at most one grasp attempt per invocation.
@@ -46,6 +46,11 @@ conflicts = [line for line in running.stdout.splitlines()
 assert not conflicts, "Another arm controller is running: " + "\n".join(conflicts)
 
 import sort_l2 as sorter
+
+# Operator request (2026-11-24): tighten cup wall grip only.
+# cup_grasp() uses CUP_GRIP; its body-grasp fallback and grasp heights stay in main.
+sorter.CUP_GRIP = 170
+print("cup_wall_grip", sorter.CUP_GRIP, flush=True)
 
 assert sorter.arm._arm is not None, "Arm hardware unavailable"
 assert sorter.arm.LOOK == [86, 126, 0, 1, 90], "Unexpected observation pose"
