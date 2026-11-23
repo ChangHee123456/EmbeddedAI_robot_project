@@ -62,6 +62,8 @@ PPT 수정 시 반영할 메모
 - PPT 수정은 사용자가 재개를 요청한 뒤 진행합니다.
 
 참고 파일
+- examples/two_marker_h_replay.py: 저장된 8쌍으로 H 계산을 재현하는 발표·설명용 코드. 당시 PC 실행 원본이 아니며 실시간 마커 검출을 포함하지 않습니다.
+- examples/두마커_H_설명.txt: 발표 문장, 핵심 코드와 출처 구분. PPT 수정 재개 전의 보충 자료입니다.
 - docs/deployments/calibration-history-verified-20261122.json
 - main-latest/jetson/ctrl/calib_homography.py
 - main-latest/jetson/ctrl/calib_from_markers.py
