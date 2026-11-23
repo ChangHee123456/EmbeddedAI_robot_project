@@ -1,0 +1,88 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_request": "다시 분류 ㄱㄱ",
+  "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --execute --max 12",
+  "controller": "Deployed main sort_l2.py with cup wall grip override 170 degrees",
+  "CARRY_Z_mm": 90,
+  "body_grasp_fallback_degrees": 120,
+  "preflight_image": "artifacts/dofbot_cup170_resume_preflight_20261124.jpg",
+  "preflight_visual": "Cup and bottle visible; no hands visible.",
+  "initial_feedback_degrees": [
+    85,
+    125,
+    0,
+    2,
+    90,
+    30
+  ],
+  "settings_changed_this_run": false,
+  "slots_before": {
+    "left": 3,
+    "right": 1
+  },
+  "attempts": [
+    {
+      "time": "08:22:04",
+      "cls": "bita500",
+      "score": "0.78",
+      "x": "175.0",
+      "y": "-51.4",
+      "side": "right",
+      "result": "fail",
+      "note": "빈손 (그리퍼 169 / 닫는 값 170)"
+    },
+    {
+      "time": "08:22:14",
+      "cls": "cup",
+      "score": "0.867",
+      "x": "201.2",
+      "y": "20.6",
+      "side": "right",
+      "result": "ok",
+      "note": "right (85,-200), 그리퍼 168"
+    },
+    {
+      "time": "08:22:33",
+      "cls": "cup",
+      "score": "0.924",
+      "x": "206.4",
+      "y": "3.9",
+      "side": "right",
+      "result": "ok",
+      "note": "right (5,-220), 그리퍼 168"
+    },
+    {
+      "time": "08:22:53",
+      "cls": "ball",
+      "score": "0.859",
+      "x": "282.4",
+      "y": "11.4",
+      "side": "right",
+      "result": "fail",
+      "note": "집기 이동 실패"
+    }
+  ],
+  "new_controller_ok_signals": {
+    "left": 0,
+    "right": 2
+  },
+  "stop_reason": "Main round-object forward offset moved ball target from x282.4 to approximately x297.4; main IK refused. Launcher stopped on movement failure after restoring LOOK.",
+  "final_feedback_degrees": [
+    86,
+    125,
+    0,
+    2,
+    90,
+    30
+  ],
+  "remaining_visual": "Bottle and AA battery visible in final wrist-camera image; cup not visible in that work-area view.",
+  "physical_cup_grip_feedback": "Operator subsequently reported that the cup needed tighter closure; no claim of secure cup delivery.",
+  "final_image": "artifacts/dofbot_cup170_resume_end_20261124.jpg",
+  "csv_snapshot": {
+    "rows": 85,
+    "last_device_time": "08:22:53",
+    "device_timezone_unverified": true,
+    "path": "grasp_integration/pick_attempts/main-sort-controller-log-20261124.csv"
+  }
+}

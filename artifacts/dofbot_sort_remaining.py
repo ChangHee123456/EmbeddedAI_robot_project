@@ -1,7 +1,7 @@
 """Resume a main sorting session without reusing occupied destination slots.
 
 This launcher preserves deployed main source, calibration and servo limits.
-Sorting uses main transport with the operator-requested 170 degree cup wall grip.
+Sorting uses main transport with operator-requested cup grip and Vita XY offsets.
 Default is a dry run; --execute explicitly enables the existing main loop.
 --fresh-scene excludes old failed locations after objects have been repositioned.
 --single permits one detected object and at most one grasp attempt per invocation.
@@ -12,6 +12,7 @@ import csv
 import datetime
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -47,10 +48,12 @@ assert not conflicts, "Another arm controller is running: " + "\n".join(conflict
 
 import sort_l2 as sorter
 
-# Operator request (2026-11-24): tighten cup wall grip only.
+# Operator requests (2026-11-24): tighter cup wall grip and Vita farther from base.
 # cup_grasp() uses CUP_GRIP; its body-grasp fallback and grasp heights stay in main.
-sorter.CUP_GRIP = 170
+sorter.CUP_GRIP = 175
+BITA_FORWARD_MM = 30.0
 print("cup_wall_grip", sorter.CUP_GRIP, flush=True)
+print("bita_forward_mm", BITA_FORWARD_MM, flush=True)
 
 assert sorter.arm._arm is not None, "Arm hardware unavailable"
 assert sorter.arm.LOOK == [86, 126, 0, 1, 90], "Unexpected observation pose"
@@ -108,6 +111,17 @@ def guarded_plan(objects):
     import time
     sorter.detect_bridge.read_dets(after=time.time() - 2.0, timeout=3.0)
     for obj in objects:
+        # Apply once to the height-corrected XY, before main checks reach/limits.
+        # Radial offset preserves the direction from the base to this bottle.
+        if (obj["cls"] == "bita500" and obj.get("x") is not None
+                and obj.get("y") is not None and "_bita_original_xy" not in obj):
+            x, y = obj["x"], obj["y"]
+            radius = math.hypot(x, y)
+            if radius > 0:
+                obj["_bita_original_xy"] = [x, y]
+                obj["x"] = x + BITA_FORWARD_MM * x / radius
+                obj["y"] = y + BITA_FORWARD_MM * y / radius
+                print("bita_xy_offset", [x, y], "->", [obj["x"], obj["y"]], flush=True)
         if args.single and len(objects) != 1:
             obj["skip"] = "Single-object mode requires exactly one detection"
         side = sorter.side_of(obj["cls"])
