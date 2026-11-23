@@ -144,14 +144,14 @@
     }
   ],
   "controller_reported_successes": {
-    "normal_right": 8,
-    "defective_left": 9
+    "normal_right": 15,
+    "defective_left": 19
   },
   "independent_physical_delivery_verified": false,
   "remaining": [],
   "last_camera_snapshot_local": "artifacts/dofbot_sort_followup_final_20261124.jpg",
   "stopped_at_observation_pose": true,
-  "next_step": "Inspect fresh live frame; run one grasp only when exactly one object is present and hands are clear. Reuse slot offsets without resetting every object.",
+  "next_step": "Observe current batch completion and verify the live scene. Preserve main distance limits and stop on motion/place failure.",
   "session_launcher": {
     "local": "artifacts/dofbot_sort_remaining.py",
     "remote": "/tmp/dofbot_sort_remaining_20261124.py",
@@ -430,6 +430,54 @@
       },
       "stop_reason": "Four-attempt bound; left destinations exhausted by historical counts. Operator later requested starting the sorting session over.",
       "issue_resolved": "Previous whole-day failed-location history also suppressed newly presented objects at overlapping coordinates. --fresh-scene excludes old locations while retaining within-run suppression and all main physical limits."
+    },
+    {
+      "phase": "Return to batch sorting at operator request",
+      "operator_request": "음 그냥 원래처럼 보이는거 분류하자 시간 너무 오래걸린다",
+      "execute": true,
+      "fresh_scene": true,
+      "single": false,
+      "slot_offsets": {
+        "left": 8,
+        "right": 7
+      },
+      "attempts": [
+        {
+          "time": "07:26:34",
+          "cls": "eraser",
+          "score": 0.666,
+          "x": 241.7,
+          "y": -19.2,
+          "side": "right",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        }
+      ],
+      "controller_reported_new_successes": {
+        "normal_right": 0,
+        "defective_left": 0
+      },
+      "final_detections": [
+        {
+          "cls": "eraser",
+          "score": 0.49,
+          "x": 289,
+          "y": -30,
+          "skip": "Below main confidence threshold"
+        },
+        {
+          "cls": "AA",
+          "score": 0.58,
+          "x": 294,
+          "y": -30,
+          "skip": "Beyond unchanged main MAX_X=290 mm"
+        }
+      ],
+      "interpretation": "These two overlapping detections may refer to the same remaining object; do not count them as two independently verified objects.",
+      "stop_reason": "No eligible target under unchanged main limits.",
+      "next_step": "Operator asked to reposition remaining object(s) 30-50 mm toward robot; await fresh position before retry."
     }
   ],
   "single_object_session": {
@@ -471,15 +519,93 @@
           -215
         ],
         "gripper_read": 136
+      },
+      {
+        "time": "07:21:32",
+        "cls": "defective",
+        "score": 0.904,
+        "x": 234.4,
+        "y": -18,
+        "side": "left",
+        "result": "ok",
+        "drop_xy": [
+          85,
+          200
+        ],
+        "gripper_read": 136
       }
     ],
     "current_session_reported_successes": {
       "normal_right": 1,
-      "defective_left": 1
+      "defective_left": 2
     },
     "visual_preflight": "One white dented object, no hand visible in the captured frame.",
-    "waiting_for": "Next single object on work surface with hands clear.",
+    "waiting_for": "Superseded by user's request to resume batch sorting.",
     "latest_snapshot_local": "artifacts/dofbot_one_at_a_time_20261124.jpg"
   },
-  "remaining_status": "Awaiting fresh single-object presentation; prior remaining-object list superseded by operator restart."
+  "remaining_status": "Batch operation ongoing; previous remaining-object lists superseded by repeated operator presentations. See live output for current targets.",
+  "controller_csv_snapshot": {
+    "path": "grasp_integration/pick_attempts/main-sort-controller-log-20261124.csv",
+    "source": "/home/nano/work/vla/ctrl/logs/sort_20261124.csv",
+    "rows": 48,
+    "last_device_time": "07:38:23",
+    "controller_ok_left": 19,
+    "controller_ok_right": 15,
+    "empty_or_other_failures": 14,
+    "scope": "Snapshot during ongoing operation; later CSV rows may exist on Jetson. Counts include repeated testing of the same physical objects and do not prove distinct or correctly classified deliveries."
+  },
+  "controller_reported_successes_as_of": "07:38:23",
+  "repeated_batch_sessions": [
+    {
+      "device_time_range": "07:28:40-07:29:56",
+      "controller_new_ok_left": 4,
+      "controller_new_ok_right": 0,
+      "failed_attempts": 2,
+      "quality_note": "Yellow cube changed square -> defective after failed grasp; eraser changed eraser -> defective. All four reported completions routed left; do not call these four correct quality classifications."
+    },
+    {
+      "device_time_range": "07:31:37-07:32:26",
+      "controller_new_ok_left": 2,
+      "controller_new_ok_right": 2,
+      "remaining": "One defective detection skipped because reserved left slots were full."
+    },
+    {
+      "device_time_range": "07:34:00-07:35:50",
+      "operator_request": "다시 분류 ㄱㄱ",
+      "slot_reset": "Explicit new-round restart; offsets left=16,right=10, CSV retained.",
+      "controller_new_ok_left": 2,
+      "controller_new_ok_right": 4,
+      "failed_attempts": 2,
+      "verification": "Transient zero detection after loop; six ok rows are not six independently verified physical objects."
+    },
+    {
+      "device_time_range": "07:37:04",
+      "controller_new_ok_left": 1,
+      "controller_new_ok_right": 0,
+      "verification": "Loop saw zero detections after one reported placement; later operator requested further sorting."
+    },
+    {
+      "device_time_range": "07:38:07-07:38:34",
+      "controller_new_ok_left": 0,
+      "controller_new_ok_right": 2,
+      "failed_attempts": 1,
+      "quality_note": "Defective tall object later classified cup and routed right; quality classification remains unverified."
+    }
+  ],
+  "quality_observations": [
+    "V3 changed labels for the same apparent objects across observations, including square/defective, eraser/AA/square/defective, and defective/cup.",
+    "Normal-looking yellow cube and eraser were routed left after instantaneous labels changed to defective; this was reported to the operator.",
+    "Some ok feedback rows were followed by a remaining object in the same region. Controller ok counts alone are insufficient evidence of successful physical removal or correct final placement."
+  ],
+  "active_operation": {
+    "mode": "Batch sorting requested by operator; --fresh-scene --execute",
+    "single": false,
+    "main_H_unchanged": true,
+    "main_MAX_X_mm": 290,
+    "last_known_slot_offsets": {
+      "left": 16,
+      "right": 10
+    },
+    "status": "Running; no final all-clear claim."
+  }
 }
