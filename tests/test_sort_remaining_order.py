@@ -28,7 +28,7 @@ class FrontOrderTests(unittest.TestCase):
         self.main = main
         self.ns = dict(math=math, BITA_FORWARD_MM=30, results=[],
                        front_state={"pending": [], "active": None},
-                       args=types.SimpleNamespace(only=None, single=False),
+                       args=types.SimpleNamespace(only=None, single=False, forward_mm=None),
                        added={"left": 0, "right": 0}, original_plan=main["plan"],
                        original_log=lambda row: None,
                        sorter=types.SimpleNamespace(
@@ -48,6 +48,35 @@ class FrontOrderTests(unittest.TestCase):
         self.assertEqual(front["x"], 200)
         self.assertIn("skip", rear)
         self.assertIs(self.ns["front_first_object"]([front, rear]), front)
+
+    def test_global_outward_30_is_applied_once_and_not_added_to_vita(self):
+        self.ns["args"].forward_mm = 30
+        front = obj("defective", 180)
+        self.plan([front])
+        self.assertEqual(front["x"], 210)
+        self.plan([front])
+        self.assertEqual(front["x"], 210)
+        bottle = obj("bita500", 180)
+        self.ns["front_state"] = {"pending": [], "active": None}
+        self.plan([bottle])
+        self.assertEqual(bottle["x"], 210)
+
+    def test_global_offset_preserves_radial_direction(self):
+        self.ns["args"].forward_mm = 30
+        front = obj("defective", 120)
+        front["y"] = -90
+        self.plan([front])
+        self.assertAlmostEqual(front["x"], 144)
+        self.assertAlmostEqual(front["y"], -108)
+
+    def test_cup_rim_moves_with_global_offset(self):
+        self.ns["args"].forward_mm = 30
+        front = obj("cup", 180)
+        front["cup"] = {"rim_center": [180, 0]}
+        self.plan([front])
+        self.assertEqual(front["cup"]["rim_center"], [210, 0])
+        self.plan([front])
+        self.assertEqual(front["cup"]["rim_center"], [210, 0])
 
     def test_failed_front_stops_even_if_next_frame_only_shows_rear(self):
         self.plan([obj("AA", 170), obj("cup", 240)])

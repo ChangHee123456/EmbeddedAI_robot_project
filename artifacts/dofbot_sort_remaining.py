@@ -25,9 +25,11 @@ parser.add_argument("--fresh-scene", action="store_true")
 parser.add_argument("--single", action="store_true")
 parser.add_argument("--only", nargs="+", choices=["AA", "square", "eraser", "bita500", "ball", "cup", "defective"])
 parser.add_argument("--reset-side", choices=["left", "right"], action="append", default=[])
+parser.add_argument("--forward-mm", type=float, default=None)
 parser.add_argument("--max", type=int, default=12)
 args = parser.parse_args()
 assert 1 <= args.max <= 12
+assert args.forward_mm is None or (math.isfinite(args.forward_mm) and args.forward_mm >= 0)
 os.chdir(args.control_dir)
 sys.path.insert(0, args.control_dir)
 
@@ -119,17 +121,17 @@ def front_first_object(objects, only=None):
     if not candidates:
         return None
     return min(candidates, key=lambda o: (
-        o.get("_bita_original_xy", (o["x"], o["y"]))[0], -o["score"]))
+        o.get("_observed_xy", (o["x"], o["y"]))[0], -o["score"]))
 
 
 def remembered_front(objects, state, only=None):
     """Keep unpicked front targets even if a later camera frame misses them."""
     candidates = [o for o in objects if o.get("x") is not None
                   and o.get("y") is not None and (not only or o["cls"] in only)]
-    candidates.sort(key=lambda o: o.get("_bita_original_xy", (o["x"], o["y"]))[0])
+    candidates.sort(key=lambda o: o.get("_observed_xy", (o["x"], o["y"]))[0])
     matched = {}
     for obj in candidates:
-        xy = obj.get("_bita_original_xy", (obj["x"], obj["y"]))
+        xy = obj.get("_observed_xy", (obj["x"], obj["y"]))
         near = [p for p in state["pending"]
                 if math.hypot(p["xy"][0] - xy[0], p["xy"][1] - xy[1]) <= 20]
         if near:
@@ -171,7 +173,7 @@ def guarded_plan(objects):
             obj["skip"] = "Known front object missing; stop before moving to rear objects"
         return original_plan(objects)
     if front is not None:
-        observed = front.get("_bita_original_xy", [front["x"], front["y"]])
+        observed = front.get("_observed_xy", [front["x"], front["y"]])
         print("front_first", front["cls"], "observed_xy", observed, flush=True)
     for obj in objects:
         if front is not None and obj is not front:
@@ -180,15 +182,19 @@ def guarded_plan(objects):
             obj["skip"] = "Outside requested target classes"
         # Apply once to the height-corrected XY, before main checks reach/limits.
         # Radial offset preserves the direction from the base to this bottle.
-        if (obj["cls"] == "bita500" and obj.get("x") is not None
-                and obj.get("y") is not None and "_bita_original_xy" not in obj):
+        offset = args.forward_mm if args.forward_mm is not None else (BITA_FORWARD_MM if obj["cls"] == "bita500" else 0.0)
+        if (offset and obj.get("x") is not None
+                and obj.get("y") is not None and "_observed_xy" not in obj):
             x, y = obj["x"], obj["y"]
             radius = math.hypot(x, y)
             if radius > 0:
-                obj["_bita_original_xy"] = [x, y]
-                obj["x"] = x + BITA_FORWARD_MM * x / radius
-                obj["y"] = y + BITA_FORWARD_MM * y / radius
-                print("bita_xy_offset", [x, y], "->", [obj["x"], obj["y"]], flush=True)
+                obj["_observed_xy"] = [x, y]
+                obj["x"] = x + offset * x / radius
+                obj["y"] = y + offset * y / radius
+                if obj.get("cup") and obj["cup"].get("rim_center"):
+                    cx, cy = obj["cup"]["rim_center"]
+                    obj["cup"]["rim_center"] = [cx + obj["x"] - x, cy + obj["y"] - y]
+                print("grasp_xy_offset", [x, y], "->", [obj["x"], obj["y"]], flush=True)
         if args.single and len(objects) != 1:
             obj["skip"] = "Single-object mode requires exactly one detection"
         side = sorter.side_of(obj["cls"])
@@ -225,5 +231,6 @@ finally:
         "only_classes": args.only,
         "reset_sides": args.reset_side,
         "slot_offsets": slot_state["offsets"],
-        "pending_front_targets": front_state["pending"]
+        "pending_front_targets": front_state["pending"],
+        "forward_mm_override": args.forward_mm
     }, ensure_ascii=False), flush=True)
