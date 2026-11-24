@@ -22,7 +22,40 @@
       "result": "fail",
       "note": "빈손 (그리퍼 168 / 닫는 값 170)",
       "stop_reason": "Object redetected more than20mm from remembered anchor; no associated same target available for retry."
-    }
+    },
+    "continuation": {
+      "attempts": [
+        {
+          "time": "09:33:49",
+          "cls": "defective",
+          "score": 0.752,
+          "x": 244.6030805764183,
+          "y": 19.709516972389554,
+          "side": "left",
+          "result": "ok",
+          "note": "left (45,215), 그리퍼 113"
+        },
+        {
+          "time": "09:34:05",
+          "cls": "defective",
+          "score": 0.895,
+          "x": 253.13829656436394,
+          "y": -82.050169144638,
+          "side": "left",
+          "result": "ok",
+          "note": "left (85,200), 그리퍼 113"
+        }
+      ],
+      "slot_offsets": {
+        "left": 34,
+        "right": 59
+      },
+      "reset_sides": [],
+      "ending_detections": 0,
+      "pending_front_targets": [],
+      "controller_ended": true
+    },
+    "intermediate_restart": "Initial restart blocked low-confidence Vita detection .46 and made no movement; reacquisition continued with existing slot records."
   },
   "physical_delivery_verified": false
 }
