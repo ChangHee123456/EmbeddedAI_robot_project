@@ -6,6 +6,7 @@ Default is a dry run; --execute explicitly enables the existing main loop.
 --fresh-scene excludes old failed locations after objects have been repositioned.
 --single permits one detected object and at most one grasp attempt per invocation.
 --reset-side resets a side's slot count on explicit operator request.
+Front order uses observed X before the Vita offset; a failed grasp ends the round.
 """
 import argparse
 import csv
@@ -108,12 +109,70 @@ print("remaining_slots", sorter.DROP, flush=True)
 
 added = {"left": 0, "right": 0}
 results = []
+front_state = {"pending": [], "active": None}
 original_plan, original_log = sorter.plan, sorter.log
+
+def front_first_object(objects, only=None):
+    """Smallest observed robot-forward X, before class-specific grasp offsets."""
+    candidates = [o for o in objects if o.get("x") is not None
+                  and o.get("y") is not None and (not only or o["cls"] in only)]
+    if not candidates:
+        return None
+    return min(candidates, key=lambda o: (
+        o.get("_bita_original_xy", (o["x"], o["y"]))[0], -o["score"]))
+
+
+def remembered_front(objects, state, only=None):
+    """Keep unpicked front targets even if a later camera frame misses them."""
+    candidates = [o for o in objects if o.get("x") is not None
+                  and o.get("y") is not None and (not only or o["cls"] in only)]
+    candidates.sort(key=lambda o: o.get("_bita_original_xy", (o["x"], o["y"]))[0])
+    matched = {}
+    for obj in candidates:
+        xy = obj.get("_bita_original_xy", (obj["x"], obj["y"]))
+        near = [p for p in state["pending"]
+                if math.hypot(p["xy"][0] - xy[0], p["xy"][1] - xy[1]) <= 20]
+        if near:
+            anchor = min(near, key=lambda p: math.hypot(p["xy"][0]-xy[0], p["xy"][1]-xy[1]))
+        else:
+            anchor = {"xy": list(xy)}
+            state["pending"].append(anchor)
+        if id(anchor) not in matched:
+            anchor["xy"] = list(xy)
+            matched[id(anchor)] = obj
+    if not state["pending"]:
+        state["active"] = None
+        return None
+    anchor = min(state["pending"], key=lambda p: p["xy"][0])
+    state["active"] = anchor if id(anchor) in matched else None
+    return matched.get(id(anchor))
+
+
+def finish_front(state, success):
+    if success and state["active"] is not None:
+        state["pending"] = [p for p in state["pending"] if p is not state["active"]]
+    state["active"] = None
+
 
 def guarded_plan(objects):
     import time
     sorter.detect_bridge.read_dets(after=time.time() - 2.0, timeout=3.0)
+    if results and results[-1]["result"] == "fail":
+        for obj in objects:
+            obj["skip"] = "Front grasp failed; stop before moving to rear objects"
+        return original_plan(objects)
+    front = remembered_front(objects, front_state, args.only)
+    if front is None and front_state["pending"]:
+        print("front_missing_wait", front_state["pending"], flush=True)
+        for obj in objects:
+            obj["skip"] = "Known front object missing; stop before moving to rear objects"
+        return original_plan(objects)
+    if front is not None:
+        observed = front.get("_bita_original_xy", [front["x"], front["y"]])
+        print("front_first", front["cls"], "observed_xy", observed, flush=True)
     for obj in objects:
+        if front is not None and obj is not front:
+            obj["skip"] = "Wait for the front object"
         if args.only and obj["cls"] not in args.only:
             obj["skip"] = "Outside requested target classes"
         # Apply once to the height-corrected XY, before main checks reach/limits.
@@ -136,6 +195,7 @@ def guarded_plan(objects):
 
 def record_result(row):
     original_log(row)
+    finish_front(front_state, row[6] == "ok")
     results.append(dict(zip(
         ["time", "cls", "score", "x", "y", "side", "result", "note"], row)))
     if row[6] == "ok":
@@ -163,5 +223,6 @@ finally:
         "single": args.single,
         "only_classes": args.only,
         "reset_sides": args.reset_side,
-        "slot_offsets": slot_state["offsets"]
+        "slot_offsets": slot_state["offsets"],
+        "pending_front_targets": front_state["pending"]
     }, ensure_ascii=False), flush=True)

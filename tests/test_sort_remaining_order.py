@@ -1,0 +1,105 @@
+"""Use the real main planner and launcher guards without hardware imports."""
+import ast
+import math
+from pathlib import Path
+import types
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def functions(path, names, namespace):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+    assert len(nodes) == len(names)
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), namespace)
+
+
+def obj(cls, x, score=0.9):
+    return {"cls": cls, "x": x, "y": 0.0, "score": score}
+
+
+class FrontOrderTests(unittest.TestCase):
+    def setUp(self):
+        main = dict(MIN_SCORE=0.5, MAX_X=290, LIFT=65, FAILED=[], SKIP=set(),
+                    grasp_of=lambda o: (20, 170, False),
+                    arm=types.SimpleNamespace(plan_xyz=lambda *args: (([90]*5, 180), None)))
+        functions(ROOT / "main-latest/jetson/ctrl/sort_l2.py", {"plan"}, main)
+        self.main = main
+        self.ns = dict(math=math, BITA_FORWARD_MM=30, results=[],
+                       front_state={"pending": [], "active": None},
+                       args=types.SimpleNamespace(only=None, single=False),
+                       added={"left": 0, "right": 0}, original_plan=main["plan"],
+                       sorter=types.SimpleNamespace(
+                           detect_bridge=types.SimpleNamespace(read_dets=lambda **kw: None),
+                           side_of=lambda cls: "left" if cls == "defective" else "right",
+                           DROP={"left": [1], "right": [1]}))
+        functions(ROOT / "artifacts/dofbot_sort_remaining.py",
+                  {"front_first_object", "remembered_front", "finish_front", "guarded_plan"}, self.ns)
+
+    def plan(self, objects):
+        return self.ns["guarded_plan"](objects)
+
+    def test_vita_offset_cannot_put_rear_cup_first(self):
+        front, rear = obj("bita500", 170), obj("cup", 185)
+        _, selected = self.plan([rear, front])
+        self.assertIs(selected, front)
+        self.assertEqual(front["x"], 200)
+        self.assertIn("skip", rear)
+        self.assertIs(self.ns["front_first_object"]([front, rear]), front)
+
+    def test_failed_front_stops_even_if_next_frame_only_shows_rear(self):
+        self.ns["results"].append({"result": "fail"})
+        _, selected = self.plan([obj("cup", 240)])
+        self.assertIsNone(selected)
+
+    def test_low_confidence_front_does_not_allow_jump_to_rear(self):
+        rows, selected = self.plan([obj("bita500", 170, 0.3), obj("cup", 220)])
+        self.assertIsNone(selected)
+        self.assertTrue(all(why is not None for _, why in rows))
+
+    def test_corrected_front_outside_main_reach_stops(self):
+        _, selected = self.plan([obj("bita500", 280), obj("cup", 285)])
+        self.assertIsNone(selected)
+
+    def test_historical_failure_at_front_does_not_select_rear(self):
+        self.main["FAILED"].extend([("bita500", 200, 0)] * 2)
+        _, selected = self.plan([obj("bita500", 170), obj("cup", 220)])
+        self.assertIsNone(selected)
+
+    def test_success_then_front_disappears_allows_next(self):
+        first, rear = obj("bita500", 170), obj("cup", 220)
+        self.plan([first, rear])
+        self.ns["finish_front"](self.ns["front_state"], True)
+        self.ns["results"].append({"result": "ok"})
+        rear = obj("cup", 220)
+        _, selected = self.plan([rear])
+        self.assertIs(selected, rear)
+
+    def test_explicit_class_filter_is_respected(self):
+        self.ns["args"].only = ["bita500"]
+        front = obj("bita500", 170)
+        _, selected = self.plan([obj("AA", 150), front])
+        self.assertIs(selected, front)
+
+    def test_missing_known_front_blocks_rear_after_previous_success(self):
+        self.plan([obj("bita500", 170), obj("cup", 220), obj("ball", 270)])
+        self.ns["finish_front"](self.ns["front_state"], True)
+        self.ns["results"].append({"result": "ok"})
+        _, selected = self.plan([obj("ball", 270)])
+        self.assertIsNone(selected)
+        self.assertEqual(min(p["xy"][0] for p in self.ns["front_state"]["pending"]), 220)
+        cup = obj("cup", 220)
+        _, selected = self.plan([cup, obj("ball", 270)])
+        self.assertIs(selected, cup)
+
+    def test_label_change_near_remembered_front_keeps_position_priority(self):
+        self.plan([obj("bita500", 170), obj("cup", 220), obj("ball", 270)])
+        self.ns["finish_front"](self.ns["front_state"], True)
+        changed = obj("defective", 222)
+        _, selected = self.plan([obj("ball", 270), changed])
+        self.assertIs(selected, changed)
+
+
+if __name__ == "__main__":
+    unittest.main()

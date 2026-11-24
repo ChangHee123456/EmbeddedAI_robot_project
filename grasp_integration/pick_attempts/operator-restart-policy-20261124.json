@@ -15,5 +15,9 @@
     "12"
   ],
   "internal_continuation": "Keep occupied-slot records for continuations within a running round; do not recycle slots automatically mid-round.",
-  "main_H_and_safety_checks": "Retain existing calibrated observation pose, workspace, IK and servo checks."
+  "main_H_and_safety_checks": "Retain existing calibrated observation pose, workspace, IK and servo checks.",
+  "front_order": "Smallest observed robot-forward X before class-specific grasp offsets, within any explicit class filter.",
+  "stop_on_front_grasp_failure": true,
+  "remember_unpicked_targets_across_frames": true,
+  "missing_front_target": "Stop instead of selecting rear targets."
 }
