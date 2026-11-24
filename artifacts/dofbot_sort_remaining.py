@@ -6,7 +6,7 @@ Default is a dry run; --execute explicitly enables the existing main loop.
 --fresh-scene excludes old failed locations after objects have been repositioned.
 --single permits one detected object and at most one grasp attempt per invocation.
 --reset-side resets a side's slot count on explicit operator request.
-Front order uses observed X before the Vita offset; a failed grasp ends the round.
+Front order uses observed X before the Vita offset; empty grasps get one retry.
 """
 import argparse
 import csv
@@ -151,17 +151,20 @@ def remembered_front(objects, state, only=None):
 def finish_front(state, success):
     if success and state["active"] is not None:
         state["pending"] = [p for p in state["pending"] if p is not state["active"]]
+    elif state["active"] is not None:
+        anchor = state["active"]
+        anchor["failures"] = anchor.get("failures", 0) + 1
     state["active"] = None
 
 
 def guarded_plan(objects):
     import time
     sorter.detect_bridge.read_dets(after=time.time() - 2.0, timeout=3.0)
-    if results and results[-1]["result"] == "fail":
-        for obj in objects:
-            obj["skip"] = "Front grasp failed; stop before moving to rear objects"
-        return original_plan(objects)
     front = remembered_front(objects, front_state, args.only)
+    if front_state["active"] is not None and front_state["active"].get("failures", 0) >= 2:
+        for obj in objects:
+            obj["skip"] = "Front grasp failed twice; stop before moving to rear objects"
+        return original_plan(objects)
     if front is None and front_state["pending"]:
         print("front_missing_wait", front_state["pending"], flush=True)
         for obj in objects:
@@ -201,9 +204,7 @@ def record_result(row):
     if row[6] == "ok":
         added[row[5]] += 1
     else:
-        # main adds the other entry after logging: two entries suppress this
-        # same location immediately under main's existing failure rule.
-        sorter.FAILED.append((row[1], row[3], row[4]))
+        # Main records one failure after logging, allowing its normal second try.
         if "빈손" not in row[7]:
             raise RuntimeError("Stopped after motion/place failure; inspect gripper: " + row[7])
 

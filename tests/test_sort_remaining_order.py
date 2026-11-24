@@ -30,12 +30,13 @@ class FrontOrderTests(unittest.TestCase):
                        front_state={"pending": [], "active": None},
                        args=types.SimpleNamespace(only=None, single=False),
                        added={"left": 0, "right": 0}, original_plan=main["plan"],
+                       original_log=lambda row: None,
                        sorter=types.SimpleNamespace(
                            detect_bridge=types.SimpleNamespace(read_dets=lambda **kw: None),
                            side_of=lambda cls: "left" if cls == "defective" else "right",
-                           DROP={"left": [1], "right": [1]}))
+                           FAILED=main["FAILED"], DROP={"left": [1], "right": [1]}))
         functions(ROOT / "artifacts/dofbot_sort_remaining.py",
-                  {"front_first_object", "remembered_front", "finish_front", "guarded_plan"}, self.ns)
+                  {"front_first_object", "remembered_front", "finish_front", "guarded_plan", "record_result"}, self.ns)
 
     def plan(self, objects):
         return self.ns["guarded_plan"](objects)
@@ -49,9 +50,36 @@ class FrontOrderTests(unittest.TestCase):
         self.assertIs(self.ns["front_first_object"]([front, rear]), front)
 
     def test_failed_front_stops_even_if_next_frame_only_shows_rear(self):
+        self.plan([obj("AA", 170), obj("cup", 240)])
+        self.ns["finish_front"](self.ns["front_state"], False)
         self.ns["results"].append({"result": "fail"})
         _, selected = self.plan([obj("cup", 240)])
         self.assertIsNone(selected)
+
+    def test_one_empty_grasp_retries_same_front(self):
+        self.plan([obj("AA", 170), obj("cup", 240)])
+        self.ns["finish_front"](self.ns["front_state"], False)
+        self.ns["results"].append({"result": "fail"})
+        front = obj("AA", 172)
+        _, selected = self.plan([front, obj("cup", 240)])
+        self.assertIs(selected, front)
+
+    def test_two_empty_grasps_stop_before_rear_even_if_label_changes(self):
+        self.plan([obj("AA", 170), obj("cup", 240)])
+        self.ns["finish_front"](self.ns["front_state"], False)
+        self.plan([obj("AA", 171), obj("cup", 240)])
+        self.ns["finish_front"](self.ns["front_state"], False)
+        _, selected = self.plan([obj("defective", 172), obj("cup", 240)])
+        self.assertIsNone(selected)
+
+    def test_result_logging_does_not_double_count_main_failure(self):
+        self.plan([obj("AA", 170), obj("cup", 240)])
+        self.ns["record_result"](["00:00:00", "AA", .9, 170, 0, "right", "fail", "빈손"])
+        self.assertEqual(self.main["FAILED"], [])
+        self.main["FAILED"].append(("AA", 170, 0))  # Main appends after logging.
+        front = obj("AA", 172)
+        _, selected = self.plan([front, obj("cup", 240)])
+        self.assertIs(selected, front)
 
     def test_low_confidence_front_does_not_allow_jump_to_rear(self):
         rows, selected = self.plan([obj("bita500", 170, 0.3), obj("cup", 220)])

@@ -1,0 +1,147 @@
+{
+  "client_date": "2026-11-24",
+  "rounds": [
+    {
+      "client_date": "2026-11-24",
+      "launcher_commit": "2b440bc5bbf1186f6174cd14682e4ba8494aa21b",
+      "records": [
+        {
+          "time": "09:11:47",
+          "cls": "bita500",
+          "score": 0.832,
+          "x": 197.38821821813374,
+          "y": -62.79471160138496,
+          "side": "right",
+          "result": "ok",
+          "note": "right (45,-215), 그리퍼 113"
+        },
+        {
+          "time": "09:12:02",
+          "cls": "cup",
+          "score": 0.903,
+          "x": 202.6,
+          "y": 32.8,
+          "side": "right",
+          "result": "ok",
+          "note": "right (85,-200), 그리퍼 173"
+        },
+        {
+          "time": "09:12:21",
+          "cls": "AA",
+          "score": 0.837,
+          "x": 230.9,
+          "y": -85.1,
+          "side": "right",
+          "result": "fail",
+          "note": "빈손 (그리퍼 169 / 닫는 값 170)"
+        }
+      ],
+      "stop_reason": "AA reached by controller but empty grasp detected; rear ball blocked by front-first policy.",
+      "physical_delivery_verified": false
+    },
+    {
+      "client_date": "2026-11-24",
+      "launcher_commit": "2b440bc5bbf1186f6174cd14682e4ba8494aa21b",
+      "records": [
+        {
+          "time": "09:15:21",
+          "cls": "bita500",
+          "score": 0.815,
+          "x": 199.32442518639704,
+          "y": -54.8610066974297,
+          "side": "right",
+          "result": "ok",
+          "note": "right (45,-215), 그리퍼 113"
+        },
+        {
+          "time": "09:15:36",
+          "cls": "cup",
+          "score": 0.869,
+          "x": 198.6,
+          "y": 33.1,
+          "side": "right",
+          "result": "ok",
+          "note": "right (85,-200), 그리퍼 173"
+        },
+        {
+          "time": "09:15:54",
+          "cls": "ball",
+          "score": 0.892,
+          "x": 246,
+          "y": -23.4,
+          "side": "right",
+          "result": "ok",
+          "note": "right (5,-220), 그리퍼 119"
+        },
+        {
+          "time": "09:16:14",
+          "cls": "AA",
+          "score": 0.684,
+          "x": 255.8,
+          "y": -71.4,
+          "side": "right",
+          "result": "fail",
+          "note": "빈손 (그리퍼 169 / 닫는 값 170)"
+        }
+      ],
+      "stop_reason": "AA empty grasp detected; controller ended at shell prompt.",
+      "physical_delivery_verified": false
+    },
+    {
+      "launcher": "restored-one-retry",
+      "records": [
+        {
+          "time": "09:19:22",
+          "cls": "bita500",
+          "score": 0.851,
+          "x": 203.34138226174272,
+          "y": -55.49913873657657,
+          "side": "right",
+          "result": "ok",
+          "note": "right (45,-215), 그리퍼 113"
+        },
+        {
+          "time": "09:19:37",
+          "cls": "cup",
+          "score": 0.905,
+          "x": 206.3,
+          "y": 27.4,
+          "side": "right",
+          "result": "ok",
+          "note": "right (85,-200), 그리퍼 173"
+        },
+        {
+          "time": "09:19:56",
+          "cls": "ball",
+          "score": 0.902,
+          "x": 261.6,
+          "y": -23.3,
+          "side": "right",
+          "result": "ok",
+          "note": "right (5,-220), 그리퍼 120"
+        },
+        {
+          "time": "09:20:15",
+          "cls": "AA",
+          "score": 0.655,
+          "x": 262.7,
+          "y": -80.2,
+          "side": "right",
+          "result": "ok",
+          "note": "right (120,-180), 그리퍼 164"
+        }
+      ],
+      "stop_reason": "No further detections; pending front targets empty.",
+      "physical_delivery_verified": false
+    }
+  ],
+  "device_csv_timezone_verified": false,
+  "retry_policy": {
+    "empty_grasp_attempts_per_front_target": 2,
+    "reacquire_detection_before_retry": true,
+    "stop_on_motion_or_place_failure": true,
+    "keep_front_order": true,
+    "unit_tests_passed": 12,
+    "remote_compile": "passed"
+  }
+}
