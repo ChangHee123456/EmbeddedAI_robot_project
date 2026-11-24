@@ -133,6 +133,38 @@
       ],
       "stop_reason": "No further detections; pending front targets empty.",
       "physical_delivery_verified": false
+    },
+    {
+      "records": [
+        {
+          "time": "09:21:51",
+          "cls": "defective",
+          "score": 0.884,
+          "x": 201.5,
+          "y": -59.6,
+          "side": "left",
+          "result": "ok",
+          "note": "left (45,215), 그리퍼 115"
+        }
+      ],
+      "stop_reason": "Known front target at (210.8,25.5) missing; only rear (266.9,-33.1) detected.",
+      "physical_delivery_verified": false
+    },
+    {
+      "records": [
+        {
+          "time": "09:23:07",
+          "cls": "defective",
+          "score": 0.892,
+          "x": 198.4,
+          "y": -57.4,
+          "side": "left",
+          "result": "ok",
+          "note": "left (45,215), 그리퍼 126"
+        }
+      ],
+      "stop_reason": "New front bita500 detection score .49 below main .5 threshold.",
+      "physical_delivery_verified": false
     }
   ],
   "device_csv_timezone_verified": false,
