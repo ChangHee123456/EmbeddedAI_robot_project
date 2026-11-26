@@ -1,0 +1,42 @@
+{
+  "client_date": "2026-11-26",
+  "host": "192.168.0.20",
+  "user_request": "관측하기에는 85,137,0,0,90,30이 낫다고 하여 해당 자세로 이동",
+  "requested_servo_deg": [
+    85,
+    137,
+    0,
+    0,
+    90,
+    30
+  ],
+  "before_servo_deg": [
+    113,
+    100,
+    75,
+    72,
+    90,
+    20
+  ],
+  "after_servo_deg": [
+    85,
+    137,
+    0,
+    1,
+    90,
+    29
+  ],
+  "feedback_max_error_deg": 1,
+  "motion_api": "dofbot_arm.move_pose then gripper(30)",
+  "existing_main_calibration_pose_deg": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "calibration_files_modified": false,
+  "automatic_grasp_requires_calibration_check": true,
+  "camera_url": "http://192.168.0.20:5000/"
+}
