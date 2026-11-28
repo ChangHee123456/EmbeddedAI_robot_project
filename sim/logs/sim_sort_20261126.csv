@@ -353,3 +353,17 @@ time,cls,score,x,y,side,result,note,scene,seed
 18:54:21,defective,0.9,270.2,64.5,left,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,7
 18:54:22,defective,0.9,270.2,64.3,left,ok,"left (45,215), 그리퍼 139",l2_basic,7
 18:54:23,defective,0.9,286.1,68.0,left,ok,"left (85,200), 그리퍼 136",l2_basic,7
+19:41:58,square,0.9,219.4,-20.3,right,ok,"right (45,-215), 그리퍼 136",cube,0
+19:46:46,square,0.9,219.4,-20.3,right,ok,"right (45,-215), 그리퍼 136",cube,0
+19:56:24,bita500,0.9,179.7,2.5,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:24,bita500,0.9,179.6,2.5,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:25,square,0.9,199.0,-61.3,right,ok,"right (45,-215), 그리퍼 118",l2_basic,0
+19:56:27,AA,0.9,213.4,54.2,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:27,AA,0.9,212.6,53.6,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:28,eraser,0.9,253.6,-29.7,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:29,eraser,0.9,251.3,-30.2,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:30,bita500,0.9,208.7,21.3,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:31,bita500,0.9,208.7,21.3,right,fail,빈손 (그리퍼 170 / 닫는 값 170),l2_basic,0
+19:56:32,cup,0.9,261.7,-4.6,right,ok,"right (85,-200), 그리퍼 160",l2_basic,0
+19:56:34,cup,0.9,261.7,-4.3,right,ok,"right (120,-180), 그리퍼 160",l2_basic,0
+19:56:35,cup,0.9,261.8,-3.8,right,ok,"right (40,-175), 그리퍼 160",l2_basic,0
