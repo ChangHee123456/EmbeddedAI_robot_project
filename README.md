@@ -18,6 +18,7 @@
 
 ### 3. L3 ~ L5 — VLM 자연어 명령 제어 · 세부 불량 판정 · 자동 복구 (`vlm_control/`)
 - **이론 및 구현 총정리 문서**
+  - [`vlm_control/VLM_CODE_AND_CONCEPT_NOTE.md`](./vlm_control/VLM_CODE_AND_CONCEPT_NOTE.md) : **(추천 · 먼저 읽기)** 전자공학과 4학년 눈높이 시스템 원리 · 핵심 파이썬 코드 7선 줄별 해설 · 발표 예상 Q&A 총정리
   - [`vlm_control/vlm_theory.md`](./vlm_control/vlm_theory.md) : ViT 패치 토큰화, Self-Attention, CLIP/SigLIP 대조학습, 생성형 VLM 수식, 양자화 및 지연시간 모델 정리
   - [`vlm_control/L3_VLM_GUIDE.md`](./vlm_control/L3_VLM_GUIDE.md) : 노트북(두뇌) ↔ Jetson(눈·팔) 아키텍처, 세 겹의 안전 방어, 도메인 어휘 사전, L5 확대(`Crop`) 불량 검사(`뚜껑 없음`/`라벨 없음`/`라벨 손상`/`찌그러짐`), 빈손 자동 재시도 복구 및 실물 5대 트러블슈팅 기록
 - **핵심 실행 코드**
