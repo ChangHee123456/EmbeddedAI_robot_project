@@ -3,12 +3,10 @@
 """Jetson Nano 로봇 제어 에이전트 HTTP 서버 (Python 3.6 호환).
 
 역할:
-- Jetson은 '눈(검출 + 좌표 변환)'과 '팔(IK + 서보 제어 + 안전 계층)'만 담당한다.
+- Jetson은 '눈(검출 + 중복박스 병합 + Crop 추출 + 좌표 변환)'과 '팔(IK + 서보 제어 + 안전 계층)'만 담당한다.
 - 노트북(두뇌)이 HTTP로 현재 장면을 조회(/observe)하고, 검증된 단일 스텝 실행(/execute_step)을 요청한다.
 
 실행 방법 (Jetson SSH 터미널):
-    # 1. 카메라 스트리밍 서버(yolo_cam_web.py)가 켜져 있어야 함 (:5000)
-    # 2. 제어 에이전트 실행 (:5001)
     cd ~/work/vla/ctrl
     python3 jetson_agent.py --port 5001
 """
@@ -32,10 +30,6 @@ import sort_l2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# 내려놓는 구역 3곳 (단위 mm, 로봇 베이스 기준: x=앞, y>0 왼쪽, y<0 오른쪽)
-# - left / right: sort_l2.py 에서 검증된 8개 슬롯 그대로 사용
-# - center: 로봇 앞쪽 중앙 띠 (x=125~155mm, y=-45~+45mm).
-#           베이스 판(x<100mm) 밖이면서 카메라 주 관측 영역(x>=170mm) 앞쪽이라 시야를 가리지 않고 IK 해(z=15~95mm) 모두 검증됨.
 DROP_ZONES = {
     "left": list(sort_l2.DROP["left"]),
     "center": [
@@ -47,8 +41,8 @@ DROP_ZONES = {
 }
 
 SLOT_COUNTS = {"left": 0, "center": 0, "right": 0}
-MAX_MATCH_DIST_MM = 95.0    # 다단계 실행 중 재관측 시 같은 물체로 인정할 최대 이동 거리 (mm)
-MIN_OBS_SCORE = 0.40        # 장면 목록에 포함할 최소 검출 신뢰도
+MAX_MATCH_DIST_MM = 95.0
+MIN_OBS_SCORE = 0.40
 _ARM_LOCK = threading.Lock()
 
 
@@ -78,13 +72,52 @@ def _check_reachability(o):
     return True, None
 
 
-def observe_scene(move_to_look=False, include_image=True):
+def _box_iou(a, b):
+    if not a or not b or len(a) != 4 or len(b) != 4:
+        return 0.0
+    ix = max(0.0, min(float(a[2]), float(b[2])) - max(float(a[0]), float(b[0])))
+    iy = max(0.0, min(float(a[3]), float(b[3])) - max(float(a[1]), float(b[1])))
+    inter = ix * iy
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, float(a[2]) - float(a[0])) * max(0.0, float(a[3]) - float(a[1]))
+    area_b = max(0.0, float(b[2]) - float(b[0])) * max(0.0, float(b[3]) - float(b[1]))
+    denom = area_a + area_b - inter
+    return inter / denom if denom > 0.0 else 0.0
+
+
+def _dedupe_overlapping_objects(raw_objs, iou_thres=0.45):
+    """같은 물체 1개 위에 서로 다른 클래스(예: bita500 + defective) 박스가 겹쳐 잡힌 경우 1개로 합친다."""
+    ordered = sorted(raw_objs, key=lambda o: -o.get("score", 0.0))
+    kept = []
+    for cand in ordered:
+        cbox = cand.get("box")
+        merged = False
+        for prev in kept:
+            if _box_iou(cbox, prev.get("box")) >= iou_thres:
+                if prev["cls"] == "defective" and cand["cls"] != "defective":
+                    prev["real_cls"] = cand["cls"]
+                    if cand.get("x") is not None and cand.get("y") is not None:
+                        prev["x"], prev["y"] = cand["x"], cand["y"]
+                        prev["skip"] = cand.get("skip")
+                elif cand["cls"] == "defective" and prev["cls"] != "defective":
+                    prev["real_cls"] = prev["cls"]
+                    prev["also_defective_score"] = cand.get("score")
+                merged = True
+                break
+        if not merged:
+            kept.append(cand)
+    return kept
+
+
+def observe_scene(move_to_look=False, include_image=True, include_crops=True):
     """현재 카메라 장면을 관측하여 (objects, image_b64) 를 반환한다."""
     if move_to_look:
         arm.move_pose(arm.LOOK)
 
     raw = detect_bridge.enrich(detect_bridge.detect())
     raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+    raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
     raw.sort(key=lambda o: o["x"] if o.get("x") is not None else 1e9)
 
     objects = []
@@ -92,39 +125,83 @@ def observe_scene(move_to_look=False, include_image=True):
         ok_reach, reason = _check_reachability(o)
         item = dict(o)
         item["id"] = idx
-        item["label_ko"] = LABEL_KO.get(o["cls"], o["cls"])
+        eff_cls = item.get("real_cls") or o["cls"]
+        item["label_ko"] = LABEL_KO.get(eff_cls, eff_cls)
         item["pos_hint"] = _pos_hint(o.get("y"))
         item["reachable"] = ok_reach
         item["unreachable_reason"] = reason
         objects.append(item)
 
     image_b64 = None
-    if include_image:
+    if include_image or include_crops:
         frame_path = detect_bridge.FRAME
         if not os.path.exists(frame_path):
             detect_bridge.request_frame(timeout=1.5)
         if os.path.exists(frame_path):
             try:
-                with open(frame_path, "rb") as f:
-                    image_b64 = base64.b64encode(f.read()).decode("ascii")
+                import cv2
+                raw_img = cv2.imread(frame_path)
+                if raw_img is not None:
+                    h, w = raw_img.shape[:2]
+                    annot = raw_img.copy() if include_image else None
+                    for item in objects:
+                        box = item.get("box")
+                        if not box or len(box) != 4:
+                            continue
+                        x1, y1, x2, y2 = [int(v) for v in box]
+                        if include_crops:
+                            bw = max(1, x2 - x1)
+                            bh = max(1, y2 - y1)
+                            pad_x = max(14, int(bw * 0.22))
+                            pad_top = max(24, int(bh * 0.35))
+                            pad_bot = max(12, int(bh * 0.15))
+                            cx1 = max(0, x1 - pad_x)
+                            cy1 = max(0, y1 - pad_top)
+                            cx2 = min(w, x2 + pad_x)
+                            cy2 = min(h, y2 + pad_bot)
+                            crop = raw_img[cy1:cy2, cx1:cx2]
+                            if crop.size > 0:
+                                ok_c, cbuf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
+                                if ok_c:
+                                    item["crop_b64"] = base64.b64encode(cbuf.tobytes()).decode("ascii")
+                        if annot is not None:
+                            cv2.rectangle(annot, (x1, y1), (x2, y2), (0, 255, 255), 1)
+                            tag = "id=%d" % item["id"]
+                            (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
+                            ty = y2 + th + 6 if (y2 + th + 8 < h) else max(th + 4, y2 - 4)
+                            tx = max(0, min(w - tw - 6, x1))
+                            cv2.rectangle(annot, (tx, ty - th - 4), (tx + tw + 6, ty + 3), (0, 0, 0), -1)
+                            cv2.putText(annot, tag, (tx + 3, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
+                    if annot is not None:
+                        ok_a, abuf = cv2.imencode(".jpg", annot, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                        if ok_a:
+                            image_b64 = base64.b64encode(abuf.tobytes()).decode("ascii")
             except Exception:
-                image_b64 = None
+                try:
+                    with open(frame_path, "rb") as f:
+                        image_b64 = base64.b64encode(f.read()).decode("ascii")
+                except Exception:
+                    image_b64 = None
 
     return objects, image_b64
 
 
-def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y):
-    """재관측 목록에서 target_cls 와 같고 (exp_x, exp_y) 에 가장 가까운 도달 가능 물체를 찾는다."""
-    cands = [o for o in fresh_objs if o["cls"] == target_cls and o.get("reachable")]
+def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y, max_dist=MAX_MATCH_DIST_MM, alt_cls=None):
+    allowed = {target_cls}
+    if alt_cls:
+        allowed.add(alt_cls)
+    cands = [o for o in fresh_objs if (o["cls"] in allowed or o.get("real_cls") in allowed) and o.get("reachable")]
+    if not cands and target_cls != "defective":
+        cands = [o for o in fresh_objs if o["cls"] == "defective" and o.get("reachable")]
     if not cands:
         return None
     if exp_x is None or exp_y is None:
         return cands[0]
     best = min(cands, key=lambda o: math.hypot(o["x"] - exp_x, o["y"] - exp_y))
     dist = math.hypot(best["x"] - exp_x, best["y"] - exp_y)
-    if dist <= MAX_MATCH_DIST_MM:
+    if dist <= float(max_dist):
         return best
-    if len(cands) == 1 and dist <= 140.0:
+    if len(cands) == 1 and dist <= max(150.0, float(max_dist)):
         return best
     return None
 
@@ -142,17 +219,24 @@ def _log_execution(cls_name, score, x, y, box, ok, note):
         w.writerow([time.strftime("%H:%M:%S"), cls_name, score, x, y, box, "ok" if ok else "fail", note])
 
 
-def pick_and_place_to_box(o, box):
+def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     """sort_l2.pick_and_place 로직을 left/center/right 3개 구역으로 확장 실행."""
     if box not in DROP_ZONES:
         return False, "알 수 없는 목표 구역: %s" % box, None
 
-    z, grip, rnd = sort_l2.grasp_of(o)
-    roll = sort_l2.roll_of(o)
+    o_eff = dict(o)
+    eff_real = real_cls or o.get("real_cls")
+    if o_eff["cls"] == "defective" and eff_real in sort_l2.GRASP:
+        o_eff["cls"] = eff_real
+
+    z, grip, rnd = sort_l2.grasp_of(o_eff)
+    roll = sort_l2.roll_of(o_eff)
     gx, gy = o["x"], o["y"]
-    cg = sort_l2.cup_grasp(o) if o["cls"] == "cup" else None
+    cg = sort_l2.cup_grasp(o_eff) if o_eff["cls"] == "cup" else None
     if cg:
         gx, gy, z, grip, roll = cg
+    if z_offset:
+        z = max(6.0, z + float(z_offset))
     if rnd:
         r = math.hypot(gx, gy) or 1.0
         gx = gx + gx / r * sort_l2.ROUND_FWD
@@ -163,7 +247,7 @@ def pick_and_place_to_box(o, box):
 
     time.sleep(0.3)
     g = arm.read_servos()[5]
-    margin = sort_l2.EMPTY_MARGIN_CLS.get(o["cls"], sort_l2.EMPTY_MARGIN)
+    margin = sort_l2.EMPTY_MARGIN_CLS.get(o_eff["cls"], sort_l2.EMPTY_MARGIN)
     if g is not None and g >= grip - margin:
         arm.gripper(arm.GRIP_OPEN)
         return False, "빈손 감지 (그리퍼 %d / 닫는 값 %d)" % (g, grip), None
@@ -211,10 +295,11 @@ class AgentHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         if parsed.path in ("/", "/health"):
+            host_only = (self.headers.get("Host") or "127.0.0.1:5001").split(":")[0]
             self._send_json(200, {
                 "ok": True,
-                "service": "DOFBOT L3 Jetson Control Agent",
-                "camera_stream": "http://192.168.0.20:5000",
+                "service": "DOFBOT L3~L5 Jetson Control Agent",
+                "camera_stream": "http://%s:5000" % host_only,
                 "hardware_available": arm._arm is not None,
                 "look_pose": arm.LOOK,
                 "slot_counts": dict(SLOT_COUNTS),
@@ -225,9 +310,12 @@ class AgentHandler(BaseHTTPRequestHandler):
         if parsed.path == "/observe":
             move_look = qs.get("look", ["0"])[0] == "1"
             want_img = qs.get("image", ["1"])[0] != "0"
+            want_crops = qs.get("crops", ["1"])[0] != "0"
             try:
                 with _ARM_LOCK:
-                    objs, img_b64 = observe_scene(move_to_look=move_look, include_image=want_img)
+                    objs, img_b64 = observe_scene(
+                        move_to_look=move_look, include_image=want_img, include_crops=want_crops
+                    )
                 self._send_json(200, {
                     "ok": True,
                     "objects": objs,
@@ -257,10 +345,13 @@ class AgentHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/execute_step":
             target_cls = req.get("cls")
+            real_cls = req.get("real_cls")
             box = req.get("box")
             exp_x = req.get("x")
             exp_y = req.get("y")
             reobserve = bool(req.get("reobserve", True))
+            z_offset = float(req.get("z_offset", 0.0) or 0.0)
+            match_radius = float(req.get("match_radius", MAX_MATCH_DIST_MM) or MAX_MATCH_DIST_MM)
 
             if not target_cls or box not in DROP_ZONES:
                 self._send_json(400, {"ok": False, "error": "cls 또는 box 파라미터 오류"})
@@ -270,8 +361,16 @@ class AgentHandler(BaseHTTPRequestHandler):
                 with _ARM_LOCK:
                     arm.move_pose(arm.LOOK)
                     if reobserve:
-                        fresh_objs, _ = observe_scene(move_to_look=False, include_image=False)
-                        target = _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y)
+                        fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False)
+                        target = _find_nearest_reachable(
+                            fresh_objs, target_cls, exp_x, exp_y, max_dist=match_radius, alt_cls=real_cls
+                        )
+                        if target is None:
+                            time.sleep(0.4)
+                            fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False)
+                            target = _find_nearest_reachable(
+                                fresh_objs, target_cls, exp_x, exp_y, max_dist=match_radius, alt_cls=real_cls
+                            )
                         if target is None:
                             self._send_json(200, {
                                 "ok": False,
@@ -285,7 +384,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                             self._send_json(400, {"ok": False, "error": "reobserve=false 일 때 object 필요"})
                             return
 
-                    ok, note, drop_xy = pick_and_place_to_box(target, box)
+                    ok, note, drop_xy = pick_and_place_to_box(target, box, z_offset=z_offset, real_cls=real_cls)
                     arm.move_pose(arm.LOOK)
                     _log_execution(target["cls"], target.get("score", 0.0), target["x"], target["y"], box, ok, note)
                     if ok:
@@ -311,14 +410,14 @@ class AgentHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Jetson DOFBOT L3 HTTP Control Agent")
+    ap = argparse.ArgumentParser(description="Jetson DOFBOT L3~L5 HTTP Control Agent")
     ap.add_argument("--host", default="0.0.0.0", help="바인딩 주소 (기본: 0.0.0.0)")
     ap.add_argument("--port", type=int, default=5001, help="포트 번호 (기본: 5001)")
     args = ap.parse_args()
 
     srv = ThreadingHTTPServer((args.host, args.port), AgentHandler)
     print("=" * 60)
-    print("[Jetson Agent] DOFBOT L3 제어 서버 시작: http://%s:%d" % (args.host, args.port))
+    print("[Jetson Agent] DOFBOT L3~L5 제어 서버 시작: http://%s:%d" % (args.host, args.port))
     print("  - 하드웨어 연결 여부 : %s" % ("연결됨 (실제 구동 가능)" if arm._arm is not None else "DRY-RUN (Arm_Lib 없음)"))
     print("  - 관측 자세 (LOOK)   : %s" % (arm.LOOK,))
     print("  - 지원 구역 (BOXES)  : %s" % (list(DROP_ZONES.keys()),))

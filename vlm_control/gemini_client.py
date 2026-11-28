@@ -227,25 +227,39 @@ def _call_single_gemini_model(api_key, model_name, body, timeout, retries=0):
     }
 
 
-def _ask_gemini_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout):
+def _ask_gemini_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout, extra_parts=None):
     explicit_model = model or os.environ.get("GEMINI_MODEL")
     model_name = (explicit_model or DEFAULT_MODELS["gemini"]).strip()
     parts = []
+    if extra_parts:
+        for ep in extra_parts:
+            if ep.get("type") == "image_b64" and ep.get("data"):
+                parts.append({"inline_data": {"mime_type": "image/jpeg", "data": ep["data"]}})
+            elif ep.get("type") == "text" and ep.get("text"):
+                parts.append({"text": ep["text"]})
     if image_b64:
         parts.append({"inline_data": {"mime_type": "image/jpeg", "data": image_b64}})
     parts.append({"text": user_text})
 
     # 주의: 혼잡 시간대에 responseSchema(제약 디코딩 문법 컴파일)를 함께 보내면
     # 구글 서버 큐에서 30~45초간 타임아웃이 걸리는 현상이 잦으므로,
-    # 빠른 JSON 모드(responseMimeType="application/json") + 프롬프트 지시 + 파이썬 validator.py 로 검증한다.
+    # 빠른 JSON 모드(responseMimeType="application/json") + 프롬프트 지시 + 파이썬 검증을 사용한다.
     sys_full = system_prompt or ""
     if schema is not None:
-        sys_full += (
-            "\n\n[필수 JSON 출력 형식]\n"
-            '반드시 {"status": "ok"|"clarify"|"refuse", '
-            '"steps": [{"object_id": 정수, "box": "left"|"center"|"right"}], '
-            '"message": "한국어 안내문"} 형태의 순수 JSON 객체 하나만 출력하라.'
-        )
+        props = schema.get("properties") or {}
+        if "steps" in props and "status" in props:
+            sys_full += (
+                "\n\n[필수 JSON 출력 형식]\n"
+                '반드시 {"status": "ok"|"clarify"|"refuse", '
+                '"steps": [{"object_id": 정수, "box": "left"|"center"|"right"}], '
+                '"message": "한국어 안내문"} 형태의 순수 JSON 객체 하나만 출력하라.'
+            )
+        else:
+            sys_full += (
+                "\n\n[필수 JSON 출력 스키마]\n"
+                "반드시 아래 JSON 스키마를 정확히 만족하는 순수 JSON 객체 하나만 출력하라:\n"
+                + json.dumps(_to_standard_json_schema(schema), ensure_ascii=False)
+            )
 
     body = {
         "contents": [{"role": "user", "parts": parts}],
@@ -280,17 +294,22 @@ def _ask_gemini_impl(api_key, user_text, system_prompt, schema, image_b64, model
         raise primary_err
 
 
-def _ask_openai_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout):
+def _ask_openai_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout, extra_parts=None):
     model_name = (model or os.environ.get("OPENAI_MODEL") or DEFAULT_MODELS["openai"]).strip()
     url = "https://api.openai.com/v1/chat/completions"
     msgs = []
     if system_prompt:
         msgs.append({"role": "system", "content": system_prompt})
-    if image_b64:
-        content = [
-            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image_b64}},
-            {"type": "text", "text": user_text},
-        ]
+    if extra_parts or image_b64:
+        content = []
+        for ep in (extra_parts or []):
+            if ep.get("type") == "image_b64" and ep.get("data"):
+                content.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + ep["data"]}})
+            elif ep.get("type") == "text" and ep.get("text"):
+                content.append({"type": "text", "text": ep["text"]})
+        if image_b64:
+            content.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + image_b64}})
+        content.append({"type": "text", "text": user_text})
     else:
         content = user_text
     msgs.append({"role": "user", "content": content})
@@ -332,10 +351,18 @@ def _ask_openai_impl(api_key, user_text, system_prompt, schema, image_b64, model
     }
 
 
-def _ask_claude_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout):
+def _ask_claude_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout, extra_parts=None):
     model_name = (model or os.environ.get("ANTHROPIC_MODEL") or DEFAULT_MODELS["claude"]).strip()
     url = "https://api.anthropic.com/v1/messages"
     content = []
+    for ep in (extra_parts or []):
+        if ep.get("type") == "image_b64" and ep.get("data"):
+            content.append({
+                "type": "image",
+                "source": {"type": "base64", "media_type": "image/jpeg", "data": ep["data"]},
+            })
+        elif ep.get("type") == "text" and ep.get("text"):
+            content.append({"type": "text", "text": ep["text"]})
     if image_b64:
         content.append({
             "type": "image",
@@ -388,15 +415,15 @@ def _ask_claude_impl(api_key, user_text, system_prompt, schema, image_b64, model
 
 
 def ask_vlm(user_text, system_prompt=None, schema=None, image_b64=None,
-            provider=None, model=None, temperature=0.0, timeout=45):
+            provider=None, model=None, temperature=0.0, timeout=45, extra_parts=None):
     """선택된 업체(gemini / openai / claude)로 VLM을 호출한다."""
     prov, api_key = resolve_provider(provider)
     if prov == "gemini":
-        return _ask_gemini_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout)
+        return _ask_gemini_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout, extra_parts=extra_parts)
     if prov == "openai":
-        return _ask_openai_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout)
+        return _ask_openai_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout, extra_parts=extra_parts)
     if prov == "claude":
-        return _ask_claude_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout)
+        return _ask_claude_impl(api_key, user_text, system_prompt, schema, image_b64, model, temperature, timeout, extra_parts=extra_parts)
     raise ValueError("지원하지 않는 provider: %r" % (prov,))
 
 

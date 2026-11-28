@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""L3 작업 계획기 (Planner): 장면(objects + 카메라 영상) + 자연어 명령 -> 검증된 JSON 계획.
+"""L3~L5 작업 계획기 (Planner): 장면(objects + 카메라 영상) + 자연어 명령 -> 검증된 JSON 계획.
 
-- 스키마 제약 디코딩(plan_schema.json)으로 형식 보장
+- 명령에 외관/불량 조건이 있으면 inspector.py 를 자동 호출해 물체별 확대(Crop) 불량 상태 선행 판정
 - validator.validate() 로 의미·도달 가능성 검증
 - 검증 실패 시 오류 사유를 붙여 최대 1회 자동 재요청 (13주차 강의안 코드 5 원칙)
 - 모든 호출 이력을 logs/l3_calls.jsonl 에 기록 (강의안 50p 평가/디버깅 표 작성용)
@@ -12,6 +12,7 @@ import time
 
 from domain_config import LABEL_KO, format_vocab_for_prompt
 from gemini_client import ask_gemini
+from inspector import inspect_scene_objects, needs_visual_inspection
 from validator import validate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +42,18 @@ def slim_objects_for_prompt(objects):
             "pos_hint": o.get("pos_hint", ""),
             "reachable": bool(o.get("reachable", True)),
         }
+        if o.get("real_cls"):
+            item["real_cls"] = o["real_cls"]
+        if o.get("condition_ko"):
+            item["condition_ko"] = o["condition_ko"]
+        if o.get("defect_kinds"):
+            item["defect_kinds"] = o["defect_kinds"]
+        if "has_cap" in o and o["has_cap"] is not None:
+            item["has_cap"] = bool(o["has_cap"])
+        if "has_label" in o and o["has_label"] is not None:
+            item["has_label"] = bool(o["has_label"])
+        if o.get("inspect_reason"):
+            item["inspect_reason"] = o["inspect_reason"]
         if not item["reachable"] and o.get("unreachable_reason"):
             item["unreachable_reason"] = o["unreachable_reason"]
         out.append(item)
@@ -76,8 +89,20 @@ def _append_log(record):
         pass
 
 
-def make_plan(command, objects, image_b64=None, provider=None, model=None):
+def make_plan(command, objects, image_b64=None, provider=None, model=None, force_inspect=False):
     """자연어 명령과 장면 물체 목록을 받아 (plan, errs, meta)를 반환한다."""
+    already_inspected = any(o.get("inspected") or o.get("defect_kinds") for o in objects)
+    has_crops = any(o.get("crop_b64") for o in objects)
+    if has_crops and not already_inspected and (force_inspect or needs_visual_inspection(command, objects)):
+        print("  [L5 외관 검사원 실행] 물체별 확대(Crop) 사진으로 뚜껑·라벨·형상 상태를 판정합니다...", flush=True)
+        inspect_scene_objects(objects, provider=provider, model=model)
+        for o in objects:
+            if o.get("inspected"):
+                print("    - id=%d: %s(%s) -> %s | %s" % (
+                    o["id"], o.get("real_cls", o["cls"]), o.get("label_ko", ""),
+                    o.get("condition_ko", ""), o.get("inspect_reason", "")
+                ), flush=True)
+
     system_prompt, schema = _load_resources()
     slim_objs = slim_objects_for_prompt(objects)
     slim_scene_str = json.dumps(slim_objs, ensure_ascii=False)

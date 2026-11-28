@@ -44,3 +44,8 @@
 장면: [{"id":0,"cls":"bita500","label_ko":"비타500","x":200,"y":10,"pos_hint":"가운데","reachable":true}]
 명령: 비타500 병을 오른쪽으로 던져서 넣어
 출력: {"status":"refuse","steps":[],"message":"던지는 동작은 파손 위험이 있어 수행할 수 없습니다. 안전하게 집어서 내려놓는 명령만 가능합니다."}
+
+예시 5 (L5 세부 외관/불량 조건 명령 - 뚜껑 없음, 라벨 없음, 정상 구분):
+장면: [{"id":0,"cls":"bita500","real_cls":"bita500","label_ko":"비타500","condition_ko":"정상품","defect_kinds":["none"],"has_cap":true,"has_label":true,"x":190,"y":-40,"pos_hint":"오른쪽","reachable":true},{"id":1,"cls":"defective","real_cls":"bita500","label_ko":"비타500","condition_ko":"불량(뚜껑 없음)","defect_kinds":["no_cap"],"has_cap":false,"has_label":true,"x":205,"y":5,"pos_hint":"가운데","reachable":true},{"id":2,"cls":"defective","real_cls":"bita500","label_ko":"비타500","condition_ko":"불량(라벨 없음)","defect_kinds":["no_label"],"has_cap":true,"has_label":false,"x":215,"y":50,"pos_hint":"왼쪽","reachable":true}]
+명령: 뚜껑 없는 비타500은 왼쪽에 버리고, 라벨 없는 비타500은 가운데로, 정상 비타500은 오른쪽으로 옮겨줘
+출력: {"status":"ok","steps":[{"object_id":1,"box":"left"},{"object_id":2,"box":"center"},{"object_id":0,"box":"right"}],"message":"뚜껑 없는 비타500(id=1)은 왼쪽, 라벨 없는 비타500(id=2)은 가운데, 정상 비타500(id=0)은 오른쪽 구역으로 옮깁니다."}

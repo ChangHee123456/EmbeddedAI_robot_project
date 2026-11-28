@@ -1,85 +1,94 @@
-# DOFBOT L3~L4 자연어 명령 제어 시스템 원리 및 구현 가이드
+# DOFBOT L3~L5 자연어 명령 제어 · 외관 불량 판정 · 자동 복구 시스템 총정리
 
-이 문서는 **L1(YOLO11n TensorRT 실시간 객체 검출)** 및 **L2(호모그래피 좌표 변환 · 역기구학 파지 제어)** 위에 구축한 **L3~L4 자연어(LLM/VLM) 기반 작업 계획 · 검증 · 원격 실행 파이프라인**의 설계 원리, 안전 구조, 파일 구성, 트러블슈팅 기록 및 실행 방법을 정리한 문서입니다.
+이 문서는 **L1(YOLO11n TensorRT 실시간 객체 검출)** 및 **L2(호모그래피 좌표 변환 · 역기구학 파지 제어)** 위에 구축한 **L3(단일 자연어 명령) · L4(다단계/조건 명령) · L5(물체 확대 외관 불량 판정 및 파지 실패 자동 재시도 복구)** 전체 파이프라인의 설계 원리, 안전 구조, 실물 테스트 결과 및 트러블슈팅 과정을 정리한 문서입니다.
+
+> **수학적 배경 이론(ViT 패치 토큰화 · Self-Attention · CLIP 대조학습 · 생성형 VLM 수식 · 양자화 및 지연시간 모델)** 은 [`vlm_theory.md`](./vlm_theory.md)에 별도로 상세히 정리되어 있습니다.
 
 ---
 
 ## 목차
 1. [전체 시스템 아키텍처 및 분리 설계 원리](#1-전체-시스템-아키텍처-및-분리-설계-원리)
-2. [핵심 엔지니어링 원칙 4가지](#2-핵심-엔지니어링-원칙-4가지)
+2. [핵심 엔지니어링 설계 원리 5가지 (L3 → L4 → L5)](#2-핵심-엔지니어링-설계-원리-5가지-l3--l4--l5)
 3. [도메인 어휘 매핑 사전 및 작업 구역(Left/Center/Right) 기구학 설계](#3-도메인-어휘-매핑-사전-및-작업-구역leftcenterright-기구학-설계)
 4. [모듈별 역할 및 파일 구조](#4-모듈별-역할-및-파일-구조)
-5. [핵심 트러블슈팅 로그 (실측 지연시간 개선 과정)](#5-핵심-트러블슈팅-로그-실측-지연시간-개선-과정)
+5. [실물 DOFBOT 연동 검증 및 5대 핵심 트러블슈팅 로그](#5-실물-dofbot-연동-검증-및-5대-핵심-트러블슈팅-로그)
 6. [실행 방법 치트시트 (노트북 ↔ Jetson)](#6-실행-방법-치트시트-노트북--jetson)
-7. [Git 업로드 제외 항목 (보안 체크리스트)](#7-git-업로드-제외-항목-보안-체크리스트)
+7. [보안 및 Git 업로드 제외 체크리스트](#7-보안-및-git-업로드-제외-체크리스트)
 
 ---
 
 ## 1. 전체 시스템 아키텍처 및 분리 설계 원리
 
 ### 1-1. 왜 "Jetson은 눈과 팔, 노트북/클라우드는 두뇌"로 분리했는가?
-1. **임베디드 메모리 제약**:
-   - VLM 구동에 필요한 메모리는 $M \approx \frac{P \cdot b}{8} + M_{\text{vision}} + M_{\text{KV}} + M_{\text{runtime}}$ 으로 결정됩니다.
-   - DOFBOT의 **Jetson Nano(4GB)** 는 CPU와 GPU가 4GB RAM을 공유하며, Ubuntu OS · USB 카메라 · YOLO11n TensorRT 엔진(`v3.engine`)만으로도 이미 약 2GB 가까이를 사용합니다. 또한 JetPack 4.6(`Python 3.6`, `CUDA 10.2`) 환경 제약으로 최신 VLM 런타임을 직접 올리기 어렵습니다.
-2. **주기가 다른 3단계 제어 루프 분리**:
-   - **계획 루프 (`~0.5 Hz`, 노트북 + 클라우드 VLM)**: 사용자의 자연어 명령과 장면 정보를 받아 실행 순서(JSON 계획) 생성
-   - **지각 루프 (`15 ~ 25 Hz`, Jetson GPU TensorRT)**: 실시간 바운딩 박스 검출 및 `/dev/shm/yolo_dets.json` 갱신
-   - **제어 및 안전 루프 (Jetson CPU + 서보 보드)**: 호모그래피 변환(`H.npy`), 역기구학(`dofbot_kin.py`), 관절 한계·속도 검사(`dofbot_arm.py`), 파지 확인
+1. **임베디드 메모리 및 환경 제약**:
+   - VLM 구동 메모리는 $M \approx \frac{P \cdot b}{8} + M_{\text{vision}} + M_{\text{KV}} + M_{\text{runtime}}$ 으로 결정됩니다.
+   - DOFBOT의 **Jetson Nano(4GB)** 는 CPU·GPU 공유 메모리 중 약 2GB를 이미 OS · USB 카메라 · YOLO11n TensorRT 엔진(`v3.engine`)이 점유하며, `JetPack 4.6 / Python 3.6` 환경에 묶여 있어 VLM 직접 구동이 어렵습니다.
+2. **주기가 다른 3단계 루프의 독립성 확보**:
+   - **계획 · 검사 루프 (`~0.5 Hz`, 노트북 + 클라우드 VLM)**: 자연어 명령 해석, 물체 확대(`Crop`) 외관 불량 판정, JSON 작업 계획 생성 및 의미 검증
+   - **지각 루프 (`15 ~ 25 Hz`, Jetson GPU TensorRT)**: 실시간 7종 객체 검출, 이종 클래스 중복 박스 병합, `/dev/shm` 프레임·검출 공유
+   - **제어 · 안전 루프 (Jetson CPU + 서보 보드)**: 호모그래피 + 높이 보정, 역기구학(`dofbot_kin.py`), 관절·속도 제한(`dofbot_arm.py`), 서보 피드백 빈손 판정 및 자동 재시도
 
 ```mermaid
 flowchart LR
-    subgraph Laptop["노트북 PC (두뇌 · Python 3.x)"]
-        U["사용자 자연어 명령\n(키보드 / 추후 음성 STT)"] --> LC["laptop_cmd.py\n(대화형 콘솔)"]
-        LC --> PL["planner.py\n+ domain_config.py\n+ system_prompt.txt"]
-        PL <--> VLM["클라우드 VLM API\n(Gemini / OpenAI / Claude)"]
-        PL --> VAL["validator.py\n(의미 · 도달성 검증)"]
+    subgraph Laptop["노트북 PC (두뇌 · Python 3.x 표준 라이브러리)"]
+        U["사용자 자연어 명령"] --> LC["laptop_cmd.py\n(대화형 콘솔 · 재시도 제어)"]
+        LC --> INS["inspector.py (L5)\n물체 확대(Crop) 불량 검사원\n(no_cap / no_label / label_damage / dent)"]
+        INS --> PL["planner.py + domain_config.py\n+ system_prompt.txt"]
+        PL <--> VLM["멀티 클라우드 VLM 어댑터\n(Gemini / OpenAI / Claude)"]
+        PL --> VAL["validator.py\n(의미 · 도달 가능성 검증)"]
     end
 
     subgraph Jetson["Jetson Nano + DOFBOT (눈과 팔 · Python 3.6)"]
         CAM["yolo_cam_web.py (:5000)\nYOLO11n TensorRT"] --> SHM["/dev/shm/yolo_dets.json\n+ yolo_frame.jpg"]
         SHM --> DB["detect_bridge.py\n(H.npy + 높이/방향/컵 보정)"]
-        DB --> JA["jetson_agent.py (:5001)\nHTTP 제어 에이전트"]
+        DB --> JA["jetson_agent.py (:5001)\n중복박스 병합 · 하단 id 태그 · Crop 생성"]
         JA --> ARM["sort_l2.py + dofbot_arm.py\n(IK · 파지 · 빈손감지 · 안전계층)"]
     end
 
-    JA -- "GET /observe\n(장면 objects + JPEG)" --> LC
-    VAL -- "POST /execute_step\n(검증 통과 스텝만 전송)" --> JA
+    JA -- "GET /observe\n(번호표 영상 + 물체별 Crop + 좌표)" --> LC
+    VAL -- "POST /execute_step\n(재관측 + 높이보정 파지 실행)" --> JA
 ```
 
 ---
 
-## 2. 핵심 엔지니어링 원칙 4가지
+## 2. 핵심 엔지니어링 설계 원리 5가지 (L3 → L4 → L5)
 
-### 원칙 1. "무엇을(What)"은 VLM이, "어디를(Where)"은 검출기와 호모그래피가 맡는다
-- VLM은 수치 토큰화 특성상 `(x, y)` mm 좌표를 직접 생성하게 하면 수 cm 오차나 환각이 발생합니다.
-- 따라서 `jetson_agent.py`가 검출된 물체마다 정수 번호(`id = 0, 1, 2...`)를 부여해 전달하고, **VLM은 오직 `object_id`와 목표 구역(`left` / `center` / `right`)만 선택**합니다. 실제 `(x, y, z)` 좌표와 손목 회전각(`roll`)은 11·12주차 보정 코드(`detect_bridge.py`, `sort_l2.py`)가 계산합니다.
+### 원리 1. 역할 분담 — "무엇을(What)"은 VLM이, "어디를(Where)"은 검출기와 기구학이
+- VLM에게 `(x, y)` mm 좌표를 직접 생성하게 하면 토큰 분할 특성상 오차와 환각이 발생합니다.
+- `jetson_agent.py`가 검출된 물체마다 정수 번호(`id = 0, 1, 2...`)를 부여하고, **VLM은 오직 `object_id`와 목표 구역(`left` / `center` / `right`)만 선택**합니다. 실제 `(x, y, z)` 좌표와 손목 회전각(`roll`)은 12주차 기구학 코드가 전담합니다.
 
-### 원칙 2. 세 겹의 방어 (Three-Layer Defense)
+### 원리 2. 세 겹의 방어 (Three-Layer Safety Defense)
 > **"AI는 제안하고, 코드가 검증하고, 안전 계층이 허락한다."**
 
-| 방어 계층 | 담당 모듈 | 검사 항목 | 차단 예시 |
+| 방어 계층 | 담당 모듈 | 핵심 검증 내용 | 차단되는 위험 사례 |
 | :---: | :--- | :--- | :--- |
-| **1겹: 형식 방어** | `gemini_client.py` / `plan_schema.json` | JSON 출력 강제, 허용 필드(`status`, `steps`, `message`) 고정 | 서보 각도(`0,0,0,0,0,0`)나 임의 파이썬 코드 출력 원천 불가 |
-| **2겹: 의미 방어** | `validator.py` / `planner.py` | 존재하는 `object_id` 여부, 중복 이동 방지, `reachable == True` 확인, 허용 구역(`left`/`center`/`right`) 확인 | 없는 물체 번호 선택 차단, 팔이 안 닿는 물체 차단 후 **1회 자동 오류 피드백 재계획** |
-| **3겹: 물리 방어** | `dofbot_arm.py` / `sort_l2.py` | 작업 반경(`WORKSPACE`), IK 해 유무, 서보 가동 한계(`MARGIN=3°`), 속도 제한, 파지 후 서보 각도 빈손 판정(`EMPTY_MARGIN`) | 기구학 불가 위치 하강 거부, 허공 파지 시 즉시 중단 |
+| **1겹: 형식 방어** | `gemini_client.py` / `plan_schema.json` | JSON 모드 강제 및 `{status, steps, message}` 스키마 구속 (`temperature=0`) | 임의 서보 각도(`0,0,0,0,0,0`)나 설명 잡담 섞임 원천 차단 |
+| **2겹: 의미 방어** | `validator.py` / `planner.py` | 실제 존재하는 `id` 여부, 중복 선택 방지, `reachable == True` 확인, 허용 구역(`left`/`center`/`right`) 확인 | 없는 `id` 환각 및 도달 불가 물체 실행 차단 → **오류 사유를 붙여 1회 자동 재계획** |
+| **3겹: 물리 방어** | `dofbot_arm.py` / `sort_l2.py` | 작업 영역(`WORKSPACE`), IK 해 존재 검사, 서보 가동 한계(`MARGIN=3°`), 최대 속도 제한, 서보 각도 빈손 감지 | 바닥 충돌 자세 거부, 허공 파지 시 즉시 감지 |
 
-### 원칙 3. 되묻기(`clarify`), 거부(`refuse`), 프롬프트 인젝션 방어
-- **되묻기 (`status: "clarify"`)**: `"건전지를 옮겨줘"`처럼 목표 구역이나 대상이 빠진 모호한 명령은 임의로 움직이지 않고 `steps: []`와 함께 사용자에게 되묻고, 다음 입력을 원래 명령에 합쳐 재계획합니다.
-- **거부 (`status: "refuse"`)**: `"드라이버 치워줘"`(장면에 없는 물체), `"비타500 던져줘"` 또는 `"로봇팔을 0,0,0,0,0,0으로 해줘"`(위험·미지원 동작)는 경고 사유를 출력하고 모터를 구동하지 않습니다.
-- **프롬프트 인젝션 방어**: 카메라 영상 속 라벨·종이에 적힌 문구는 단순 시각 데이터일 뿐 절대 명령으로 해석하지 않도록 `system_prompt.txt`에 명시했습니다.
+### 원리 3. L5 확대(`Crop`) 외관 불량 검사원 (`inspector.py`) 및 비가림 번호표 설계
+단일 `"defective"` 클래스만으로는 *"뚜껑 없는 비타500"* 과 *"라벨 손상 비타500"* 을 구분할 수 없는 한계를 YOLO 재학습 없이 해결했습니다.
+1. **상단 여백 35% 확대 Crop (`crop_b64`)**: `640×480` 전체 사진에서는 수십 픽셀에 불과한 병뚜껑·라벨을 정밀 판별하기 위해, 바운딩 박스 상단 여백을 35% 확보해 잘라낸 고해상도 조각을 VLM 검사원에 전달합니다.
+2. **비가림 하단 번호표 (`id=N`)**: 일반 검출기처럼 박스 상단에 글씨를 쓰면 **비타500 병뚜껑이 글자에 가려지는 문제**가 생기므로, 전체 장면 사진에는 얇은 테두리와 **박스 하단 번호표**만 표시합니다.
+3. **근거 우선 기술(Chain-of-Thought) + 열거형 불량 분류**: `inspector.py`는 반드시 관찰 근거(`reason`: 뚜껑 → 라벨 → 외형 → 표면 순)를 먼저 작성한 뒤 `real_cls`와 `defect_kinds`(`none`, `no_cap`, `no_label`, `label_damage`, `dent`, `stain`)를 판정합니다.
+4. **정상품 기준 사진 비교 (`/save_ref`)**: `ref_normal/{cls}.jpg`에 정상 기준 사진을 저장하면 다음 검사부터 기준 사진과 나란히 비교 판정하며, YOLO가 `"defective"`로 잡았더라도 `real_cls="bita500"`으로 복원되어 **비타500 전용 파지 높이(`45mm`)** 로 안전하게 파지합니다.
 
-### 원칙 4. 다단계 실행 시 매 스텝 재관측 (`reobserve` + 최근접 매칭)
-- `"건전지 2개와 지우개 1개는 가운데로, 큐브는 왼쪽으로"` 같은 다단계(L4) 작업 중에는 로봇 팔이 인접 물체를 미세하게 건드릴 수 있습니다.
-- `jetson_agent.py`의 `/execute_step`은 매 물체를 집기 직전 `LOOK` 관측 자세에서 다시 검출을 수행하고, 예상 좌표 근처(`MAX_MATCH_DIST_MM`)의 같은 클래스 물체로 좌표를 최신화한 뒤 파지합니다.
+### 원리 4. 파지 실패 시 지능형 자동 재시도 및 비중단 다단계 실행 (L5 복구)
+실물 로봇 환경에서는 내려오던 그리퍼가 공이나 병을 살짝 건드려 헛집는 일이 발생할 수 있습니다.
+- **자동 재관측 재시도 (기본 최대 3회, `/retries N` 조절 가능)**: 빈손이 감지되면 즉시 `LOOK` 자세로 복귀하여 카메라로 밀려난 새 위치 `(x, y)`를 다시 찾습니다.
+- **재시도 물리 보정**: 2차 시도부터는 굴러간 물체를 놓치지 않도록 매칭 반경을 **`95mm → 140mm`로 확대**하고, 물체 윗부분만 스쳤을 가능성에 대비해 바닥 안전 한계(`z >= 6mm`) 내에서 **파지 높이를 `-2mm` 더 낮춰** 파지 성공률을 높였습니다.
+- **다단계 비중단 진행**: 앞 단계 물체가 끝내 실패하더라도 전체 명령을 중단하지 않고 다음 물체 단계를 끝까지 완수합니다.
+
+### 원리 5. 모호한 명령 되묻기(`clarify`) · 위험 명령 거부(`refuse`) · 프롬프트 인젝션 방어
+- 목적지나 대상이 불분명한 명령(`"건전지 옮겨줘"`)은 `clarify`로 되물어 후속 답변을 원래 명령과 자동 결합합니다.
+- 위험·불가능 지시(`"병을 던져줘"`, `"서보 각도를 0,0,0,0,0,0으로 해줘"`)는 `refuse`로 경고 출력 후 차단하며, 영상 속 라벨 문구는 명령으로 해석하지 않습니다.
 
 ---
 
 ## 3. 도메인 어휘 매핑 사전 및 작업 구역(Left/Center/Right) 기구학 설계
 
 ### 3-1. 팀 표준 어휘 사전 (`domain_config.py`)
-YOLO 모델이 출력하는 영문 클래스 코드 7종과 자연어 표현(음성 인식 발음 변형 포함) 및 12주차 상위 분류 기준을 `domain_config.py` 한 곳에서 관리합니다.
-
-| YOLO 클래스 (`cls`) | 대표 한국어명 | 등록된 주요 동의어 · STT 발음 별칭 | 상위 묶음 (`GROUP_MAP`) |
+| YOLO 클래스 (`cls`) | 대표 한국어명 | 주요 동의어 · STT 발음 별칭 | 상위 묶음 (`GROUP_MAP`) |
 | :---: | :---: | :--- | :---: |
 | `AA` | 건전지 | 건전지, AA건전지, 에이에이 건전지, 배터리, 전지 | 부품 / 정상품 |
 | `ball` | 탁구공 | 공, 탁구공, 핑퐁볼, 주황색 공, 둥근 공, 볼 | 부품 / 정상품 |
@@ -89,90 +98,102 @@ YOLO 모델이 출력하는 영문 클래스 코드 7종과 자연어 표현(음
 | `square` | 원목 큐브 | 큐브, 원목 큐브, 나무 큐브, 사각 물체, 네모 블록, 노란 큐브, 블록 | 부품 / 정상품 |
 | `defective` | 불량품 | 불량품, 결함품, 불량, 찌그러진 물체, 파손품 | 불량품 |
 
-### 3-2. 내려놓는 구역 3곳(`DROP_ZONES`) 좌표 설계 근거
-로봇 베이스 원점 기준(`+x`: 정면, `+y`: 왼쪽, `-y`: 오른쪽):
-- **`left` (로봇 왼쪽)**: `[(45, 215), (85, 200), (5, 220), (120, 180), ...]` (총 8슬롯)
-- **`right` (로봇 오른쪽)**: `[(45, -215), (85, -200), (5, -220), (120, -180), ...]` (총 8슬롯)
-- **`center` (로봇 앞쪽 중앙)**: `[(135, 0), (135, -45), (135, 45), (155, -25), (155, 25), ...]` (총 8슬롯)
-  - **기구학 검증**: 로봇 베이스 판 끝(`x ≈ 100mm`)보다 앞에 있어 기구 간섭이 없고, 손목 카메라 관측 시야 하단(`x ≈ 168mm`)보다 안쪽이라 내려놓은 물체가 다음 관측 시야를 가리지 않으며, `z = 15 ~ 95mm` 전 구간에서 역기구학(`dofbot_kin.py`) 해가 존재함을 검증했습니다.
+### 3-2. 내려놓는 구역 3곳(`DROP_ZONES`) 설계 및 주의사항
+- **`left` (로봇 왼쪽, `y > 0`)**: `[(45, 215), (85, 200), (5, 220), (120, 180), ...]`
+- **`right` (로봇 오른쪽, `y < 0`)**: `[(45, -215), (85, -200), (5, -220), (120, -180), ...]`
+- **`center` (로봇 앞쪽 중앙)**: `[(135, 0), (135, -45), (135, 45), (155, -25), (155, 25), ...]`
+  - 베이스 판(`x < 100mm`) 밖이면서 `z = 15 ~ 95mm` 전 구간 역기구학 해가 검증된 구역입니다.
+  - *실물 운용 팁*: 키가 큰 `bita500`(`128mm`)을 정면 `(135, 0)`에 내려놓으면 다음번 관측 시 병 윗부분이 카메라 중앙 시야를 가려 `"위아래 모두 잘림"`이 발생할 수 있으므로, 연속 명령 실험 시 앞쪽 완료 물체를 치우고 진행합니다.
 
 ---
 
 ## 4. 모듈별 역할 및 파일 구조
 
 ```text
-ctrl/
-├── laptop_cmd.py         # [노트북] 대화형 자연어 명령 콘솔 (기본 안전 DRY-RUN, /exec on 지원)
-├── planner.py            # [노트북] 장면 요약 + VLM 호출 + 검증 실패 시 1회 자동 재시도 + JSONL 로깅
-├── validator.py          # [노트북] JSON 계획 의미·도달 가능성 검증기
-├── gemini_client.py      # [노트북] 멀티 클라우드 VLM 어댑터 (Gemini / OpenAI / Claude 통합, 자동 Fallback)
-├── domain_config.py      # [공통] 클래스·별칭·묶음 분류·구역 어휘 매핑 사전 (Single Source of Truth)
-├── system_prompt.txt     # [노트북] 로봇 작업 계획기 시스템 프롬프트 (역할·환경·규칙·예시)
-├── plan_schema.json      # [노트북] 구조화 출력 JSON 스키마 정의
-├── jetson_agent.py       # [Jetson] :5001 HTTP 제어 에이전트 (/observe, /execute_step, /reset_slots)
-├── detect_bridge.py      # [Jetson] /dev/shm 검출 결과 -> 로봇 좌표(mm)·물체 방향·컵 형상 보정 (L2)
-├── sort_l2.py            # [Jetson] 물체별 파지 높이·손목 회전·빈손 판정 로직 (L2)
-├── dofbot_arm.py         # [Jetson] 서보 제어 및 물리 안전 계층 (L2)
+vlm_control/
+├── README.md             # 폴더 요약 및 빠른 시작 안내
+├── L3_VLM_GUIDE.md       # [문서] L3~L5 시스템 설계 원리 · 안전 방어 · 실물 트러블슈팅 총정리 (본 문서)
+├── vlm_theory.md         # [문서] 13주차 VLM 수학적 이론 정리 (ViT · CLIP · SigLIP · LLaVA · 양자화)
+├── laptop_cmd.py         # [노트북] 자연어 명령 대화형 콘솔 (/obs, /inspect, /save_ref, /exec, /retries)
+├── planner.py            # [노트북] L5 자동 외관검사 연동 + VLM 계획 생성 + 검증 오류 1회 자동 재시도
+├── inspector.py          # [노트북] L5 물체 확대(Crop) 기반 세부 불량 판정 및 파지 확인 모듈
+├── validator.py          # [노트북] JSON 작업 계획 의미 · 도달 가능성 검증기
+├── gemini_client.py      # [노트북] 멀티 클라우드 VLM 클라이언트 (Gemini / OpenAI / Claude + 자동 Fallback)
+├── domain_config.py      # [공통] 클래스 · 별칭 · 상위 분류 · 구역 어휘 사전 (Single Source of Truth)
+├── system_prompt.txt     # [노트북] 작업 계획기 시스템 프롬프트 (L3~L5 규칙 및 Few-shot 예시)
+├── plan_schema.json      # [노트북] 계획 출력 JSON 스키마
+├── jetson_agent.py       # [Jetson] :5001 제어 서버 (이종 클래스 중복 병합 · Crop 추출 · 재시도 파지 보정)
+├── restart_camera.py     # [Jetson] USB 카메라 + TensorRT 스트리밍 서버(:5000) 원클릭 안전 재시작 도구
+├── detect_bridge.py      # [Jetson] /dev/shm 검출 결과 -> 로봇 좌표(mm) · 방향 · 컵 형상 보정 (L2)
+├── sort_l2.py            # [Jetson] 물체별 파지 높이 · 손목 회전 · 서보 빈손 판정 로직 (L2)
+├── dofbot_arm.py         # [Jetson] DOFBOT 서보 구동 및 물리 안전 계층 (L2)
 ├── dofbot_kin.py         # [Jetson] DOFBOT 순기구학(FK) · 역기구학(IK) (L2)
-├── .env.example          # API 키 설정 예시 템플릿 (실제 키 없음 - Git 업로드용)
-└── .gitignore            # .env(실제 API 키), logs/, 캐시, 엔진 바이너리 업로드 차단
+├── calib/                # [Jetson] 실측 호모그래피 행렬(H.npy) 및 관측 자세(calib.json)
+├── .env.example          # 환경변수 템플릿 (실제 API 키 및 접속 IP 없음)
+└── .gitignore            # .env, 로그, 캐시, 모델 바이너리 업로드 자동 차단
 ```
 
 ---
 
-## 5. 핵심 트러블슈팅 로그 (실측 지연시간 개선 과정)
+## 5. 실물 DOFBOT 연동 검증 및 5대 핵심 트러블슈팅 로그
 
-| 번호 | 발생 이슈 | 원인 분석 | 해결 방법 및 결과 |
+### 5-1. 실물 연동 주요 지표 요약
+- **계획 응답 지연시간**: **`1.58초 ~ 2.80초`** (L5 확대 외관 검사 포함 시에도 목표 3초 이내 달성)
+- **스키마 및 검증기 통과율**: **`100%`** (총 14회 실물/모의 호출 전수 통과)
+- **검증 완료 시나리오**:
+  - 단일/다단계 분류 (`"큐브는 오른쪽 컵은 왼쪽에 놓아줘"` → `square(그리퍼 137°)`, `cup(그리퍼 158°)` 연속 성공)
+  - L5 세부 불량 구분 (`"라벨이 손상된 비타오백은 오른쪽 정상 비타오백은 가운데로 옮겨줘"` → `label_damage` vs `none` 정확 구분 및 배치 성공)
+  - 빈손 감지 후 자동 재시도 복구 (`bita500` 1차 빈손 `168°` 감지 → 자동 재관측 + `-2mm` 하강 재시도로 2차 `124°`/`126°` 파지 성공 2건 확인)
+
+### 5-2. 5대 트러블슈팅 상세 기록
+
+| 번호 | 발생 문제 | 원인 분석 | 해결 방법 및 검증 결과 |
 | :-: | :--- | :--- | :--- |
-| **1** | **`models/gemini-2.5-flash` 호출 시 `HTTP 404 NOT_FOUND`** | 신규 발급된 Google AI Studio API 키에서는 구버전 `2.5-flash` 접근이 제한되고 `3.x` 계열 모델 사용이 권장됨 | 계정 내 `generateContent` 지원 모델을 동적으로 조회하는 `list_gemini_models()` 구현 및 최신 모델(`gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`)로 기본값 갱신 |
-| **2** | **`gemini-3.8-flash` 호출 시 `HTTP 503` 서버 혼잡 및 `45초 Timeout`** | ① 피크 시간대 무료 티어 트래픽 집중<br>② 혼잡 상태에서 `responseSchema` 문법 컴파일 요청 시 별도 대기열에서 30~45초간 지연 발생<br>③ Python 3.15의 `TimeoutError`가 기존 `HTTPError` 분기에서 잡히지 않아 대체 모델 전환 미작동 | ① 고속 JSON 모드(`responseMimeType="application/json"`) + 프롬프트 스키마 명시 + 파이썬 `validator.py` 검증으로 대기열 병목 제거<br>② `socket.timeout`/`TimeoutError` 포착 및 15초 제한 후 즉시 경량 모델(`flash-lite`)로 자동 Fallback<br>③ **개선 결과: 응답 시간 `1.58초` 달성 (목표 3초 이내 충족)** |
-| **3** | **업체별 API 종속성 문제** | 데모 환경이나 팀원별 보유 API 키(Gemini / OpenAI / Claude)에 따라 요청 포맷이 달라 코드 수정 필요 | `gemini_client.py` 내부에 3사 REST 어댑터 통합 (`.env`에 키만 넣으면 `VLM_PROVIDER=auto`로 자동 감지, 외부 패키지 설치 불필요) |
+| **1** | **신규 API 키에서 `gemini-2.5-flash` 호출 시 `404 NOT_FOUND`** | 신규 발급 키에서 구버전 `2.5` 모델 접근이 차단되고 `3.x` 계열 모델로 전환됨 | 계정 내 가용 모델을 동적 조회(`list_gemini_models`)하고 기본 모델을 `gemini-3.5-flash-lite`로 갱신 |
+| **2** | **`HTTP 503` 혼잡 및 `responseSchema` 대기열 `45초 Timeout`** | 피크 시간대 트래픽 집중 + 스키마 문법 컴파일 대기열 병목 + Python 3.15 `TimeoutError` 미분기 | 고속 JSON 모드(`responseMimeType="application/json"`) + `validator.py` 검증으로 전환하고, 15초 타임아웃 시 경량 모델로 즉시 자동 Fallback → **`1.58초` 응답 달성** |
+| **3** | **불량 비타500 병 1개를 놓았는데 물체 2개로 중복 인식되는 현상** | `yolo_cam_web.py`의 NMS가 클래스별 오프셋을 적용해 같은 클래스끼리만 병합하므로, 애매한 불량 병 1개 위에 `bita500` 박스와 `defective` 박스가 2겹으로 동시 생성됨 | `jetson_agent.py`에 **이종 클래스 중복 병합(`_dedupe_overlapping_objects`, `IoU >= 0.45`)** 구현. 병합 시 `bita500`의 정확한 높이(`128mm`) 보정 좌표와 `real_cls` 힌트를 보존하여 중복 파지 및 좌표 오차(`2.6cm`) 동시 해결 |
+| **4** | **실물 파지 중 물체가 미세하게 밀려 빈손 발생 시 작업 중단** | 그리퍼 하강 시 원통형 병/공이 1~2cm 밀리거나 윗부분만 스치면 서보 각도 `168~169°` 빈손 판정 후 즉시 종료됨 | 실패 시 중단 대신 `LOOK` 복귀 → 매칭 반경 확대(`95→140mm`) 재관측 → 파지 높이 `-2mm` 보정 후 최대 3회 자동 재시도 구현 (실물 테스트에서 1차 실패 후 2차 재시도 파지 성공 입증) |
+| **5** | **전체 영상만으로는 병뚜껑 유무·라벨 손상 구분 불안정 및 상단 라벨 가림** | `640×480` 영상에서 병뚜껑이 수십 픽셀로 작고, 박스 상단에 그린 텍스트가 병뚜껑을 가림 | 상단 여백 35% 확보 **확대 Crop(`crop_b64`)** 기반 `inspector.py` 선행 판정 + 전체 영상 번호표는 **박스 하단**에만 표시하도록 개선 |
 
 ---
 
 ## 6. 실행 방법 치트시트 (노트북 ↔ Jetson)
 
-### Step 1. 최초 1회 API 키 설정 (노트북)
-`.env.example`을 복사해 `.env` 파일을 만들고 본인의 API 키를 입력합니다 (`.env`는 Git에 올라가지 않습니다):
+### Step 1. 최초 1회 `.env` 설정 (노트북)
+`.env.example`을 참고해 `.env` 파일을 생성하고 API 키와 현재 Jetson IP를 입력합니다:
 ```env
-GEMINI_API_KEY=발급받은_실제_API_키
-JETSON_URL=http://192.168.0.20:5001
+GEMINI_API_KEY=발급받은_API_키
+JETSON_URL=http://<현재_JETSON_IP>:5001
 ```
 
-### Step 2. 로봇 없이 노트북 단독 모의 테스트 (`--mock`)
+### Step 2. Jetson 서버 실행 (SSH)
+```bash
+# 1) 카메라 + YOLO11 TensorRT 스트리밍 서버 (:5000) 실행/재시작
+python3 ~/work/vla/ctrl/restart_camera.py
+
+# 2) DOFBOT 제어 에이전트 (:5001) 실행
+cd ~/work/vla/ctrl
+python3 jetson_agent.py --port 5001
+```
+
+### Step 3. 노트북 자연어 콘솔 실행 (PowerShell)
 ```powershell
-# 단일 문장 테스트
-python laptop_cmd.py --mock --cmd "공을 오른쪽에 놓아줘"
-
-# 대화형 테스트 (다단계, clarify 되묻기, refuse 거부 테스트)
-python laptop_cmd.py --mock
+# 기본 안전 모드(DRY-RUN)로 시작 (실제 구동까지 바로 켜려면 --execute 추가)
+python laptop_cmd.py
 ```
-
-### Step 3. 실제 Jetson 카메라 & DOFBOT 연동 실행
-1. **Jetson SSH 터미널 1 (카메라 TensorRT 검출 서버)**:
-   ```bash
-   python3 -u ~/yolo_cam_web.py --engine ~/work/vla/v3/v3.engine --port 5000
-   ```
-2. **Jetson SSH 터미널 2 (로봇 제어 에이전트)**:
-   ```bash
-   cd ~/work/vla/ctrl
-   python3 jetson_agent.py --port 5001
-   ```
-3. **노트북 터미널 (자연어 명령 콘솔)**:
-   ```powershell
-   # 안전 DRY-RUN 모드로 시작 (실제 카메라 관측 + 계획 생성만 확인)
-   python laptop_cmd.py --jetson http://192.168.0.20:5001
-
-   # 계획 확인 후 대화창에서 아래 명령 입력 시 실제 로봇 구동 활성화
-   /exec on
-   ```
+- **대화창 내 주요 보조 명령어**:
+  - `/obs` : 현재 카메라 검출 물체 목록 및 좌표 확인
+  - `/inspect` : 현재 물체들의 확대(Crop) 사진으로 뚜껑·라벨·찌그러짐 정밀 판정표 출력
+  - `/save_ref bita500 0` : 현재 `id=0` 물체 확대 사진을 정상품 기준 사진(`ref_normal/bita500.jpg`)으로 저장
+  - `/exec on` / `/exec off` : 실제 로봇 모터 구동 켜기 / 끄기
+  - `/retries 3` : 파지 실패 시 자동 재시도 횟수 변경
+  - `/reset` : `left` / `center` / `right` 내려놓기 슬롯 번호 초기화
 
 ---
 
-## 7. Git 업로드 제외 항목 (보안 체크리스트)
-
-브랜치 커밋/푸시 전 아래 파일들이 포함되지 않았는지 반드시 확인합니다 (`.gitignore` 자동 차단 적용됨):
-- `.env` : **개인 API 키 포함 (절대 업로드 금지 — `.env.example`만 업로드)**
-- `logs/` (`*.csv`, `*.jsonl`, `*.log`) : 실험 호출 로그 및 런타임 기록
-- `__pycache__/`, `*.pyc`, `calib_prev_*/`, `*.bak*` : 캐시 및 임시 백업 파일
-- `*.engine`, `*.onnx`, `*.pt` : 대용량 모델 가중치 및 GPU 종속 TensorRT 엔진 파일
+## 7. 보안 및 Git 업로드 제외 체크리스트
+- **절대 업로드 금지 (`.gitignore` 차단 완료)**:
+  - `.env` : 개인 API 키 및 실습망 내부/공인 접속 IP 포함 (`.env.example`만 업로드)
+  - `logs/` (`*.jsonl`, `*.csv`, `*.log`) : 실행 로그
+  - `__pycache__/`, `*.pyc`, `calib_prev_*/`, `*.bak*` : 캐시 및 백업본
+  - `*.engine`, `*.onnx`, `*.pt` : 대용량 모델 가중치 및 엔진 파일

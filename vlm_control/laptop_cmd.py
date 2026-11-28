@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-r"""노트북(Windows PC)용 L3 자연어 명령 콘솔.
+r"""노트북(Windows PC)용 L3~L5 자연어 명령 콘솔.
 
 동작 흐름:
-  1. Jetson 에이전트(:5001)에서 현재 검출된 물체 목록(objects)과 카메라 스냅샷을 받아옴 (또는 --mock 가짜 장면 사용)
-  2. Gemini API 로 자연어 명령 -> 구조화 JSON 계획 생성 (planner.py)
-  3. 실행 전 코드로 의미·도달 가능성 검증 (validator.py)
-  4. 기본은 안전한 DRY-RUN(계획만 확인, 모터 정지). --execute 옵션(또는 대화창 /exec on)일 때만 Jetson 에 실행 지시!
+  1. Jetson 에이전트(:5001)에서 현재 검출된 물체 목록(objects), 하단 id 번호표 사진, 확대 Crop 사진을 받아옴
+  2. 외관/불량 조건 명령 시 inspector.py 로 세부 상태(뚜껑 없음, 라벨 없음, 라벨 손상, 찌그러짐) 선행 판정
+  3. VLM API 로 자연어 명령 -> 구조화 JSON 계획 생성 (planner.py) 및 의미·도달성 검증 (validator.py)
+  4. 기본은 안전한 DRY-RUN(계획만 확인, 모터 정지). --execute 또는 `/exec on` 일 때만 구동하며, 파지 실패 시 자동 재시도!
 
 사용 예시 (노트북 PowerShell):
-  # 1) 로봇 연결 전 노트북에서 Gemini 계획/검증만 바로 테스트 (--mock)
-  python z:\work\vla\ctrl\laptop_cmd.py --mock
+  # 1) 로봇 연결 전 모의 장면 테스트 (--mock / --mock-defects)
+  python laptop_cmd.py --mock
+  python laptop_cmd.py --mock-defects
 
   # 2) 실제 Jetson 카메라 장면으로 계획만 확인 (모터 안 움직임, 안전)
-  python z:\work\vla\ctrl\laptop_cmd.py --jetson http://192.168.0.20:5001
+  python laptop_cmd.py
 
   # 3) 실제 DOFBOT 로봇 팔 구동까지 실행 (--execute)
-  python z:\work\vla\ctrl\laptop_cmd.py --jetson http://192.168.0.20:5001 --execute
+  python laptop_cmd.py --execute
 """
 import argparse
 import json
@@ -30,6 +31,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from gemini_client import list_gemini_models, load_env
+from inspector import REAL_CLS_ENUM, inspect_scene_objects, save_reference_crop
 from planner import make_plan
 
 MOCK_OBJECTS = [
@@ -39,6 +41,13 @@ MOCK_OBJECTS = [
     {"id": 3, "cls": "bita500", "label_ko": "비타500", "score": 0.95, "x": 195.0, "y": 40.0, "pos_hint": "왼쪽", "reachable": True, "unreachable_reason": None},
     {"id": 4, "cls": "eraser", "label_ko": "지우개", "score": 0.89, "x": 175.0, "y": -5.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
     {"id": 5, "cls": "square", "label_ko": "큐브", "score": 0.93, "x": 235.0, "y": 15.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
+]
+
+MOCK_DEFECT_OBJECTS = [
+    {"id": 0, "cls": "bita500", "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "정상품", "defect": False, "defect_kinds": ["none"], "has_cap": True, "has_label": True, "inspect_reason": "뚜껑과 라벨 모두 정상 부착됨", "inspected": True, "score": 0.95, "x": 190.0, "y": -45.0, "pos_hint": "오른쪽", "reachable": True, "unreachable_reason": None},
+    {"id": 1, "cls": "defective", "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "불량(뚜껑 없음)", "defect": True, "defect_kinds": ["no_cap"], "has_cap": False, "has_label": True, "inspect_reason": "병 입구에 뚜껑이 없고 라벨은 부착됨", "inspected": True, "score": 0.91, "x": 205.0, "y": 5.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
+    {"id": 2, "cls": "defective", "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "불량(라벨 없음)", "defect": True, "defect_kinds": ["no_label"], "has_cap": True, "has_label": False, "inspect_reason": "뚜껑은 닫혀 있으나 몸통에 비타500 라벨이 벗겨져 없음", "inspected": True, "score": 0.89, "x": 215.0, "y": 50.0, "pos_hint": "왼쪽", "reachable": True, "unreachable_reason": None},
+    {"id": 3, "cls": "defective", "real_cls": "cup", "label_ko": "종이컵", "condition_ko": "불량(찌그러짐)", "defect": True, "defect_kinds": ["dent"], "has_cap": False, "has_label": False, "inspect_reason": "하얀 종이컵 옆면이 심하게 찌그러짐", "inspected": True, "score": 0.92, "x": 180.0, "y": 35.0, "pos_hint": "왼쪽", "reachable": True, "unreachable_reason": None},
 ]
 
 
@@ -63,15 +72,17 @@ def _http_json(url, method="GET", payload=None, timeout=60):
         raise RuntimeError(
             "Jetson(%s)에 연결할 수 없습니다 (%s).\n"
             "  -> Jetson SSH에서 `cd ~/work/vla/ctrl && python3 jetson_agent.py` 가 켜져 있는지 확인하세요.\n"
-            "  -> 로봇 없이 Gemini 계획만 먼저 테스트하려면 `--mock` 옵션을 붙여 실행하세요."
+            "  -> 로봇 없이 계획기만 먼저 테스트하려면 `--mock` 옵션을 붙여 실행하세요."
             % (url, e.reason)
         )
 
 
-def fetch_scene(jetson_url, mock=False, move_look=False, use_image=True):
+def fetch_scene(jetson_url, mock=False, mock_defects=False, move_look=False, use_image=True):
+    if mock_defects:
+        return [dict(o) for o in MOCK_DEFECT_OBJECTS], None
     if mock:
         return [dict(o) for o in MOCK_OBJECTS], None
-    q = "look=%d&image=%d" % (1 if move_look else 0, 1 if use_image else 0)
+    q = "look=%d&image=%d&crops=1" % (1 if move_look else 0, 1 if use_image else 0)
     res = _http_json("%s/observe?%s" % (jetson_url.rstrip("/"), q), timeout=30)
     if not res.get("ok"):
         raise RuntimeError("Jetson 관측 실패: %s" % res.get("error"))
@@ -87,19 +98,26 @@ def print_scene(objects, is_mock=False):
     for o in objects:
         status = "가능" if o.get("reachable", True) else ("불가: " + str(o.get("unreachable_reason")))
         pos = "(%5.0f, %5.0f) mm [%s]" % (o.get("x") or 0, o.get("y") or 0, o.get("pos_hint", ""))
-        print("  id=%-2d | %-9s (%s) | 신뢰도 %.2f | %s | %s"
-              % (o["id"], o["cls"], o.get("label_ko", ""), o.get("score", 0.0), pos, status))
+        cond = (" | 상태: " + o["condition_ko"]) if o.get("condition_ko") else ""
+        print("  id=%-2d | %-9s (%s) | 신뢰도 %.2f | %s | %s%s"
+              % (o["id"], o["cls"], o.get("label_ko", ""), o.get("score", 0.0), pos, status, cond))
 
 
-def run_once(command, jetson_url, execute=False, mock=False, use_image=True, provider=None, model=None):
+def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False, use_image=True,
+             provider=None, model=None, retries=2, force_inspect=False):
     """명령 1회 처리. 되묻기(clarify) 상태면 'clarify'를 반환해 다음 입력과 이어 붙일 수 있게 한다."""
+    is_any_mock = bool(mock or mock_defects)
     objects, image_b64 = fetch_scene(
-        jetson_url, mock=mock, move_look=(execute and not mock), use_image=use_image
+        jetson_url, mock=mock, mock_defects=mock_defects,
+        move_look=(execute and not is_any_mock), use_image=use_image
     )
-    print_scene(objects, is_mock=mock)
+    print_scene(objects, is_mock=is_any_mock)
 
     print("\n[VLM 계획 생성 중...] 명령: %r" % command)
-    plan, errs, meta = make_plan(command, objects, image_b64=image_b64, provider=provider, model=model)
+    plan, errs, meta = make_plan(
+        command, objects, image_b64=image_b64, provider=provider, model=model,
+        force_inspect=force_inspect
+    )
 
     print("[응답 시간] %.2f초 (모델: %s, 입력토큰: %s, 출력토큰: %s%s)" % (
         meta.get("latency_s", 0.0),
@@ -135,50 +153,78 @@ def run_once(command, jetson_url, execute=False, mock=False, use_image=True, pro
               % (i + 1, len(steps), o["id"], o["cls"], o.get("label_ko", ""),
                  o["x"], o["y"], st["box"]))
 
-    if mock or not execute:
+    if is_any_mock or not execute:
         print("\n[DRY-RUN 모드] 모터는 움직이지 않았습니다. (실제 구동: --execute 또는 대화창에서 `/exec on`)")
         return "ok"
 
-    print("\n[실제 로봇 구동 시작] 총 %d단계" % len(steps))
+    max_attempts = max(1, 1 + int(retries))
+    print("\n[실제 로봇 구동 시작] 총 %d단계 (실패 시 단계별 최대 %d회 시도)" % (len(steps), max_attempts))
+    ok_count = 0
+    fail_count = 0
     for i, st in enumerate(steps):
         o = by_id[st["object_id"]]
         box = st["box"]
-        print("  -> [%d/%d] %s(%s) -> %s 이동 중..." % (
-            i + 1, len(steps), o["cls"], o.get("label_ko", ""), box
-        ), flush=True)
-        res = _http_json(
-            "%s/execute_step" % jetson_url.rstrip("/"),
-            method="POST",
-            payload={
-                "cls": o["cls"],
-                "x": o["x"],
-                "y": o["y"],
-                "box": box,
-                "reobserve": True,
-            },
-            timeout=90,
-        )
-        if not res.get("ok"):
-            print("  [중단] %d단계 실패: %s" % (i + 1, res.get("note") or res.get("error")))
-            return "exec_fail"
-        print("  [성공] %s" % res.get("note"))
+        cur_x, cur_y = o["x"], o["y"]
+        step_ok = False
+        for attempt in range(1, max_attempts + 1):
+            try_tag = "(시도 %d/%d)" % (attempt, max_attempts) if max_attempts > 1 else ""
+            print("  -> [%d/%d] %s(%s) -> %s 이동 중... %s" % (
+                i + 1, len(steps), o["cls"], o.get("label_ko", ""), box, try_tag
+            ), flush=True)
+            res = _http_json(
+                "%s/execute_step" % jetson_url.rstrip("/"),
+                method="POST",
+                payload={
+                    "cls": o["cls"],
+                    "real_cls": o.get("real_cls"),
+                    "x": cur_x,
+                    "y": cur_y,
+                    "box": box,
+                    "reobserve": True,
+                    "z_offset": -2.0 if attempt > 1 else 0.0,
+                    "match_radius": 140.0 if attempt > 1 else 95.0,
+                },
+                timeout=90,
+            )
+            if res.get("matched_xy"):
+                cur_x, cur_y = res["matched_xy"]
+            if res.get("ok"):
+                print("  [성공] %s" % res.get("note"))
+                step_ok = True
+                ok_count += 1
+                break
+            reason = res.get("note") or res.get("error") or "실패"
+            if attempt < max_attempts:
+                print("  [재시도 %d/%d] 파지 실패(%s) -> 관측 자세에서 새 위치를 다시 찾아 재시도합니다!"
+                      % (attempt, retries, reason), flush=True)
+            else:
+                print("  [건너뜀] %d단계 %d회 모두 실패(%s) -> 중단하지 않고 다음 단계를 진행합니다."
+                      % (i + 1, max_attempts, reason), flush=True)
+        if not step_ok:
+            fail_count += 1
 
-    print("[전체 완료] 명령 수행이 끝났습니다!")
-    return "ok"
+    if fail_count == 0:
+        print("[전체 완료] %d/%d단계 모두 성공!" % (ok_count, len(steps)))
+        return "ok"
+    print("[부분 완료] 성공 %d단계 / 미완료 %d단계" % (ok_count, fail_count))
+    return "partial" if ok_count > 0 else "exec_fail"
 
 
 def main():
     load_env()
     default_jetson = os.environ.get("JETSON_URL", "http://192.168.0.20:5001")
 
-    ap = argparse.ArgumentParser(description="DOFBOT L3 Laptop Command Console (Gemini)")
+    ap = argparse.ArgumentParser(description="DOFBOT L3~L5 Laptop Command Console")
     ap.add_argument("--jetson", default=default_jetson, help="Jetson 에이전트 주소 (기본: %s)" % default_jetson)
     ap.add_argument("--execute", action="store_true", help="실제로 로봇 팔 모터를 움직인다 (기본: 계획만 확인)")
-    ap.add_argument("--mock", action="store_true", help="Jetson 연결 없이 가상 물체 6개로 Gemini 계획기만 시험")
+    ap.add_argument("--mock", action="store_true", help="Jetson 연결 없이 가상 물체 6개로 계획기만 시험")
+    ap.add_argument("--mock-defects", action="store_true", help="가상 불량 비타500(뚜껑없음/라벨없음/정상) 장면으로 L5 계획 시험")
+    ap.add_argument("--inspect", action="store_true", help="명령어와 무관하게 항상 L5 물체 확대 외관 검사를 수행")
     ap.add_argument("--no-image", action="store_true", help="카메라 이미지를 빼고 장면 JSON 텍스트만 전송")
     ap.add_argument("--provider", choices=["auto", "gemini", "openai", "claude"], default=None,
                     help="사용할 AI 업체 (기본: .env 에 키가 입력된 업체 자동 감지)")
     ap.add_argument("--model", default=None, help="모델 이름 직접 지정 (생략 시 업체별 기본 모델)")
+    ap.add_argument("--retries", type=int, default=2, help="파지 실패 시 자동 재시도 횟수 (기본: 2 -> 최대 3회 시도)")
     ap.add_argument("--check-models", action="store_true", help="현재 Gemini API 키로 사용 가능한 모델 목록 조회")
     ap.add_argument("--cmd", default=None, help="대화형 모드 대신 명령 한 문장만 실행하고 종료")
     args = ap.parse_args()
@@ -196,26 +242,30 @@ def main():
 
     use_image = not args.no_image
     execute = args.execute
+    retries = max(0, int(args.retries))
+    is_mock_mode = bool(args.mock or args.mock_defects)
 
     if args.cmd:
         try:
             run_once(args.cmd, args.jetson, execute=execute, mock=args.mock,
-                     use_image=use_image, provider=args.provider, model=args.model)
+                     mock_defects=args.mock_defects, use_image=use_image,
+                     provider=args.provider, model=args.model,
+                     retries=retries, force_inspect=args.inspect)
         except Exception as e:
             print("\n[오류] %s" % e)
             sys.exit(1)
         return
 
     print("=" * 64)
-    print(" DOFBOT L3 자연어 명령 콘솔 (노트북 -> Gemini -> Jetson)")
-    print(" - 대상 서버 : %s" % ("MOCK 가상 장면 모드" if args.mock else args.jetson))
-    print(" - 현재 모드 : %s" % ("EXECUTE (실제 모터 구동!)" if (execute and not args.mock) else "DRY-RUN (안전 · 계획만 출력)"))
-    print(" - 보조 명령 : /obs (장면 보기), /exec on|off (모터 구동 전환), /reset (슬롯 초기화), /quit (종료)")
+    print(" DOFBOT L3~L5 자연어 명령 콘솔 (노트북 -> VLM -> Jetson)")
+    print(" - 대상 서버 : %s" % ("MOCK 가상 장면 모드" if is_mock_mode else args.jetson))
+    print(" - 현재 모드 : %s" % ("EXECUTE (실제 모터 구동!)" if (execute and not is_mock_mode) else "DRY-RUN (안전 · 계획만 출력)"))
+    print(" - 보조 명령 : /obs, /inspect (불량검사), /save_ref <cls> <id>, /exec on|off, /reset, /quit")
     print("=" * 64)
 
     pending_cmd = None
     while True:
-        mode_tag = "EXEC" if (execute and not args.mock) else ("MOCK" if args.mock else "DRY")
+        mode_tag = "EXEC" if (execute and not is_mock_mode) else ("MOCK" if is_mock_mode else "DRY")
         prompt_str = "\n[%s%s] 명령 입력> " % (mode_tag, "·답변대기" if pending_cmd else "")
         try:
             line = input(prompt_str).strip()
@@ -229,12 +279,63 @@ def main():
             print("종료합니다.")
             break
         if line == "/help":
-            print("  /obs        : 현재 카메라 검출 장면만 출력")
-            print("  /exec on    : 실제 모터 구동 활성화")
-            print("  /exec off   : 모터 구동 끄기 (DRY-RUN 전환)")
-            print("  /reset      : Jetson 놓기 슬롯 번호(left/center/right) 0으로 초기화")
-            print("  /cancel     : 되묻기(clarify) 대기 취소")
-            print("  /quit       : 프로그램 종료")
+            print("  /obs                : 현재 카메라 검출 장면만 출력")
+            print("  /inspect            : 현재 화면 물체들의 확대 사진으로 L5 정밀 불량(뚜껑/라벨/찌그러짐) 판정")
+            print("  /save_ref <cls> <id>: 현재 id번 물체 사진을 정상품 기준 사진으로 저장 (예: /save_ref bita500 0)")
+            print("  /exec on | off      : 실제 모터 구동 켜기 / 끄기(DRY-RUN)")
+            print("  /retries N          : 파지 실패 시 자동 재시도 횟수 변경 (현재 %d회)" % retries)
+            print("  /reset              : Jetson 놓기 슬롯 번호(left/center/right) 0으로 초기화")
+            print("  /cancel             : 되묻기(clarify) 대기 취소")
+            print("  /quit               : 프로그램 종료")
+            continue
+        if line == "/inspect":
+            if is_mock_mode:
+                objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects)
+                print_scene(objs, is_mock=True)
+            else:
+                try:
+                    objs, _ = fetch_scene(args.jetson, move_look=False, use_image=True)
+                    if not objs:
+                        print("  (검사할 물체가 없습니다)")
+                        continue
+                    print("  [L5 외관 검사 중...] %d개 물체 확대(Crop) 사진 판정 요청..." % len(objs), flush=True)
+                    inspect_scene_objects(objs, provider=args.provider, model=args.model)
+                    print_scene(objs, is_mock=False)
+                    for o in objs:
+                        if o.get("inspected"):
+                            print("    * id=%d [%s -> 실제 %s]: %s | 근거: %s"
+                                  % (o["id"], o["cls"], o.get("real_cls"), o.get("condition_ko"), o.get("inspect_reason")))
+                except Exception as e:
+                    print("[오류] %s" % e)
+            continue
+        if line.startswith("/save_ref"):
+            parts = line.split()
+            if len(parts) != 3 or parts[1] not in REAL_CLS_ENUM or not parts[2].isdigit():
+                print("사용법: /save_ref <클래스> <id>   (허용 클래스: %s)" % ", ".join(REAL_CLS_ENUM))
+                print("  예시: /save_ref bita500 0")
+                continue
+            if is_mock_mode:
+                print("--mock 모드에서는 기준 사진을 저장할 수 없습니다.")
+                continue
+            try:
+                objs, _ = fetch_scene(args.jetson, move_look=False, use_image=True)
+                by_id = {o["id"]: o for o in objs}
+                oid = int(parts[2])
+                if oid not in by_id or not by_id[oid].get("crop_b64"):
+                    print("id=%d 물체를 찾을 수 없거나 확대 사진이 없습니다. 먼저 /obs 로 id를 확인하세요." % oid)
+                    continue
+                saved = save_reference_crop(parts[1], by_id[oid]["crop_b64"])
+                print("[저장 완료] %s 정상 기준 사진 저장됨 -> %s" % (parts[1], saved))
+            except Exception as e:
+                print("[오류] %s" % e)
+            continue
+        if line.startswith("/retries"):
+            parts = line.split()
+            if len(parts) == 2 and parts[1].isdigit():
+                retries = int(parts[1])
+                print("자동 재시도 횟수 변경 -> %d회 (단계당 최대 %d회 시도)" % (retries, retries + 1))
+            else:
+                print("사용법: /retries 2  (현재: %d회 재시도)" % retries)
             continue
         if line == "/cancel":
             pending_cmd = None
@@ -242,15 +343,16 @@ def main():
             continue
         if line == "/obs":
             try:
-                objs, _ = fetch_scene(args.jetson, mock=args.mock, move_look=False, use_image=False)
-                print_scene(objs, is_mock=args.mock)
+                objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects,
+                                      move_look=False, use_image=False)
+                print_scene(objs, is_mock=is_mock_mode)
             except Exception as e:
                 print("[오류] %s" % e)
             continue
         if line.startswith("/exec"):
             parts = line.split()
             if len(parts) == 2 and parts[1] in ("on", "off"):
-                if args.mock and parts[1] == "on":
+                if is_mock_mode and parts[1] == "on":
                     print("--mock 모드에서는 실제 모터를 움직일 수 없습니다. --mock 없이 실행하세요.")
                 else:
                     execute = (parts[1] == "on")
@@ -259,7 +361,7 @@ def main():
                 print("사용법: /exec on  또는  /exec off")
             continue
         if line == "/reset":
-            if args.mock:
+            if is_mock_mode:
                 print("[MOCK] 슬롯 초기화 생략")
             else:
                 try:
@@ -273,7 +375,9 @@ def main():
         try:
             result = run_once(
                 full_cmd, args.jetson, execute=execute, mock=args.mock,
-                use_image=use_image, provider=args.provider, model=args.model
+                mock_defects=args.mock_defects, use_image=use_image,
+                provider=args.provider, model=args.model,
+                retries=retries, force_inspect=args.inspect
             )
             if result == "clarify":
                 pending_cmd = full_cmd
