@@ -1,3 +1,28 @@
+# API 키 및 민감 설정 파일 (절대 업로드 금지)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*secret*
+*credentials*
+
+# 파이썬 캐시 및 임시 파일
+__pycache__/
+*.py[cod]
+*.tmp
+*.tmp.*
+*.bak*
+*.deploy_*
+
+# 실행 로그 및 백업 폴더
+logs/
+*.log
+*.jsonl
+calib_prev_*/
+
+# 대용량 모델 엔진
+*.engine
 # 데이터셋/이미지 (git에 올리지 않음)
 #  - 예외: 시험지 정답 라벨·촬영 메타(텍스트, 작음)는 올림 — 2차 모델도 같은 시험지로 채점
 data/*
