@@ -1,0 +1,110 @@
+{"idx": 0, "file": "000.jpg", "kind": "bg", "items": [], "note": "", "brightness": 181.2, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:23:01"}
+{"idx": 1, "file": "001.jpg", "kind": "bg", "items": [], "note": "pose=P0", "brightness": 181.3, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:29:58"}
+{"idx": 2, "file": "002.jpg", "kind": "bg", "items": [], "note": "pose=P1", "brightness": 181.9, "arm": [69, 135, 0, 1, 87, 6], "time": "2026-11-15 02:30:01"}
+{"idx": 3, "file": "003.jpg", "kind": "bg", "items": [], "note": "pose=P2", "brightness": 149.6, "arm": [108, 135, 0, 1, 87, 6], "time": "2026-11-15 02:30:05"}
+{"idx": 4, "file": "004.jpg", "kind": "bg", "items": [], "note": "pose=P3", "brightness": 169.9, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:30:10"}
+{"idx": 5, "file": "005.jpg", "kind": "bg", "items": [], "note": "pose=P4", "brightness": 145.0, "arm": [89, 130, 14, 1, 87, 6], "time": "2026-11-15 02:30:12"}
+{"drop": 0, "time": "02:32:49"}
+{"drop": 1, "time": "02:32:49"}
+{"drop": 2, "time": "02:32:49"}
+{"drop": 3, "time": "02:32:49"}
+{"drop": 4, "time": "02:32:49"}
+{"drop": 5, "time": "02:32:49"}
+{"idx": 6, "file": "006.jpg", "kind": "bg", "items": [], "note": "pose=P0", "brightness": 180.9, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:32:52"}
+{"idx": 7, "file": "007.jpg", "kind": "bg", "items": [], "note": "pose=P1", "brightness": 180.3, "arm": [69, 135, 0, 1, 87, 6], "time": "2026-11-15 02:32:55"}
+{"idx": 8, "file": "008.jpg", "kind": "bg", "items": [], "note": "pose=P2", "brightness": 160.4, "arm": [108, 135, 0, 1, 87, 6], "time": "2026-11-15 02:32:59"}
+{"idx": 9, "file": "009.jpg", "kind": "bg", "items": [], "note": "pose=P3", "brightness": 170.0, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:33:04"}
+{"idx": 10, "file": "010.jpg", "kind": "bg", "items": [], "note": "pose=P4", "brightness": 161.0, "arm": [89, 129, null, 1, 87, 6], "time": "2026-11-15 02:33:06"}
+{"idx": 11, "file": "011.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=1", "brightness": 175.0, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:37:06"}
+{"idx": 12, "file": "012.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=1", "brightness": 176.9, "arm": [69, 135, 0, 1, 87, 6], "time": "2026-11-15 02:37:08"}
+{"idx": 13, "file": "013.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=1", "brightness": 158.4, "arm": [108, 135, 0, 1, 87, 6], "time": "2026-11-15 02:37:13"}
+{"idx": 14, "file": "014.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=1", "brightness": 164.5, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:37:17"}
+{"idx": 15, "file": "015.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=1", "brightness": 156.3, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:37:19"}
+{"drop": 11, "time": "02:37:51"}
+{"drop": 12, "time": "02:37:51"}
+{"drop": 13, "time": "02:37:51"}
+{"drop": 14, "time": "02:37:51"}
+{"drop": 15, "time": "02:37:51"}
+{"idx": 16, "file": "016.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=1", "brightness": 181.3, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:38:57"}
+{"idx": 17, "file": "017.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=1", "brightness": 177.4, "arm": [69, 135, 0, 1, 87, 6], "time": "2026-11-15 02:39:00"}
+{"idx": 18, "file": "018.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=1", "brightness": 160.5, "arm": [108, 135, 0, 1, 87, 6], "time": "2026-11-15 02:39:04"}
+{"idx": 19, "file": "019.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=1", "brightness": 170.6, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:39:08"}
+{"idx": 20, "file": "020.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=1", "brightness": 162.9, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:39:11"}
+{"drop": 16, "time": "02:39:37"}
+{"drop": 17, "time": "02:39:37"}
+{"drop": 18, "time": "02:39:37"}
+{"drop": 19, "time": "02:39:37"}
+{"drop": 20, "time": "02:39:37"}
+{"idx": 21, "file": "021.jpg", "kind": "bg", "items": [], "note": "pose=P0", "brightness": 178.9, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:40:40"}
+{"idx": 22, "file": "022.jpg", "kind": "bg", "items": [], "note": "pose=P1", "brightness": 179.9, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:40:43"}
+{"idx": 23, "file": "023.jpg", "kind": "bg", "items": [], "note": "pose=P2", "brightness": 168.3, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:40:47"}
+{"idx": 24, "file": "024.jpg", "kind": "bg", "items": [], "note": "pose=P3", "brightness": 173.5, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:40:51"}
+{"idx": 25, "file": "025.jpg", "kind": "bg", "items": [], "note": "pose=P4", "brightness": 164.8, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:40:54"}
+{"idx": 26, "file": "026.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=1", "brightness": 180.5, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:41:36"}
+{"idx": 27, "file": "027.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=1", "brightness": 178.3, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:41:38"}
+{"idx": 28, "file": "028.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=1", "brightness": 162.0, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:41:43"}
+{"idx": 29, "file": "029.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=1", "brightness": 165.6, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:41:47"}
+{"idx": 30, "file": "030.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=1", "brightness": 164.9, "arm": [89, 130, 14, 1, 87, 6], "time": "2026-11-15 02:41:50"}
+{"idx": 31, "file": "031.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=2", "brightness": 157.5, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:43:17"}
+{"idx": 32, "file": "032.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=2", "brightness": 163.8, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:43:19"}
+{"idx": 33, "file": "033.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=2", "brightness": 141.0, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:43:24"}
+{"idx": 34, "file": "034.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=2", "brightness": 146.2, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:43:28"}
+{"idx": 35, "file": "035.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=2", "brightness": 135.8, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:43:31"}
+{"idx": 36, "file": "036.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=3", "brightness": 168.9, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:45:43"}
+{"idx": 37, "file": "037.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=3", "brightness": 167.9, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:45:46"}
+{"idx": 38, "file": "038.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=3", "brightness": 160.0, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:45:50"}
+{"idx": 39, "file": "039.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=3", "brightness": 162.7, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:45:54"}
+{"idx": 40, "file": "040.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=3", "brightness": 165.3, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:45:57"}
+{"idx": 41, "file": "041.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=4", "brightness": 153.6, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:47:39"}
+{"idx": 42, "file": "042.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=4", "brightness": 147.6, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:47:41"}
+{"idx": 43, "file": "043.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=4", "brightness": 146.6, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:47:46"}
+{"idx": 44, "file": "044.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=4", "brightness": 144.1, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:47:50"}
+{"idx": 45, "file": "045.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=4", "brightness": 166.4, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:47:52"}
+{"drop": 41, "time": "02:48:24"}
+{"drop": 42, "time": "02:48:24"}
+{"drop": 43, "time": "02:48:24"}
+{"drop": 44, "time": "02:48:24"}
+{"drop": 45, "time": "02:48:24"}
+{"idx": 46, "file": "046.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=4", "brightness": 179.0, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:49:21"}
+{"idx": 47, "file": "047.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=4", "brightness": 164.7, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:49:24"}
+{"idx": 48, "file": "048.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=4", "brightness": 151.8, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:49:28"}
+{"idx": 49, "file": "049.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=4", "brightness": 163.5, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:49:32"}
+{"idx": 50, "file": "050.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=4", "brightness": 161.1, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:49:35"}
+{"idx": 51, "file": "051.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=5", "brightness": 179.1, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:51:48"}
+{"idx": 52, "file": "052.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=5", "brightness": 180.1, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:51:51"}
+{"idx": 53, "file": "053.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=5", "brightness": 145.0, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:51:55"}
+{"idx": 54, "file": "054.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=5", "brightness": 158.4, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:51:59"}
+{"idx": 55, "file": "055.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=5", "brightness": 153.7, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:52:02"}
+{"idx": 56, "file": "056.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=6", "brightness": 169.4, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:54:16"}
+{"idx": 57, "file": "057.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=6", "brightness": 167.5, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:54:19"}
+{"idx": 58, "file": "058.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=6", "brightness": 152.8, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:54:23"}
+{"idx": 59, "file": "059.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=6", "brightness": 153.8, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:54:27"}
+{"idx": 60, "file": "060.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=6", "brightness": 147.4, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:54:30"}
+{"idx": 61, "file": "061.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=7", "brightness": 167.8, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:56:46"}
+{"idx": 62, "file": "062.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=7", "brightness": 173.4, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:56:48"}
+{"idx": 63, "file": "063.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=7", "brightness": 145.7, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:56:53"}
+{"idx": 64, "file": "064.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=7", "brightness": 167.8, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:56:57"}
+{"idx": 65, "file": "065.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=7", "brightness": 176.4, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 02:57:00"}
+{"drop": 61, "time": "02:57:37"}
+{"drop": 62, "time": "02:57:37"}
+{"drop": 63, "time": "02:57:37"}
+{"drop": 64, "time": "02:57:37"}
+{"drop": 65, "time": "02:57:37"}
+{"idx": 66, "file": "066.jpg", "kind": "obj", "items": [], "note": "pose=P0;scene=7", "brightness": 159.1, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 02:59:39"}
+{"idx": 67, "file": "067.jpg", "kind": "obj", "items": [], "note": "pose=P1;scene=7", "brightness": 173.5, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 02:59:42"}
+{"idx": 68, "file": "068.jpg", "kind": "obj", "items": [], "note": "pose=PL;scene=7", "brightness": 180.8, "arm": [63, 135, 0, 1, 87, 6], "time": "2026-11-15 02:59:45"}
+{"idx": 69, "file": "069.jpg", "kind": "obj", "items": [], "note": "pose=P2;scene=7", "brightness": 140.5, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 02:59:50"}
+{"idx": 70, "file": "070.jpg", "kind": "obj", "items": [], "note": "pose=PR;scene=7", "brightness": 137.4, "arm": [114, 135, 0, 1, 87, 6], "time": "2026-11-15 02:59:52"}
+{"idx": 71, "file": "071.jpg", "kind": "obj", "items": [], "note": "pose=P3;scene=7", "brightness": 162.3, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 02:59:57"}
+{"idx": 72, "file": "072.jpg", "kind": "obj", "items": [], "note": "pose=P4;scene=7", "brightness": 170.4, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 03:00:00"}
+{"idx": 73, "file": "073.jpg", "kind": "obj", "items": [], "note": "pose=PF;scene=7", "brightness": 129.8, "arm": [89, 130, 24, 1, 87, 6], "time": "2026-11-15 03:00:02"}
+{"idx": 74, "file": "074.jpg", "kind": "obj", "items": [], "note": "pose=PN;scene=7", "brightness": 128.0, "arm": [89, 115, 0, 1, 87, 6], "time": "2026-11-15 03:00:06"}
+{"idx": 75, "file": "075.jpg", "kind": "bg", "items": [], "note": "pose=P0;scene=bg9", "brightness": 179.9, "arm": [89, 135, 0, 1, 87, 6], "time": "2026-11-15 03:07:52"}
+{"idx": 76, "file": "076.jpg", "kind": "bg", "items": [], "note": "pose=P1;scene=bg9", "brightness": 180.9, "arm": [77, 135, 0, 1, 87, 6], "time": "2026-11-15 03:07:55"}
+{"idx": 77, "file": "077.jpg", "kind": "bg", "items": [], "note": "pose=PL;scene=bg9", "brightness": 182.0, "arm": [63, 135, 0, 1, 87, 6], "time": "2026-11-15 03:07:57"}
+{"idx": 78, "file": "078.jpg", "kind": "bg", "items": [], "note": "pose=P2;scene=bg9", "brightness": 163.0, "arm": [100, 135, 0, 1, 87, 6], "time": "2026-11-15 03:08:02"}
+{"idx": 79, "file": "079.jpg", "kind": "bg", "items": [], "note": "pose=PR;scene=bg9", "brightness": 154.4, "arm": [114, 135, 0, 1, 87, 6], "time": "2026-11-15 03:08:05"}
+{"idx": 80, "file": "080.jpg", "kind": "bg", "items": [], "note": "pose=P3;scene=bg9", "brightness": 168.3, "arm": [89, 126, 9, 1, 87, 6], "time": "2026-11-15 03:08:10"}
+{"idx": 81, "file": "081.jpg", "kind": "bg", "items": [], "note": "pose=P4;scene=bg9", "brightness": 158.9, "arm": [89, 129, 14, 1, 87, 6], "time": "2026-11-15 03:08:12"}
+{"idx": 82, "file": "082.jpg", "kind": "bg", "items": [], "note": "pose=PF;scene=bg9", "brightness": 134.0, "arm": [89, 129, 24, 1, 87, 6], "time": "2026-11-15 03:08:14"}
+{"idx": 83, "file": "083.jpg", "kind": "bg", "items": [], "note": "pose=PN;scene=bg9", "brightness": 182.1, "arm": [89, 115, 0, 1, 87, 6], "time": "2026-11-15 03:08:19"}
