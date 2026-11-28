@@ -1,0 +1,43 @@
+{
+ "images": {
+  "train": 506,
+  "val": 55,
+  "test": 54
+ },
+ "ratio": {
+  "train": 0.823,
+  "val": 0.089,
+  "test": 0.088
+ },
+ "per_class": {
+  "train": {
+   "빈배경": 34,
+   "AA": 42,
+   "ball": 81,
+   "bita500": 39,
+   "cup": 67,
+   "defective": 131,
+   "eraser": 45,
+   "square": 75
+  },
+  "val": {
+   "AA": 15,
+   "ball": 4,
+   "bita500": 7,
+   "cup": 2,
+   "defective": 13,
+   "eraser": 15,
+   "square": 1
+  },
+  "test": {
+   "빈배경": 5,
+   "AA": 17,
+   "ball": 9,
+   "bita500": 5,
+   "cup": 14,
+   "defective": 32,
+   "eraser": 17,
+   "square": 13
+  }
+ }
+}

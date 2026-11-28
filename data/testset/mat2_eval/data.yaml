@@ -1,0 +1,5 @@
+path: C:/Users/js033/EmbeddedAI_robot_project/data/testset/mat2_eval
+train: images
+val: images
+test: images
+names: ['AA', 'ball', 'bita500', 'cup', 'defective', 'eraser', 'square']

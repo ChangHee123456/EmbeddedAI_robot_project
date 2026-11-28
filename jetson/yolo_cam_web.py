@@ -28,7 +28,7 @@ except ImportError:
     print("  pip3 install pycuda")
     sys.exit(1)
 
-# best.onnx 메타데이터에서 추출한 7개 클래스 목록
+# 7개 클래스 목록 (1차·2차·3차(v3) 모델 모두 같은 순서)
 CLASSES = [
     "AA",         # 0
     "ball",       # 1
@@ -238,7 +238,7 @@ class TRTDetector(object):
 
 def main():
     p = argparse.ArgumentParser(description="YOLO11 TensorRT USB Camera Detection")
-    p.add_argument("--engine", default=os.path.expanduser("~/best.engine"), help="TensorRT 엔진 파일 경로")
+    p.add_argument("--engine", default=os.path.expanduser("~/work/vla/v3/v3.engine"), help="TensorRT 엔진 파일 경로")
     p.add_argument("--device", type=int, default=0, help="USB 카메라 번호 (/dev/video0 -> 0)")
     p.add_argument("--width", type=int, default=640)
     p.add_argument("--height", type=int, default=480)
@@ -250,8 +250,8 @@ def main():
 
     if not os.path.exists(args.engine):
         print("[오류] 엔진 파일을 찾을 수 없습니다: %s" % args.engine)
-        print("먼저 아래 명령어로 best.onnx를 best.engine으로 변환해 주세요:")
-        print("  /usr/src/tensorrt/bin/trtexec --onnx=best.onnx --saveEngine=best.engine --fp16")
+        print("먼저 저장소의 models/vision_v3.onnx를 Jetson으로 복사한 뒤 엔진으로 변환해 주세요 (docs/vision_3rd_model.md):")
+        print("  /usr/src/tensorrt/bin/trtexec --onnx=vision_v3.onnx --saveEngine=$HOME/work/vla/v3/v3.engine --fp16")
         sys.exit(1)
 
     print("[1/3] TensorRT 엔진 로드 중: %s ..." % args.engine)

@@ -1,0 +1,4 @@
+path: .
+train: eval_all.txt
+val: eval_all.txt
+names: [AA, ball, bita500, cup, defective, eraser, square]
