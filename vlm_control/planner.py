@@ -1,0 +1,119 @@
+# -*- coding: utf-8 -*-
+"""L3 작업 계획기 (Planner): 장면(objects + 카메라 영상) + 자연어 명령 -> 검증된 JSON 계획.
+
+- 스키마 제약 디코딩(plan_schema.json)으로 형식 보장
+- validator.validate() 로 의미·도달 가능성 검증
+- 검증 실패 시 오류 사유를 붙여 최대 1회 자동 재요청 (13주차 강의안 코드 5 원칙)
+- 모든 호출 이력을 logs/l3_calls.jsonl 에 기록 (강의안 50p 평가/디버깅 표 작성용)
+"""
+import json
+import os
+import time
+
+from domain_config import LABEL_KO, format_vocab_for_prompt
+from gemini_client import ask_gemini
+from validator import validate
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SYSTEM_PROMPT_PATH = os.path.join(HERE, "system_prompt.txt")
+SCHEMA_PATH = os.path.join(HERE, "plan_schema.json")
+LOG_DIR = os.path.join(HERE, "logs")
+
+
+def _load_resources():
+    with open(SYSTEM_PROMPT_PATH, "r", encoding="utf-8") as f:
+        system_prompt = f.read().strip() + "\n\n" + format_vocab_for_prompt()
+    with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
+        schema = json.load(f)
+    return system_prompt, schema
+
+
+def slim_objects_for_prompt(objects):
+    """LLM에 넘길 깔끔한 장면 요약 목록 (불필요한 픽셀 소수점 등을 제거해 토큰 절약 및 혼동 방지)."""
+    out = []
+    for o in objects:
+        item = {
+            "id": o["id"],
+            "cls": o["cls"],
+            "label_ko": o.get("label_ko") or LABEL_KO.get(o["cls"], o["cls"]),
+            "x": o.get("x"),
+            "y": o.get("y"),
+            "pos_hint": o.get("pos_hint", ""),
+            "reachable": bool(o.get("reachable", True)),
+        }
+        if not item["reachable"] and o.get("unreachable_reason"):
+            item["unreachable_reason"] = o["unreachable_reason"]
+        out.append(item)
+    return out
+
+
+def _call_once(prompt_command, slim_scene_str, image_b64, system_prompt, schema, provider=None, model=None):
+    user_text = "장면(objects): %s\n명령: %s" % (slim_scene_str, prompt_command)
+    raw_text, meta = ask_gemini(
+        user_text=user_text,
+        system_prompt=system_prompt,
+        schema=schema,
+        image_b64=image_b64,
+        provider=provider,
+        model=model,
+        temperature=0.0,
+    )
+    try:
+        plan = json.loads(raw_text)
+    except ValueError as e:
+        return None, ["JSON 파싱 실패: %s" % e], meta
+    return plan, [], meta
+
+
+def _append_log(record):
+    try:
+        if not os.path.isdir(LOG_DIR):
+            os.makedirs(LOG_DIR)
+        log_path = os.path.join(LOG_DIR, "l3_calls.jsonl")
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def make_plan(command, objects, image_b64=None, provider=None, model=None):
+    """자연어 명령과 장면 물체 목록을 받아 (plan, errs, meta)를 반환한다."""
+    system_prompt, schema = _load_resources()
+    slim_objs = slim_objects_for_prompt(objects)
+    slim_scene_str = json.dumps(slim_objs, ensure_ascii=False)
+
+    plan, parse_errs, meta = _call_once(
+        command, slim_scene_str, image_b64, system_prompt, schema, provider=provider, model=model
+    )
+    errs = parse_errs if parse_errs else validate(plan, objects)
+    retried = False
+
+    if errs:
+        retried = True
+        retry_cmd = "%s\n[이전 계획의 검증 오류 - 반드시 수정해서 다시 계획할 것]: %s" % (
+            command, "; ".join(errs)
+        )
+        plan2, parse_errs2, meta2 = _call_once(
+            retry_cmd, slim_scene_str, image_b64, system_prompt, schema, provider=provider, model=model
+        )
+        errs2 = parse_errs2 if parse_errs2 else validate(plan2, objects)
+        total_latency = round(meta["latency_s"] + meta2["latency_s"], 3)
+        meta2["latency_s"] = total_latency
+        meta2["retried"] = True
+        meta2["first_errors"] = errs
+        plan, errs, meta = plan2, errs2, meta2
+    else:
+        meta["retried"] = False
+
+    _append_log({
+        "t": round(time.time(), 3),
+        "time_str": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "command": command,
+        "has_image": bool(image_b64),
+        "objects": slim_objs,
+        "plan": plan,
+        "errors": errs,
+        "retried": retried,
+        "meta": meta,
+    })
+    return plan, errs, meta
