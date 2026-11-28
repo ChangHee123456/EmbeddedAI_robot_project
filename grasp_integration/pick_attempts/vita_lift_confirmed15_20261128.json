@@ -1,0 +1,12 @@
+{
+  "user_confirmed_grasp": true,
+  "user_confirmed_bottle_lifted": true,
+  "user_estimated_bottle_bottom_clearance_mm": 15,
+  "requested_lift_mm": 100,
+  "remaining_lift_mm": 85,
+  "gripper_feedback_deg": 110,
+  "last_joint2_command_deg": 60,
+  "last_joint2_feedback_deg": 53,
+  "requested_lift_complete": false,
+  "github_uploaded": false
+}

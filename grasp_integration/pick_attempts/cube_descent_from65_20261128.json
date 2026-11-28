@@ -1,0 +1,96 @@
+{
+  "user_measured_height_mm": 65,
+  "cube_target_grasp_height_mm": 15,
+  "user_confirmed_XY_aligned": true,
+  "start_pose_deg": [
+    87,
+    49,
+    58,
+    18,
+    89,
+    30
+  ],
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "candidates": [
+    [
+      1.0124191275731207,
+      [
+        87,
+        43,
+        58,
+        21,
+        89,
+        30
+      ],
+      [
+        0.041207491060873735,
+        -0.002159593096324741,
+        -19.928844914423195
+      ]
+    ],
+    [
+      2.092314290987046,
+      [
+        87,
+        44,
+        56,
+        22,
+        89,
+        30
+      ],
+      [
+        -0.6896310782219643,
+        0.03614203333418331,
+        -20.301736800314842
+      ]
+    ],
+    [
+      3.461968508837592,
+      [
+        87,
+        45,
+        54,
+        23,
+        89,
+        30
+      ],
+      [
+        -1.463418130164058,
+        0.07669449436444076,
+        -20.69654206265932
+      ]
+    ]
+  ],
+  "motion_executed": true,
+  "github_uploaded": false,
+  "command_pose_deg": [
+    87,
+    43,
+    58,
+    21,
+    89,
+    30
+  ],
+  "last_feedback_deg": [
+    87,
+    42,
+    58,
+    21,
+    89,
+    30
+  ],
+  "modeled_relative_xyz_delta_mm": [
+    -1.543638722902358,
+    0.08089867748262414,
+    -24.14936091969173
+  ],
+  "grasp_executed": false,
+  "status": "small_descent_complete_awaiting_physical_height",
+  "remote_full_audit": "/tmp/cube_descent_from65_20261128.json"
+}

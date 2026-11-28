@@ -1,0 +1,92 @@
+{
+  "user_measured_height_mm": 135,
+  "target_grasp_height_mm": 65,
+  "start_pose_deg": [
+    85,
+    70,
+    51,
+    25,
+    90,
+    29
+  ],
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "candidates": [
+    [
+      1.1361821163483314,
+      [
+        85,
+        67,
+        48,
+        27,
+        90,
+        29
+      ],
+      [
+        0.31071194429043203,
+        -0.027183772747513046,
+        -19.975716697092068
+      ]
+    ],
+    [
+      1.8470267992427871,
+      [
+        85,
+        64,
+        54,
+        23,
+        90,
+        29
+      ],
+      [
+        0.2581855068100083,
+        -0.022588304932572356,
+        -20.487855065740717
+      ]
+    ],
+    [
+      2.0806131471158054,
+      [
+        85,
+        65,
+        53,
+        23,
+        90,
+        29
+      ],
+      [
+        -1.0419746189872683,
+        0.0911609668431268,
+        -19.865341645640285
+      ]
+    ]
+  ],
+  "motion_executed": true,
+  "github_uploaded": false,
+  "command_pose_deg": [
+    85,
+    67,
+    48,
+    27,
+    90,
+    29
+  ],
+  "feedback_before_read_failure_deg": [
+    85,
+    67,
+    48,
+    26,
+    90,
+    29
+  ],
+  "status": "descent_completed_but_post_motion_read_failed",
+  "error": "Invalid/missing angle for servo 3",
+  "user_reported_height_after_motion_mm": 120,
+  "remote_audit": "/tmp/vita_small_descent_from135_20261128.json",
+  "grasp_executed": false
+}

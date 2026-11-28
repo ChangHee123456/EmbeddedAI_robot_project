@@ -1,0 +1,167 @@
+{
+  "action": "cube_horizontal_alignment",
+  "requested_radial_outward_mm": 35,
+  "requested_robot_right_mm": 10,
+  "start_pose_deg": [
+    89,
+    59,
+    58,
+    4,
+    89,
+    30
+  ],
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "start_model": {
+    "tcp_tabletop_xyz_mm": [
+      214.31538302513906,
+      -3.7408889258196227,
+      73.76763663319014
+    ],
+    "joint_endpoints_mm": [
+      [
+        0.0,
+        0.0,
+        128.0
+      ],
+      [
+        42.66440552086051,
+        -0.744709968490425,
+        199.01631086317002
+      ],
+      [
+        116.47305292298455,
+        -2.0330447011584183,
+        236.62942376659146
+      ],
+      [
+        214.31538302513906,
+        -3.7408889258196227,
+        73.76763663319014
+      ]
+    ],
+    "pitch_deg": -59.0
+  },
+  "stages": [
+    {
+      "target_xyz_mm": [
+        223.06405035775748,
+        -6.393597482145854,
+        73.76763663319014
+      ],
+      "pose_deg": [
+        88,
+        57,
+        59,
+        7,
+        89,
+        30
+      ],
+      "pitch_deg": -57
+    },
+    {
+      "target_xyz_mm": [
+        231.8127176903759,
+        -9.046306038472085,
+        73.76763663319014
+      ],
+      "pose_deg": [
+        88,
+        55,
+        59,
+        11,
+        89,
+        30
+      ],
+      "pitch_deg": -55
+    },
+    {
+      "target_xyz_mm": [
+        240.56138502299433,
+        -11.699014594798316,
+        73.76763663319014
+      ],
+      "pose_deg": [
+        87,
+        53,
+        59,
+        15,
+        89,
+        30
+      ],
+      "pitch_deg": -53
+    },
+    {
+      "target_xyz_mm": [
+        249.31005235561275,
+        -14.351723151124546,
+        73.76763663319014
+      ],
+      "pose_deg": [
+        87,
+        50,
+        61,
+        18,
+        89,
+        30
+      ],
+      "pitch_deg": -51
+    }
+  ],
+  "motion_executed": true,
+  "github_uploaded": false,
+  "stages_feedback_deg": [
+    [
+      88,
+      56,
+      58,
+      7,
+      89,
+      30
+    ],
+    [
+      88,
+      55,
+      58,
+      10,
+      89,
+      30
+    ],
+    [
+      87,
+      53,
+      58,
+      15,
+      89,
+      30
+    ],
+    [
+      87,
+      49,
+      58,
+      18,
+      89,
+      30
+    ]
+  ],
+  "final_modeled_xyz_mm": [
+    242.2314371467608,
+    -12.694811693401311,
+    59.111796042826995
+  ],
+  "modeled_relative_xyz_delta_mm": [
+    27.916054121621755,
+    -8.953922767581687,
+    -14.655840590363141
+  ],
+  "modeled_radial_delta_mm": 28.21583322188522,
+  "status": "stopped_on_height_drift_guard_after_stage4",
+  "grasp_executed": false,
+  "gripper_remains_open": true,
+  "remote_full_audit": "/tmp/cube_outward35_right10_20261128.json"
+}

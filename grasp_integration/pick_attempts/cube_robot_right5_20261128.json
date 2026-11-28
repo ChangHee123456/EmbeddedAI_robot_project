@@ -1,0 +1,48 @@
+{
+  "action": "cube_robot_right5_base_only",
+  "requested_robot_right_mm": 5,
+  "start_pose_deg": [
+    87,
+    37,
+    58,
+    27,
+    89,
+    30
+  ],
+  "commanded_joint1_deg": 86,
+  "final_feedback_samples": [
+    [
+      86,
+      37,
+      58,
+      27,
+      89,
+      30
+    ],
+    [
+      86,
+      37,
+      58,
+      27,
+      89,
+      30
+    ],
+    [
+      86,
+      37,
+      58,
+      27,
+      89,
+      30
+    ]
+  ],
+  "modeled_relative_xyz_delta_mm": [
+    -0.26571728161408714,
+    -4.344439151892223,
+    0.0
+  ],
+  "gripper_command_unchanged": true,
+  "grasp_executed": false,
+  "remote_full_audit": "/tmp/cube_robot_right5_20261128.json",
+  "github_uploaded": false
+}

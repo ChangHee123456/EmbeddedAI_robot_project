@@ -1,0 +1,86 @@
+{
+  "measured_contact_height_from_tabletop_mm": 175,
+  "measurement_source": "user_report",
+  "target_contact_height_from_tabletop_mm": 65,
+  "remaining_descent_mm": 110,
+  "stable_feedback_deg": [
+    85,
+    73,
+    60,
+    24,
+    90,
+    29
+  ],
+  "model_at_measurement": {
+    "tcp_tabletop_xyz_mm": [
+      258.72329113059163,
+      -22.63535496404401,
+      189.49449874975343
+    ],
+    "joint_endpoints_mm": [
+      [
+        0.0,
+        0.0,
+        128.0
+      ],
+      [
+        24.13081992437984,
+        -2.1111731849687305,
+        207.22984903153747
+      ],
+      [
+        84.49290076095399,
+        -7.392170965004391,
+        263.73341316271546
+      ],
+      [
+        258.72329113059163,
+        -22.63535496404401,
+        189.49449874975343
+      ]
+    ],
+    "pitch_deg": -23.0
+  },
+  "model_minus_measured_z_mm": 14.494498749753433,
+  "offset_valid_only_at_measured_pose": true,
+  "candidate_small_step_pose_deg": [
+    85,
+    80,
+    42,
+    35,
+    90,
+    30
+  ],
+  "candidate_model": {
+    "tcp_tabletop_xyz_mm": [
+      258.55581722454355,
+      -22.620702895828394,
+      179.2562189658204
+    ],
+    "joint_endpoints_mm": [
+      [
+        0.0,
+        0.0,
+        128.0
+      ],
+      [
+        14.33200558669366,
+        -1.2538880144259046,
+        209.59132233706143
+      ],
+      [
+        84.3254268549059,
+        -7.377518896788778,
+        253.49513337878244
+      ],
+      [
+        258.55581722454355,
+        -22.620702895828394,
+        179.2562189658204
+      ]
+    ],
+    "pitch_deg": -23.0
+  },
+  "motion_executed": false,
+  "github_uploaded": false
+}

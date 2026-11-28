@@ -1,0 +1,45 @@
+{
+  "purpose": "small_initial_lift_joint2_only",
+  "start_feedback_deg": [
+    85,
+    47,
+    46,
+    36,
+    89,
+    110
+  ],
+  "commanded_joint2_deg": 52,
+  "duration_ms": 1500,
+  "final_feedback_samples": [
+    [
+      85,
+      48,
+      46,
+      36,
+      89,
+      110
+    ],
+    [
+      85,
+      48,
+      46,
+      36,
+      89,
+      110
+    ],
+    [
+      85,
+      48,
+      46,
+      36,
+      89,
+      110
+    ]
+  ],
+  "gripper_command_unchanged": true,
+  "requested_full_lift_mm": 100,
+  "full_lift_complete": false,
+  "physical_lift_confirmed": false,
+  "remote_full_audit": "/tmp/vita_initial_lift_joint2_20261128.json",
+  "github_uploaded": false
+}

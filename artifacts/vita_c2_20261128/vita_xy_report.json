@@ -1,0 +1,345 @@
+{
+  "status": "provisional_needs_contact_anchor_confirmation",
+  "planning_only": true,
+  "motion_authorized_by_this_report": false,
+  "physical_identity": "user_identified_bita500",
+  "quality": null,
+  "object_height_mm": 138,
+  "diameter_mm": 42,
+  "radius_mm": 21,
+  "grasp_height_from_tabletop_mm": 65,
+  "base_z_not_computed": true,
+  "measured_capture_pose": [
+    85,
+    127,
+    0,
+    2,
+    90,
+    29
+  ],
+  "H_sha256": "da8488380460a99bb498519b03772bc8159a85cbf5a31e836e02bda16e3d2f38",
+  "camera_xy_mm": [
+    48.301852787496564,
+    -3.3775945763943964
+  ],
+  "camera_xy_source": "FK estimate; not measured optical center",
+  "estimated_center_xy_mm": [
+    223.13839717534083,
+    1.5393817821277924
+  ],
+  "max_frame_spread_mm": 0.0,
+  "limits": [
+    "Contact silhouette may differ from the true tabletop contact",
+    "Camera XY and 21mm radial correction require physical validation",
+    "No quality decision or main controller changes"
+  ],
+  "frames": [
+    {
+      "image": "/home/nano/work/vla/calibration_team_v2_100mm_20261128/vita_xy_151313/frame_00.jpg",
+      "detection": [
+        233,
+        0,
+        457,
+        366,
+        0.579,
+        "bita500"
+      ],
+      "overlapping_detections": [
+        [
+          233,
+          0,
+          457,
+          366,
+          0.579,
+          "bita500"
+        ],
+        [
+          232,
+          2,
+          456,
+          366,
+          0.53,
+          "defective"
+        ]
+      ],
+      "contact_candidate_uv": [
+        342.0,
+        371.0
+      ],
+      "threshold_anchors_uv": [
+        [
+          343.0,
+          370.0
+        ],
+        [
+          342.0,
+          371.0
+        ],
+        [
+          342.0,
+          371.0
+        ]
+      ],
+      "contact_candidate_xy_mm": [
+        202.14669689810185,
+        0.9490264056259451
+      ],
+      "estimated_center_xy_mm": [
+        223.13839717534083,
+        1.5393817821277924
+      ],
+      "visible_marker_ids": [
+        8,
+        9
+      ],
+      "marker_errors_mm": [
+        0.07372209394181486,
+        0.2105472919867975
+      ]
+    },
+    {
+      "image": "/home/nano/work/vla/calibration_team_v2_100mm_20261128/vita_xy_151313/frame_01.jpg",
+      "detection": [
+        233,
+        0,
+        456,
+        366,
+        0.629,
+        "bita500"
+      ],
+      "overlapping_detections": [
+        [
+          233,
+          0,
+          456,
+          366,
+          0.629,
+          "bita500"
+        ],
+        [
+          234,
+          0,
+          454,
+          368,
+          0.527,
+          "defective"
+        ]
+      ],
+      "contact_candidate_uv": [
+        342.0,
+        371.0
+      ],
+      "threshold_anchors_uv": [
+        [
+          343.0,
+          370.0
+        ],
+        [
+          342.0,
+          371.0
+        ],
+        [
+          341.0,
+          371.0
+        ]
+      ],
+      "contact_candidate_xy_mm": [
+        202.14669689810185,
+        0.9490264056259451
+      ],
+      "estimated_center_xy_mm": [
+        223.13839717534083,
+        1.5393817821277924
+      ],
+      "visible_marker_ids": [
+        8,
+        9
+      ],
+      "marker_errors_mm": [
+        0.07372209394181486,
+        0.12412242305424318
+      ]
+    },
+    {
+      "image": "/home/nano/work/vla/calibration_team_v2_100mm_20261128/vita_xy_151313/frame_02.jpg",
+      "detection": [
+        234,
+        0,
+        455,
+        367,
+        0.653,
+        "defective"
+      ],
+      "overlapping_detections": [
+        [
+          234,
+          0,
+          455,
+          367,
+          0.653,
+          "defective"
+        ],
+        [
+          234,
+          0,
+          457,
+          364,
+          0.506,
+          "bita500"
+        ]
+      ],
+      "contact_candidate_uv": [
+        342.0,
+        371.0
+      ],
+      "threshold_anchors_uv": [
+        [
+          342.0,
+          371.0
+        ],
+        [
+          342.0,
+          371.0
+        ],
+        [
+          342.0,
+          371.0
+        ]
+      ],
+      "contact_candidate_xy_mm": [
+        202.14669689810185,
+        0.9490264056259451
+      ],
+      "estimated_center_xy_mm": [
+        223.13839717534083,
+        1.5393817821277924
+      ],
+      "visible_marker_ids": [
+        8,
+        9
+      ],
+      "marker_errors_mm": [
+        0.11383396055891302,
+        0.2218512579008645
+      ]
+    },
+    {
+      "image": "/home/nano/work/vla/calibration_team_v2_100mm_20261128/vita_xy_151313/frame_03.jpg",
+      "detection": [
+        234,
+        1,
+        456,
+        365,
+        0.585,
+        "bita500"
+      ],
+      "overlapping_detections": [
+        [
+          234,
+          1,
+          456,
+          365,
+          0.585,
+          "bita500"
+        ],
+        [
+          233,
+          2,
+          456,
+          365,
+          0.553,
+          "defective"
+        ]
+      ],
+      "contact_candidate_uv": [
+        342.0,
+        371.0
+      ],
+      "threshold_anchors_uv": [
+        [
+          343.0,
+          370.0
+        ],
+        [
+          342.0,
+          371.0
+        ],
+        [
+          341.0,
+          371.0
+        ]
+      ],
+      "contact_candidate_xy_mm": [
+        202.14669689810185,
+        0.9490264056259451
+      ],
+      "estimated_center_xy_mm": [
+        223.13839717534083,
+        1.5393817821277924
+      ],
+      "visible_marker_ids": [
+        8,
+        9
+      ],
+      "marker_errors_mm": [
+        0.07372209394181486,
+        0.12412242305424318
+      ]
+    },
+    {
+      "image": "/home/nano/work/vla/calibration_team_v2_100mm_20261128/vita_xy_151313/frame_04.jpg",
+      "detection": [
+        233,
+        0,
+        457,
+        365,
+        0.667,
+        "bita500"
+      ],
+      "overlapping_detections": [
+        [
+          233,
+          0,
+          457,
+          365,
+          0.667,
+          "bita500"
+        ]
+      ],
+      "contact_candidate_uv": [
+        342.0,
+        371.0
+      ],
+      "threshold_anchors_uv": [
+        [
+          343.0,
+          370.0
+        ],
+        [
+          342.0,
+          371.0
+        ],
+        [
+          341.5,
+          371.0
+        ]
+      ],
+      "contact_candidate_xy_mm": [
+        202.14669689810185,
+        0.9490264056259451
+      ],
+      "estimated_center_xy_mm": [
+        223.13839717534083,
+        1.5393817821277924
+      ],
+      "visible_marker_ids": [
+        8,
+        9
+      ],
+      "marker_errors_mm": [
+        0.07372209394181486,
+        0.2218512579008645
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "action": "gripper_only_close",
+  "maximum_command_limit_deg": 120,
+  "final_feedback_deg": [
+    85,
+    46,
+    49,
+    35,
+    90,
+    110
+  ],
+  "status": "stopped_on_possible_contact",
+  "grasp_physically_confirmed": false,
+  "arm_motion_commanded": false,
+  "lift_executed": false,
+  "read_wait_seconds": 0.1,
+  "remote_full_audit": "/tmp/vita_gripper_close_20261128.json",
+  "github_uploaded": false
+}

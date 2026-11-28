@@ -1,0 +1,86 @@
+{
+  "time_local": "2026-11-28T15:22:25+0900",
+  "purpose": "Open-gripper high hover only",
+  "target_tabletop_xyz_mm": [
+    223.13839717534083,
+    1.5393817821277924,
+    210
+  ],
+  "geometry_source": {
+    "joint2_height_mm": 128,
+    "contact_length_mm": 190
+  },
+  "alternate_geometry_clearance_checked": {
+    "joint2_height_mm": 107.5,
+    "contact_length_mm": 160
+  },
+  "minimum_sampled_centerline_z_near_bottle_mm": 199.69805071150415,
+  "contact_anchor_user_confirmed": true,
+  "H_changed": false,
+  "grasp_executed": false,
+  "stages": [
+    {
+      "name": "raise_near_base",
+      "feedback_deg": [
+        85,
+        165,
+        1,
+        4,
+        90,
+        29
+      ]
+    },
+    {
+      "name": "high_hover",
+      "feedback_deg": [
+        89,
+        95,
+        44,
+        18,
+        90,
+        29
+      ]
+    }
+  ],
+  "start_feedback_deg": [
+    85,
+    127,
+    0,
+    2,
+    90,
+    29
+  ],
+  "status": "high_hover_feedback_verified_physical_alignment_pending",
+  "final_samples": [
+    [
+      89,
+      95,
+      44,
+      18,
+      90,
+      29
+    ],
+    [
+      89,
+      95,
+      44,
+      18,
+      90,
+      29
+    ],
+    [
+      89,
+      95,
+      44,
+      18,
+      90,
+      29
+    ]
+  ],
+  "modeled_final_tabletop_xyz_mm": [
+    221.99574324385955,
+    -3.8749501121094885,
+    198.8235050453958
+  ],
+  "modeled_final_is_not_a_physical_measurement": true
+}

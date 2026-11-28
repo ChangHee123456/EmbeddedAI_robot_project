@@ -1,0 +1,148 @@
+{
+  "requested_lift_mm": 100,
+  "start_pose_deg": [
+    85,
+    46,
+    49,
+    35,
+    89,
+    110
+  ],
+  "start_model": {
+    "tcp_tabletop_xyz_mm": [
+      261.21900839457,
+      -22.853701932008047,
+      49.26971155209492
+    ],
+    "joint_endpoints_mm": [
+      [
+        0.0,
+        0.0,
+        128.0
+      ],
+      [
+        57.333441559967845,
+        -5.016026177423254,
+        187.59730245805724
+      ],
+      [
+        139.55410272849855,
+        -12.20940193727584,
+        194.81815574470073
+      ],
+      [
+        261.21900839457,
+        -22.853701932008047,
+        49.26971155209492
+      ]
+    ],
+    "pitch_deg": -50.0
+  },
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "poses_deg": [
+    [
+      85,
+      50,
+      46,
+      36,
+      89,
+      110
+    ],
+    [
+      85,
+      55,
+      42,
+      37,
+      89,
+      110
+    ],
+    [
+      85,
+      58,
+      41,
+      37,
+      89,
+      110
+    ],
+    [
+      85,
+      61,
+      40,
+      37,
+      89,
+      110
+    ],
+    [
+      85,
+      64,
+      39,
+      37,
+      89,
+      110
+    ],
+    [
+      85,
+      67,
+      38,
+      37,
+      89,
+      110
+    ],
+    [
+      85,
+      69,
+      39,
+      36,
+      89,
+      110
+    ],
+    [
+      85,
+      71,
+      40,
+      35,
+      89,
+      110
+    ],
+    [
+      85,
+      72,
+      42,
+      34,
+      89,
+      110
+    ],
+    [
+      85,
+      74,
+      42,
+      34,
+      89,
+      110
+    ]
+  ],
+  "final_pitch_deg": -30,
+  "motion_executed": true,
+  "grasp_confirmed_by_user": true,
+  "github_uploaded": false,
+  "status": "stopped_on_height_feedback_guard_at_stage1",
+  "completed_requested_lift": false,
+  "last_feedback_deg": [
+    85,
+    47,
+    46,
+    36,
+    89,
+    110
+  ],
+  "modeled_lift_mm": -4.0,
+  "holding_gripper_command_deg": 114,
+  "remote_full_audit": "/tmp/vita_lift100_20261128.json",
+  "physical_lift_confirmed": false
+}

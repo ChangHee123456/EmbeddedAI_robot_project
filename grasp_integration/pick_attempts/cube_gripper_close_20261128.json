@@ -1,0 +1,27 @@
+{
+  "action": "cube_gripper_only_close",
+  "user_confirmed_ready_to_grasp": true,
+  "start_feedback_deg": [
+    85,
+    35,
+    58,
+    29,
+    89,
+    30
+  ],
+  "last_gripper_command_deg": 128,
+  "final_feedback_deg": [
+    85,
+    35,
+    58,
+    29,
+    89,
+    127
+  ],
+  "status": "closed_to_bounded_command_awaiting_user_check",
+  "physical_grasp_confirmed": false,
+  "arm_motion_commanded": false,
+  "lift_executed": false,
+  "remote_full_audit": "/tmp/cube_gripper_close_20261128.json",
+  "github_uploaded": false
+}

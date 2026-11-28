@@ -1,0 +1,31 @@
+{
+  "ssh_connected": true,
+  "motion_executed": false,
+  "user_measured_height_mm": 120,
+  "target_grasp_height_mm": 65,
+  "remaining_descent_mm": 55,
+  "default_sdk_3ms_read_pose": [
+    85,
+    67,
+    null,
+    26,
+    90,
+    29
+  ],
+  "servo3_raw_with_100ms_wait": [
+    2514,
+    2514,
+    2514
+  ],
+  "servo3_decoded_with_100ms_wait_deg": 48,
+  "slow_read_pose_deg": [
+    85,
+    67,
+    48,
+    26,
+    90,
+    29
+  ],
+  "interpretation": "Read timing is a suspected cause; default SDK returned None but longer read wait returned valid feedback. No arm motion performed during diagnosis.",
+  "github_uploaded": false
+}

@@ -12,6 +12,21 @@ import os
 import sys
 
 
+def single_object_box(choices):
+    """Allow competing labels on one box; reject spatially distinct objects."""
+    if not choices:
+        raise ValueError('No user-identified tall bottle detection')
+    best = max(choices, key=lambda box: box[4])
+    for box in choices:
+        intersection = max(0, min(best[2], box[2])-max(best[0], box[0])) * max(
+            0, min(best[3], box[3])-max(best[1], box[1]))
+        union = ((best[2]-best[0])*(best[3]-best[1]) +
+                 (box[2]-box[0])*(box[3]-box[1]) - intersection)
+        if union <= 0 or intersection/float(union) < .65:
+            raise ValueError('Multiple spatially distinct bottle candidates')
+    return best
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('capture_dir')
@@ -66,9 +81,7 @@ def main():
         choices = [b for b in detections['dets'] if b[4] >= .5 and
                    b[5] in ('bita500', 'defective') and b[3]-b[1] > 150 and
                    (b[2]-b[0])*(b[3]-b[1]) > 15000]
-        if len(choices) != 1:
-            raise ValueError('Need one unambiguous user-identified tall bottle')
-        box = choices[0]
+        box = single_object_box(choices)
         x1, y1, x2, y2 = [int(v) for v in box[:4]]
         if x1 <= 2 or x2 >= width-3 or y2 >= height-16:
             raise ValueError('Bottle side/base is clipped or lacks lower margin')
@@ -103,7 +116,8 @@ def main():
         if distance <= 21:
             raise ValueError('Invalid radius correction direction')
         center = contact+away/distance*21.0
-        frames.append(dict(image=path, detection=box, contact_candidate_uv=anchor,
+        frames.append(dict(image=path, detection=box, overlapping_detections=choices,
+                           contact_candidate_uv=anchor,
                            threshold_anchors_uv=anchors, contact_candidate_xy_mm=contact.tolist(),
                            estimated_center_xy_mm=center.tolist(),
                            visible_marker_ids=[m['id'] for m in usable],

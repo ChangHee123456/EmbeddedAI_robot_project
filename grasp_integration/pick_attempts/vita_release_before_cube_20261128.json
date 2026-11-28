@@ -1,0 +1,16 @@
+{
+  "action": "release_bottle_before_cube",
+  "table_contact_confirmed_by_user": true,
+  "release_executed": true,
+  "final_feedback_deg": [
+    85,
+    51,
+    45,
+    36,
+    89,
+    30
+  ],
+  "arm_motion_commanded_during_release": false,
+  "remote_audit": "/tmp/vita_release_before_cube_20261128.json",
+  "github_uploaded": false
+}

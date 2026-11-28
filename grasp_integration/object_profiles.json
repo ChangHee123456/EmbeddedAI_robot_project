@@ -49,8 +49,8 @@
     "square": {
       "pose": "upright",
       "measured_height_mm": 30,
-      "grasp_height_from_surface_mm": 25,
-      "grasp_height_source": "user_updated_upright_2026-11-21",
+      "grasp_height_from_surface_mm": 15,
+      "grasp_height_source": "user_updated_explicit_2026-11-28",
       "width_at_grasp_height_mm": 30,
       "target_policy": "explicit_grasp_height",
       "destination": null
