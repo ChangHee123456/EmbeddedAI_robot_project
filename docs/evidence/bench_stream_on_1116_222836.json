@@ -1,0 +1,43 @@
+{
+  "mode": "stream_on",
+  "seconds": 60.06,
+  "frames": 775,
+  "fps": 12.9,
+  "camera_reported_fps": 30.0,
+  "ms_mean": {
+    "cap": 0.36,
+    "pre": 15.57,
+    "infer": 52.88,
+    "post": 3.15,
+    "draw": 0.0,
+    "encode": 5.35,
+    "total": 77.33
+  },
+  "ms_p95": {
+    "cap": 0.4,
+    "pre": 16.5,
+    "infer": 53.01,
+    "post": 3.38,
+    "draw": 0.0,
+    "encode": 5.8,
+    "total": 78.66
+  },
+  "detections_mean": 0.0,
+  "temp_start": {
+    "AO-therm": 38.5,
+    "CPU-therm": 28.0,
+    "GPU-therm": 29.5,
+    "PLL-therm": 27.5,
+    "PMIC-Die": 50.0,
+    "thermal-fan-est": 29.5
+  },
+  "temp_end": {
+    "AO-therm": 42.0,
+    "CPU-therm": 32.5,
+    "GPU-therm": 33.5,
+    "PLL-therm": 31.5,
+    "PMIC-Die": 50.0,
+    "thermal-fan-est": 32.75
+  },
+  "time": "2026-11-16 22:28:36"
+}

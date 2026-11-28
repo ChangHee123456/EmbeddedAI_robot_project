@@ -1,0 +1,4 @@
+certs/
+logs/
+__pycache__/
+settings.json

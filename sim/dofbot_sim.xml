@@ -1,0 +1,116 @@
+<!-- DOFBOT 시뮬레이션 모델 (우리 팀용).
+     원본: 12주차 실습코드 dofbot_simple.xml (김성호 교수). 바꾼 점:
+       - 그리퍼 끝(tcp) = 4번 축에서 160 mm (2026-11-21 실측, 원본 193.85) -> 손가락 길이 줄임
+       - 손가락 벌림 최대 55 mm (원본 34 mm 로는 탁구공 40 mm 가 안 들어감. 실물 최대값은 가정, 재볼 것)
+       - 물체는 scenes.py 가 <!--OBJECTS--> 자리에 freejoint 로 넣는다 (원본은 바닥에 고정)
+       - L2 는 상자 없이 바닥에 놓으므로 분류 상자 제거, 놓는 구역은 바닥 표시만 (충돌 없음)
+       - 매트 그림 파일 대신 단색 -->
+<mujoco model="dofbot_sim">
+  <compiler angle="degree" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <visual>
+    <global offwidth="1280" offheight="960" azimuth="140" elevation="-25"/>
+    <quality shadowsize="4096" offsamples="8"/>
+    <headlight ambient="0.38 0.38 0.38" diffuse="0.22 0.22 0.22" specular="0 0 0"/>
+    <map znear="0.01"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.97 0.98 1.0" rgb2="0.90 0.93 0.97" width="64" height="512"/>
+    <texture name="wood" type="2d" builtin="flat" rgb1="0.80 0.78 0.74" width="64" height="64"/>
+    <material name="table" texture="wood" specular="0.05" shininess="0.1" reflectance="0.03"/>
+    <material name="green" rgba="0.05 0.52 0.25 1" specular="0.6" shininess="0.6"/>
+    <material name="black" rgba="0.09 0.09 0.10 1" specular="0.3" shininess="0.3"/>
+    <material name="silver" rgba="0.75 0.76 0.78 1" specular="0.6" shininess="0.6"/>
+  </asset>
+  <default>
+    <joint damping="0.4" armature="0.01" frictionloss="0.02"/>
+    <position kp="20" kv="1.2" forcerange="-3 3"/>
+    <geom solref="0.004 1"/>
+  </default>
+  <worldbody>
+    <light pos="0.3 -0.3 0.9" dir="-0.2 0.2 -1" diffuse="0.6 0.6 0.6" specular="0.2 0.2 0.2" castshadow="true"/>
+    <light pos="-0.4 0.5 0.8" dir="0.3 -0.3 -1" diffuse="0.18 0.18 0.18" specular="0 0 0" castshadow="false"/>
+    <geom name="table" type="plane" size="1.5 1.5 0.05" material="table"/>
+    <geom name="mat" type="box" size="0.105 0.1485 0.0005" pos="0.205 0 0.0005" rgba="0.93 0.93 0.90 1" contype="0" conaffinity="0"/>
+    <!-- 놓는 구역 표시 (sort_l2 DROP: 정상=오른쪽 y<0, 결함=왼쪽 y>0) -->
+    <geom name="zone_right" type="box" size="0.07 0.05 0.0004" pos="0.06 -0.185 0.0004" rgba="0.94 0.35 0.16 0.35" contype="0" conaffinity="0"/>
+    <geom name="zone_left" type="box" size="0.07 0.05 0.0004" pos="0.06 0.185 0.0004" rgba="0.15 0.39 0.92 0.35" contype="0" conaffinity="0"/>
+
+    <body name="base" pos="0 0 0">
+      <geom type="box" size="0.125 0.065 0.003" pos="-0.055 0 0.012" material="black"/>
+      <geom type="box" size="0.04 0.05 0.004" pos="-0.115 0 0.030" rgba="0.05 0.25 0.12 1"/>
+      <geom type="box" size="0.022 0.022 0.012" pos="-0.115 0 0.046" rgba="0.15 0.15 0.16 1"/>
+      <geom type="cylinder" size="0.045 0.003" pos="0 0 0.030" material="green"/>
+      <geom type="cylinder" size="0.045 0.012" pos="0 0 0.046" material="green"/>
+
+      <body name="link1" pos="0 0 0.06605">
+        <joint name="joint1" axis="0 0 1" range="-90 90"/>
+        <geom type="cylinder" size="0.040 0.004" pos="0 0 -0.002" material="green"/>
+        <geom type="box" size="0.020 0.012 0.022" pos="0 0 0.03745" material="black"/>
+        <geom type="box" size="0.012 0.022 0.020" pos="0 0 0.018" material="green"/>
+
+        <body name="link2" pos="0 0 0.04145">
+          <joint name="joint2" axis="0 1 0" range="-90 90"/>
+          <geom type="cylinder" size="0.012 0.026" euler="90 0 0" material="silver"/>
+          <geom type="box" size="0.013 0.0015 0.041425" pos="0 0.024 0.041425" material="green"/>
+          <geom type="box" size="0.013 0.0015 0.041425" pos="0 -0.024 0.041425" material="green"/>
+          <geom type="box" size="0.013 0.024 0.002" pos="0 0 0.041425" material="green"/>
+
+          <body name="link3" pos="0 0 0.08285">
+            <joint name="joint3" axis="0 1 0" range="-90 90"/>
+            <geom type="box" size="0.019 0.020 0.011" material="black"/>
+            <geom type="cylinder" size="0.011 0.026" euler="90 0 0" material="silver"/>
+            <geom type="box" size="0.013 0.0015 0.041425" pos="0 0.024 0.041425" material="green"/>
+            <geom type="box" size="0.013 0.0015 0.041425" pos="0 -0.024 0.041425" material="green"/>
+            <geom type="box" size="0.013 0.024 0.002" pos="0 0 0.041425" material="green"/>
+
+            <body name="link4" pos="0 0 0.08285">
+              <joint name="joint4" axis="0 1 0" range="-90 90"/>
+              <geom type="box" size="0.019 0.020 0.011" material="black"/>
+              <geom type="cylinder" size="0.011 0.026" euler="90 0 0" material="silver"/>
+              <geom type="box" size="0.014 0.022 0.030925" pos="0 0 0.040925" material="green"/>
+              <geom type="box" size="0.022 0.016 0.0015" pos="-0.034 0 0.053172" material="black"/>
+              <geom type="cylinder" size="0.007 0.008" pos="-0.040 0 0.065172" material="black"/>
+              <camera name="wrist" pos="-0.040 0 0.073172" xyaxes="0 -1 0 -1 0 0" fovy="62"/>
+
+              <body name="link5" pos="0 0 0.07385">
+                <joint name="joint5" axis="0 0 1" range="-90 180"/>
+                <geom type="box" size="0.018 0.036 0.008" pos="0 0 0.010" material="black"/>
+                <!-- 손가락: 로봇에서 본 좌우(링크 y)로 닫힘. 안쪽 면이 y=+-27.5 mm 에서 0 까지 -->
+                <body name="finger_l" pos="0 0.0325 0.018">
+                  <joint name="finger_l" type="slide" axis="0 -1 0" range="0 0.0275" damping="2"/>
+                  <geom type="box" size="0.008 0.003 0.025" pos="0 0.001 0.025" material="black"/>
+                  <geom name="pad_l" type="box" size="0.009 0.004 0.012" pos="0 -0.001 0.056" rgba="0.2 0.2 0.22 1" friction="2 0.05 0.001" condim="4"/>
+                </body>
+                <body name="finger_r" pos="0 -0.0325 0.018">
+                  <joint name="finger_r" type="slide" axis="0 1 0" range="0 0.0275" damping="2"/>
+                  <geom type="box" size="0.008 0.003 0.025" pos="0 -0.001 0.025" material="black"/>
+                  <geom name="pad_r" type="box" size="0.009 0.004 0.012" pos="0 0.001 0.056" rgba="0.2 0.2 0.22 1" friction="2 0.05 0.001" condim="4"/>
+                </body>
+                <!-- tcp = 두 손가락 끝 가운데 = 4번 축에서 160 mm (link5 는 4번 축에서 73.85 mm) -->
+                <site name="tcp" pos="0 0 0.08615" size="0.004" rgba="0.94 0.35 0.16 1" group="4"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <!--OBJECTS-->
+
+    <camera name="hero" pos="0.52 -0.50 0.38" xyaxes="0.70 0.72 0 -0.33 0.32 0.89" fovy="38"/>
+    <camera name="side" pos="0.10 -0.85 0.16" xyaxes="1 0 0 0 0 1" fovy="30"/>
+    <camera name="top" pos="0.12 0 1.1" xyaxes="0 -1 0 1 0 0" fovy="30"/>
+  </worldbody>
+  <equality>
+    <joint joint1="finger_l" joint2="finger_r" polycoef="0 1 0 0 0"/>
+  </equality>
+  <actuator>
+    <position name="a1" joint="joint1"/>
+    <position name="a2" joint="joint2"/>
+    <position name="a3" joint="joint3"/>
+    <position name="a4" joint="joint4"/>
+    <position name="a5" joint="joint5"/>
+    <position name="grip" joint="finger_l" kp="200" kv="5" forcerange="-8 8"/>
+  </actuator>
+</mujoco>

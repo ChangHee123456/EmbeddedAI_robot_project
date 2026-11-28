@@ -1,0 +1,5 @@
+s100_battery_013
+s100_battery_012
+s110_vita_label_007
+s101_pingpong_007
+s101_pingpong_013

@@ -4,11 +4,11 @@
 로봇팔 이동 명령은 포함하지 않습니다.
 
 ## 실행
-Python 3.6, OpenCV, NumPy, TensorRT, PyCUDA와 호환되는 best.engine이 필요합니다.
-collection_web.py와 yolo_cam_web.py를 같은 폴더에 두세요.
+Python 3.6, OpenCV, NumPy, TensorRT, PyCUDA와 호환되는 v3.engine이 필요합니다.
+저장소의 `jetson/collection_web.py`와 `jetson/yolo_cam_web.py`는 같은 폴더에 있습니다.
 
 ```bash
-python3 yolo_cam_web.py --engine /home/nano/best.engine --port 5000 --save-dir /home/nano/datasets/raw
+python3 jetson/yolo_cam_web.py --engine /home/nano/work/vla/v3/v3.engine --port 5000 --save-dir /home/nano/datasets/raw
 ```
 
 브라우저에서 http://192.168.0.20:5000 을 열고 간격과 최대 장수를 정한 뒤
@@ -37,8 +37,8 @@ python3 yolo_cam_web.py --engine /home/nano/best.engine --port 5000 --save-dir /
 
 ## 검증
 ```bash
-python3 -m py_compile collection_web.py yolo_cam_web.py
-python3 test_collection_web.py
+python3 -m py_compile jetson/collection_web.py jetson/yolo_cam_web.py
+python3 jetson/test_collection_web.py
 ```
 
 Nano에서 문법 검사와 합성 영상 기반 HTTP/저장 테스트를 통과했습니다.
@@ -52,6 +52,6 @@ Nano에서 문법 검사와 합성 영상 기반 HTTP/저장 테스트를 통과
 2026-11-19에는 기존 실행 경로에서도 수집 버튼이 나오도록
 /home/nano/yolo_cam_web.py와 /home/nano/collection_web.py에 반영했습니다.
 이전 영상 전용 파일은 /home/nano/yolo_cam_web.py.before_collection_20261119_162715에 백업했습니다.
-cam_web2.py는 변경하지 않았습니다. 실행 중인 모델 경로는 /home/nano/best.engine입니다.
+cam_web2.py는 변경하지 않았습니다. 당시 실행 중인 모델 경로는 /home/nano/best.engine이었습니다.
 localhost:8765 SSH 연결에서 수집 시작·중지 버튼과 영상 응답, 수집 중지 상태를 확인했습니다.
 현재 실행 여부는 접속 후 다시 확인해야 합니다.

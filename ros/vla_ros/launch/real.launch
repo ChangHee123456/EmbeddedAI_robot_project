@@ -1,0 +1,24 @@
+<!-- Jetson: 실물. yolo_cam_web.py(v3, 검출 내보내기 버전) 를 먼저 켜 둘 것.
+     roslaunch vla_ros real.launch                 계산만 (모터 안 움직임, 서보 명령만 출력)
+     roslaunch vla_ros real.launch execute:=true   실제 동작 - 반드시 사람 확인 후
+     명령: rostopic pub -1 /vla/command std_msgs/String "data: sort" -->
+<launch>
+  <arg name="execute" default="false"/>
+  <arg name="ctrl_dir" default="$(env HOME)/work/vla/ctrl"/>
+  <arg name="max" default="12"/>
+
+  <node pkg="vla_ros" type="vision_node.py" name="vision_node" output="screen">
+    <param name="backend" value="real"/>
+    <param name="ctrl_dir" value="$(arg ctrl_dir)"/>
+  </node>
+  <node pkg="vla_ros" type="arm_node.py" name="arm_node" output="screen">
+    <param name="backend" value="real"/>
+    <param name="execute" value="$(arg execute)"/>
+    <param name="ctrl_dir" value="$(arg ctrl_dir)"/>
+  </node>
+  <node pkg="vla_ros" type="planner_node.py" name="planner_node" output="screen">
+    <param name="backend" value="real"/>
+    <param name="ctrl_dir" value="$(arg ctrl_dir)"/>
+    <param name="max" value="$(arg max)"/>
+  </node>
+</launch>

@@ -1,0 +1,47 @@
+{
+ "images": {
+  "train": 566,
+  "val": 71,
+  "test": 54
+ },
+ "ratio": {
+  "train": 0.819,
+  "val": 0.103,
+  "test": 0.078
+ },
+ "added_from_roboflow": {
+  "train": 60,
+  "val": 16
+ },
+ "per_class": {
+  "train": {
+   "빈배경": 34,
+   "AA": 53,
+   "ball": 98,
+   "bita500": 62,
+   "cup": 67,
+   "defective": 160,
+   "eraser": 45,
+   "square": 75
+  },
+  "val": {
+   "AA": 15,
+   "ball": 11,
+   "bita500": 16,
+   "cup": 2,
+   "defective": 20,
+   "eraser": 15,
+   "square": 1
+  },
+  "test": {
+   "빈배경": 5,
+   "AA": 17,
+   "ball": 9,
+   "bita500": 5,
+   "cup": 14,
+   "defective": 32,
+   "eraser": 17,
+   "square": 13
+  }
+ }
+}

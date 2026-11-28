@@ -1,0 +1,15 @@
+# L1 학습용 7클래스 (불량 5종 → defect 병합)
+# path 를 생략하면 ultralytics 가 이 yaml 파일 위치 기준으로 경로를 해석함.
+# 데이터는 병합 스크립트가 만드는 data/l1/ 에 위치. 이미지는 git에 올리지 않음.
+train: ../data/l1/images/train
+val: ../data/l1/images/val
+test: ../data/l1/images/test
+
+names:
+  0: battery_aa
+  1: wood_cube
+  2: eraser
+  3: vita500
+  4: pingpong_ball
+  5: paper_cup
+  6: defect
