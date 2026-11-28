@@ -1,0 +1,254 @@
+{
+  "time_local": "2026-11-28T14:23:09+0900",
+  "source_pdf": "calib_sheet_v2.pdf",
+  "image_size_px": [
+    640,
+    480
+  ],
+  "expected_ids": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "markers": [
+    {
+      "id": 4,
+      "bit_errors": 0,
+      "margin_px": 83.0,
+      "with_margin": true,
+      "center_uv": [
+        207.7927232635061,
+        118.60124954061007
+      ],
+      "corners_uv": [
+        [
+          164.0,
+          86.0
+        ],
+        [
+          259.0,
+          83.0
+        ],
+        [
+          254.0,
+          153.0
+        ],
+        [
+          154.0,
+          156.0
+        ]
+      ],
+      "area_px": 6954.5
+    },
+    {
+      "id": 5,
+      "bit_errors": 0,
+      "margin_px": 77.0,
+      "with_margin": true,
+      "center_uv": [
+        474.6754135767255,
+        111.62920707358812
+      ],
+      "corners_uv": [
+        [
+          422.0,
+          77.0
+        ],
+        [
+          517.0,
+          77.0
+        ],
+        [
+          530.0,
+          148.0
+        ],
+        [
+          429.0,
+          149.0
+        ]
+      ],
+      "area_px": 7021.5
+    },
+    {
+      "id": 6,
+      "bit_errors": 0,
+      "margin_px": 137.0,
+      "with_margin": true,
+      "center_uv": [
+        196.8944388591989,
+        238.60527012011215
+      ],
+      "corners_uv": [
+        [
+          149.0,
+          197.0
+        ],
+        [
+          252.0,
+          195.0
+        ],
+        [
+          248.0,
+          283.0
+        ],
+        [
+          137.0,
+          286.0
+        ]
+      ],
+      "area_px": 9578.5
+    },
+    {
+      "id": 7,
+      "bit_errors": 0,
+      "margin_px": 87.0,
+      "with_margin": true,
+      "center_uv": [
+        490.8331759521561,
+        233.28139754485355
+      ],
+      "corners_uv": [
+        [
+          433.0,
+          191.0
+        ],
+        [
+          537.0,
+          190.0
+        ],
+        [
+          552.0,
+          278.0
+        ],
+        [
+          441.0,
+          280.0
+        ]
+      ],
+      "area_px": 9547.0
+    },
+    {
+      "id": 8,
+      "bit_errors": 0,
+      "margin_px": 38.0,
+      "with_margin": true,
+      "center_uv": [
+        185.80586619970543,
+        386.3821785330521
+      ],
+      "corners_uv": [
+        [
+          132.0,
+          335.0
+        ],
+        [
+          247.0,
+          334.0
+        ],
+        [
+          243.0,
+          441.0
+        ],
+        [
+          122.0,
+          441.0
+        ]
+      ],
+      "area_px": 12591.5
+    },
+    {
+      "id": 9,
+      "bit_errors": 0,
+      "margin_px": 42.0,
+      "with_margin": true,
+      "center_uv": [
+        508.8328426561989,
+        380.5790399084069
+      ],
+      "corners_uv": [
+        [
+          446.0,
+          331.0
+        ],
+        [
+          559.0,
+          328.0
+        ],
+        [
+          574.0,
+          432.0
+        ],
+        [
+          455.0,
+          437.0
+        ]
+      ],
+      "area_px": 12452.0
+    }
+  ],
+  "all_six_complete_with_12px_margin": true,
+  "method": "Six-cell templates sampled from supplied PDF; read-only visibility check, not independent ArUco dictionary validation",
+  "h_computed": false,
+  "calibration_replaced": false,
+  "physical_placement_verified": false,
+  "source_pdf_sha256": "f393e0147b527d011ac97416dc9bb614ca2c941e95f3dacfd673b94da240eb2e",
+  "pdf_layout": {
+    "page_size_mm": [
+      297,
+      210
+    ],
+    "dictionary_label_in_pdf": "DICT_4X4_50",
+    "marker_black_side_mm": 30,
+    "near_edge_x_mm": 110,
+    "marker_world_centers_mm": {
+      "4": [
+        295,
+        40
+      ],
+      "5": [
+        295,
+        -40
+      ],
+      "6": [
+        250,
+        40
+      ],
+      "7": [
+        250,
+        -40
+      ],
+      "8": [
+        205,
+        40
+      ],
+      "9": [
+        205,
+        -40
+      ]
+    },
+    "check_points_mm": [
+      [
+        185,
+        0
+      ],
+      [
+        228,
+        0
+      ],
+      [
+        272,
+        0
+      ]
+    ],
+    "axes": {
+      "x": "robot forward",
+      "y": "robot left"
+    },
+    "print_scale": "Actual size 100 percent; physical measurement pending"
+  },
+  "physical_placement_status": "Awaiting user measurement: earlier setup was stated as 100mm, PDF specifies 110mm",
+  "existing_compact_100mm_calibrator_compatible": false
+}
