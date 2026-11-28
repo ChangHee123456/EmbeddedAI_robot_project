@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>vla_ros</name>
+  <version>0.1.0</version>
+  <description>DOFBOT VLA 제조 셀 ROS1 노드 (vision / planner / arm, PC 시험용 sim_world). 기존 jetson/ctrl 코드를 감싼다.</description>
+  <maintainer email="team@example.com">EmbeddedAI team</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>catkin</buildtool_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+</package>
