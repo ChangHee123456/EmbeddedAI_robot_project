@@ -1,0 +1,83 @@
+{
+  "user_measured_contact_height_mm": 65,
+  "user_requested_radial_outward_mm": 20,
+  "start_pose_deg": [
+    85,
+    53,
+    48,
+    26,
+    90,
+    29
+  ],
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "candidates": [
+    [
+      1.689946006530255,
+      [
+        85,
+        47,
+        51,
+        34,
+        90,
+        29
+      ],
+      20.149047618924783,
+      0.690898387605472
+    ],
+    [
+      2.365708815807352,
+      [
+        85,
+        45,
+        55,
+        31,
+        90,
+        29
+      ],
+      19.293293450887973,
+      -0.6590022666953246
+    ],
+    [
+      2.7329882180807488,
+      [
+        85,
+        45,
+        56,
+        30,
+        90,
+        29
+      ],
+      19.029783262465514,
+      0.7627714805462631
+    ]
+  ],
+  "motion_executed": true,
+  "github_uploaded": false,
+  "command_pose_deg": [
+    85,
+    47,
+    51,
+    34,
+    90,
+    29
+  ],
+  "last_observed_feedback_deg": [
+    85,
+    46,
+    49,
+    33,
+    90,
+    29
+  ],
+  "modeled_radial_delta_mm": 11.529815825628702,
+  "modeled_z_delta_mm": -13.13861780595576,
+  "gripper_remains_open": true,
+  "grasp_executed": false,
+  "remote_audit": "/tmp/vita_outward20_at65_20261128.json"
+}

@@ -1,0 +1,118 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_feedback": {
+    "vita_direction": "Move grasp farther away from robot body",
+    "vita_distance_mm": 30,
+    "cup": "Needs more closure than170 degrees"
+  },
+  "changes": {
+    "cup_wall_grip_degrees": {
+      "before": 170,
+      "after": 175
+    },
+    "bita500_radial_offset_mm": 30,
+    "offset_definition": "Add 30 mm along the unit vector from robot base origin to the enriched XY; preserve base bearing. Apply once per detection before main limits and IK checks."
+  },
+  "scope": {
+    "launcher": "artifacts/dofbot_sort_remaining.py",
+    "main_source_modified": false,
+    "H_modified": false,
+    "transport_profile_applied": false,
+    "CARRY_Z_mm": 90,
+    "cup_body_fallback_degrees": 120,
+    "other_classes_offset_mm": 0
+  },
+  "verification": {
+    "local_checks": {
+      "compiled": true,
+      "outward_distance_mm": 30.00000000000001,
+      "bita_target": [
+        208.46049894151543,
+        -69.48683298050514
+      ],
+      "unrelated_cup_unchanged": true,
+      "applied_once": true
+    },
+    "remote_compile": "passed",
+    "jetson_dryrun": "passed",
+    "reported_values": [
+      "cup_wall_grip 175",
+      "bita_forward_mm 30.0"
+    ],
+    "device_dryrun_target": {
+      "raw_xy": [
+        184.1,
+        16.1
+      ],
+      "corrected_xy": [
+        213.98593483527839,
+        18.71359886392169
+      ]
+    },
+    "main_hash_and_feedback_checks": "passed",
+    "peer_readonly_review": "Confirmed main distance, workspace and IK checks receive the corrected target; existing bearing, roll and grasp settings retained."
+  },
+  "trial_status": "Execution ended after two attempts; a transient zero-detection frame ended the loop before a 175-degree cup attempt.",
+  "trial": {
+    "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --execute --max 3",
+    "device_times_timezone_unverified": true,
+    "attempts": [
+      {
+        "time": "08:28:36",
+        "cls": "AA",
+        "score": "0.762",
+        "x": "212.3",
+        "y": "-56.4",
+        "side": "right",
+        "result": "ok",
+        "note": "right (120,-180), 그리퍼 164"
+      },
+      {
+        "time": "08:28:51",
+        "cls": "bita500",
+        "score": "0.823",
+        "x": "214.61886579570424",
+        "y": "23.691692977447868",
+        "side": "right",
+        "result": "ok",
+        "note": "right (40,-175), 그리퍼 123"
+      }
+    ],
+    "vita_raw_xy": [
+      184.8,
+      20.4
+    ],
+    "vita_corrected_xy": [
+      214.61886579570424,
+      23.691692977447868
+    ],
+    "vita_gripper_feedback_degrees": 123,
+    "cup_175_attempt_count": 0,
+    "controller_ok_signals": {
+      "AA": 1,
+      "bita500": 1
+    },
+    "independently_verified_correct_deliveries": null,
+    "post_run_feedback_degrees": [
+      85,
+      125,
+      0,
+      2,
+      90,
+      30
+    ],
+    "post_run_image": "artifacts/dofbot_cup175_bita30_after_20261124.jpg",
+    "post_run_visual": "A bottle remains visible and a person's hand is staging an object at the rear. Scene may have been restaged; image does not establish final destination delivery.",
+    "further_motion": "Not started because a hand is visible in the work area.",
+    "slots_after": {
+      "left": 3,
+      "right": 5
+    },
+    "csv_snapshot": {
+      "rows": 87,
+      "last_device_time": "08:28:51",
+      "path": "grasp_integration/pick_attempts/main-sort-controller-log-20261124.csv"
+    }
+  }
+}

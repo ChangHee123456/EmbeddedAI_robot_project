@@ -1,0 +1,13 @@
+{
+  "source": "synthetic_example_not_live_camera",
+  "available_boxes": ["left", "right"],
+  "objects": [
+    {"id": 0, "name": "AA", "score": 0.95},
+    {"id": 1, "name": "ball", "score": 0.95},
+    {"id": 2, "name": "eraser", "score": 0.95},
+    {"id": 3, "name": "square", "score": 0.95},
+    {"id": 4, "name": "bita500", "score": 0.95},
+    {"id": 5, "name": "cup", "score": 0.95},
+    {"id": 6, "name": "defective", "score": 0.95}
+  ]
+}

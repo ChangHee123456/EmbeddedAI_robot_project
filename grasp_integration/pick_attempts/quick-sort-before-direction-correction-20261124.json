@@ -1,0 +1,80 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_request": "분류 ㄱㄱ 시간없다",
+  "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --execute --max 12",
+  "settings": {
+    "vita_grasp_height_mm": 65,
+    "vita_outward_offset_mm": 20,
+    "cup_wall_grip_degrees": 175,
+    "CARRY_Z_mm": 90
+  },
+  "preflight_image": "artifacts/dofbot_quick_sort_preflight_20261124.jpg",
+  "no_hands_visible": true,
+  "attempts": [
+    {
+      "time": "08:37:11",
+      "cls": "bita500",
+      "score": "0.775",
+      "x": "194.9634116688229",
+      "y": "11.80921236394013",
+      "side": "right",
+      "result": "fail",
+      "note": "빈손 (그리퍼 168 / 닫는 값 170)"
+    },
+    {
+      "time": "08:37:22",
+      "cls": "defective",
+      "score": "0.66",
+      "x": "280.3",
+      "y": "30.3",
+      "side": "left",
+      "result": "fail",
+      "note": "빈손 (그리퍼 168 / 닫는 값 170)"
+    },
+    {
+      "time": "08:37:36",
+      "cls": "defective",
+      "score": "0.549",
+      "x": "188.7",
+      "y": "-53.6",
+      "side": "left",
+      "result": "ok",
+      "note": "left (120,180), 그리퍼 164"
+    },
+    {
+      "time": "08:37:52",
+      "cls": "ball",
+      "score": "0.916",
+      "x": "271.6",
+      "y": "-82.1",
+      "side": "right",
+      "result": "fail",
+      "note": "집기 이동 실패"
+    }
+  ],
+  "stop_reason": "Round-object target shifted beyond grasp IK reach by main's existing forward offset; controller returned LOOK and launcher stopped.",
+  "slot_counts_before": {
+    "left": 3,
+    "right": 5
+  },
+  "slot_counts_after": {
+    "left": 4,
+    "right": 5
+  },
+  "final_feedback_degrees": [
+    85,
+    125,
+    0,
+    2,
+    90,
+    30
+  ],
+  "final_image": "artifacts/dofbot_quick_sort_end_20261124.jpg",
+  "physical_correct_deliveries_verified": null,
+  "csv_snapshot": {
+    "rows": 92,
+    "last_device_time": "08:37:52",
+    "device_timezone_unverified": true
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "grasp_confirmed_by_user": true,
+  "cube_lift_never_commanded": true,
+  "planned_stages": [
+    {
+      "target5": [
+        85,
+        80,
+        58,
+        29,
+        89
+      ],
+      "minimum_tcp_z_mm": 27.56408916933276,
+      "minimum_link_endpoint_z_mm": 27.56408916933276
+    },
+    {
+      "target5": [
+        86,
+        126,
+        0,
+        1,
+        90
+      ],
+      "minimum_tcp_z_mm": 91.98431922741014,
+      "minimum_link_endpoint_z_mm": 91.98431922741014
+    }
+  ],
+  "motion_executed": false,
+  "github_uploaded": false
+}

@@ -1,0 +1,50 @@
+{
+  "action": "cube_small_final_descent_joint2_only",
+  "user_measured_height_mm": 27,
+  "target_grasp_height_mm": 15,
+  "user_confirmed_XY_aligned": true,
+  "start_pose_deg": [
+    85,
+    37,
+    58,
+    27,
+    89,
+    30
+  ],
+  "commanded_joint2_deg": 36,
+  "feedback_samples": [
+    [
+      85,
+      36,
+      58,
+      27,
+      89,
+      30
+    ],
+    [
+      85,
+      35,
+      58,
+      27,
+      89,
+      30
+    ],
+    [
+      85,
+      35,
+      58,
+      27,
+      89,
+      30
+    ]
+  ],
+  "modeled_relative_xyz_delta_mm": [
+    -3.7687431383378396,
+    0.3297223003456722,
+    -8.640074677701051
+  ],
+  "grasp_executed": false,
+  "status": "awaiting_physical_height",
+  "remote_full_audit": "/tmp/cube_final_descent_from27_20261128.json",
+  "github_uploaded": false
+}

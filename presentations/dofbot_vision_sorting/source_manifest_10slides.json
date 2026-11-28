@@ -1,0 +1,60 @@
+{
+  "source_branch": "main",
+  "source_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "files": [
+    {
+      "path": "docs/vision_3rd_model.md",
+      "git_blob_sha": "a124b2a5ed2a80c25b1a331ae54a548dd1621518"
+    },
+    {
+      "path": "docs/vision_2nd_model_validation.md",
+      "git_blob_sha": "ba8633a215040940d6959e0b07bef059a628e663"
+    },
+    {
+      "path": "docs/control_guide.md",
+      "git_blob_sha": "93e1cc8bd5372be1a0da12284485fbb69c61374e"
+    },
+    {
+      "path": "docs/APPLY_LATEST.md",
+      "git_blob_sha": "d8d96fc45e9911f784c165c33d961e527d6e9263"
+    },
+    {
+      "path": "jetson/ctrl/calib/calib.json",
+      "git_blob_sha": "3819ac4ddc67d2973055fefc73b2e2be55424634"
+    },
+    {
+      "path": "jetson/ctrl/calib_homography.py",
+      "git_blob_sha": "3ff2fabb5b218174527a24623ee674eaaaabb08d"
+    },
+    {
+      "path": "jetson/ctrl/detect_bridge.py",
+      "git_blob_sha": "6e57528226708a40f7f530a206cfeed0cfe1ef0b"
+    },
+    {
+      "path": "jetson/ctrl/sort_l2.py",
+      "git_blob_sha": "785bdf008ff39cae9064659c7b2e5918ea788b4e"
+    },
+    {
+      "path": "jetson/ctrl/dofbot_arm.py",
+      "git_blob_sha": "d3e65f4871d9ba2838e0b70d4829637a5942753d"
+    },
+    {
+      "path": "jetson/ctrl/dofbot_kin.py",
+      "git_blob_sha": "da37c333bfddaa048144efeabbbf24a4ffd907a3"
+    },
+    {
+      "path": "jetson/ctrl/calib_from_markers.py",
+      "git_blob_sha": "147a5ed55344448885ec6a11a644eeadd93d94f8"
+    },
+    {
+      "path": "jetson/ctrl/calib_by_cube.py",
+      "git_blob_sha": "a4b098cd520bde8376f3311c6ec384fd80bb37fc"
+    }
+  ],
+  "scope": {
+    "non_main_experimental_data_used": false,
+    "user_account": "Initial ID1/ID2 use; original PC script not recovered",
+    "current_main_H": "seven cube target/foot pairs",
+    "replay_code_presented_as_original": false
+  }
+}

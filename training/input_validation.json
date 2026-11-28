@@ -1,0 +1,56 @@
+{
+  "validated": true,
+  "pairs": 621,
+  "splits": {
+    "train": 512,
+    "val": 55,
+    "test": 54
+  },
+  "sources": {
+    "existing_v2": 615,
+    "hyeseong_20261119_102934": 6
+  },
+  "class_order": [
+    "AA",
+    "ball",
+    "bita500",
+    "cup",
+    "defective",
+    "eraser",
+    "square"
+  ],
+  "instances_per_class": {
+    "train": [
+      42,
+      81,
+      45,
+      67,
+      131,
+      45,
+      75
+    ],
+    "val": [
+      15,
+      4,
+      7,
+      2,
+      13,
+      15,
+      1
+    ],
+    "test": [
+      17,
+      9,
+      5,
+      14,
+      36,
+      17,
+      13
+    ]
+  },
+  "exact_cross_split_duplicates": 0,
+  "originals_byte_identical": true,
+  "archive_bytes": 35200274,
+  "archive_sha256": "6ca768614fe3ad6db0f10bfd62ad18234aef4815b4826aa00eeebc92e09de476",
+  "trained": false
+}

@@ -1,0 +1,61 @@
+{
+  "client_date": "2026-11-24",
+  "operator_request": "현재 검출 물체를 로봇 몸통에서 멀어지는 방향으로 30mm 옮겨 파지",
+  "forward_mm_override": 30,
+  "geometry": "Add 30*(x,y)/hypot(x,y) once to detected height-corrected XY before main IK/workspace checks. The override replaces Vita's existing 30mm offset; cup rim center translates too.",
+  "retry_policy": "One retry after empty grasp if target is re-observed and associated; stop after two failures or a motion/place failure. Missing/shifted targets outside the matching radius still stop.",
+  "validation": {
+    "unit_tests_passed": 15,
+    "jetson_compile": "passed",
+    "first_trial": {
+      "time": "09:31:18",
+      "cls": "defective",
+      "score": 0.901,
+      "observed_xy": [
+        201.1,
+        -66.2
+      ],
+      "command_xy": [
+        229.59572534104967,
+        -75.58049237979856
+      ],
+      "result": "fail",
+      "note": "빈손 (그리퍼 168 / 닫는 값 170)",
+      "stop_reason": "Object redetected more than20mm from remembered anchor; no associated same target available for retry."
+    },
+    "continuation": {
+      "attempts": [
+        {
+          "time": "09:33:49",
+          "cls": "defective",
+          "score": 0.752,
+          "x": 244.6030805764183,
+          "y": 19.709516972389554,
+          "side": "left",
+          "result": "ok",
+          "note": "left (45,215), 그리퍼 113"
+        },
+        {
+          "time": "09:34:05",
+          "cls": "defective",
+          "score": 0.895,
+          "x": 253.13829656436394,
+          "y": -82.050169144638,
+          "side": "left",
+          "result": "ok",
+          "note": "left (85,200), 그리퍼 113"
+        }
+      ],
+      "slot_offsets": {
+        "left": 34,
+        "right": 59
+      },
+      "reset_sides": [],
+      "ending_detections": 0,
+      "pending_front_targets": [],
+      "controller_ended": true
+    },
+    "intermediate_restart": "Initial restart blocked low-confidence Vita detection .46 and made no movement; reacquisition continued with existing slot records."
+  },
+  "physical_delivery_verified": false
+}

@@ -1,0 +1,13 @@
+{
+  "slides": 24,
+  "demo_placeholder_slide": 21,
+  "embedded_video": false,
+  "zip_integrity": "passed",
+  "reopen_with_python_pptx": "passed",
+  "all_notes_present": true,
+  "outside_slide": false,
+  "basis": "Verified GitHub implementation and experiment records, plus read-only Jetson calibration history",
+  "two_markers_confirmed": true,
+  "final_calibration": "seven_cube_positions",
+  "sha256": "450f47b72b16e7428dea9af64d6911829db8a0148e6c39c97b9b8f1076b190ed"
+}

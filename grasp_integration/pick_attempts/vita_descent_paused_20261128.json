@@ -1,0 +1,215 @@
+{
+  "records": {
+    "vita_descent65_20261128.json": {
+      "time_local": "2026-11-28T15:35:35+0900",
+      "target_grasp_height_from_tabletop_mm": 65,
+      "quality_inspection_deferred_by_user": true,
+      "grasp_executed": false,
+      "gripper_remains_open": true,
+      "H_changed": false,
+      "geometry_used": {
+        "joint2_height_mm": 128,
+        "joint4_to_jaw_contact_mm": 190
+      },
+      "stages": [
+        {
+          "stage": 1,
+          "target_z_mm": 190.74143437707198,
+          "command_pose_deg": [
+            85,
+            70,
+            66,
+            21,
+            90,
+            29
+          ],
+          "feedback_deg": [
+            85,
+            69,
+            66,
+            20,
+            90,
+            29
+          ],
+          "modeled_xyz_mm": [
+            259.48188234210824,
+            -22.701723095302107,
+            183.63346542586572
+          ],
+          "motion_log": "{\"start\": [85, 69, 69, 20, 90, 29], \"target\": [85, 70, 66, 21, 90, 29], \"steps\": 2, \"execute\": true}\nSTEP 1 / 2 [85, 70, 68, 20, 90, 29]\nSTEP 2 / 2 [85, 70, 66, 21, 90, 29]\nVERIFIED_FINAL=[85, 69, 66, 20, 90, 29]\n"
+        },
+        {
+          "stage": 2,
+          "target_z_mm": 185.74143437707198,
+          "command_pose_deg": [
+            85,
+            71,
+            62,
+            23,
+            90,
+            29
+          ],
+          "feedback_deg": [
+            85,
+            69,
+            62,
+            22,
+            90,
+            29
+          ],
+          "modeled_xyz_mm": [
+            260.5145895274082,
+            -22.79207326675762,
+            173.4434339366428
+          ],
+          "motion_log": "{\"start\": [85, 69, 66, 20, 90, 29], \"target\": [85, 71, 62, 23, 90, 29], \"steps\": 2, \"execute\": true}\nSTEP 1 / 2 [85, 70, 64, 22, 90, 29]\nSTEP 2 / 2 [85, 71, 62, 23, 90, 29]\nVERIFIED_FINAL=[85, 69, 62, 22, 90, 29]\n"
+        }
+      ],
+      "start_feedback_deg": [
+        85,
+        69,
+        69,
+        20,
+        90,
+        29
+      ],
+      "start_modeled_xyz_mm": [
+        260.2988882584878,
+        -22.773201851018925,
+        195.74143437707198
+      ],
+      "status": "stopped_on_error",
+      "error": "Modeled height feedback outside guard"
+    },
+    "vita_descent_feedback_correction_20261128.json": {
+      "command": [
+        85,
+        73,
+        62,
+        24,
+        90,
+        29
+      ],
+      "feedback": [
+        [
+          85,
+          71,
+          62,
+          23,
+          90,
+          29
+        ],
+        [
+          85,
+          70,
+          62,
+          23,
+          90,
+          29
+        ],
+        [
+          85,
+          70,
+          62,
+          23,
+          90,
+          29
+        ]
+      ],
+      "status": "feedback_correction_sent",
+      "gripper_closed": false
+    },
+    "vita_descent65_feedback_20261128.json": {
+      "time_local": "2026-11-28T15:38:21+0900",
+      "purpose": "Bounded feedback correction during open-jaw descent",
+      "target_grasp_height_from_tabletop_mm": 65,
+      "quality_inspection_deferred_by_user": true,
+      "grasp_executed": false,
+      "H_changed": false,
+      "max_bias_deg": 3,
+      "hard_height_error_limit_mm": 10,
+      "max_corrections_per_level": 3,
+      "stages": [
+        {
+          "level": 1,
+          "attempt": 1,
+          "target_z_mm": 180.74143437707198,
+          "command_deg": [
+            85,
+            75,
+            59,
+            25,
+            90
+          ],
+          "feedback_deg": [
+            85,
+            73,
+            60,
+            24,
+            90,
+            29
+          ],
+          "modeled_xyz_mm": [
+            258.72329113059163,
+            -22.63535496404401,
+            189.49449874975346
+          ],
+          "bias_before": [
+            0,
+            3,
+            0,
+            1,
+            0
+          ],
+          "motion_log": "{\"start\": [85, 70, 62, 23, 90, 29], \"target\": [85, 75, 59, 25, 90, 29], \"steps\": 3, \"execute\": true}\nSTEP 1 / 3 [85, 72, 61, 24, 90, 29]\nSTEP 3 / 3 [85, 75, 59, 25, 90, 29]\nVERIFIED_FINAL=[85, 73, 60, 24, 90, 29]\n"
+        }
+      ],
+      "initial_feedback": [
+        85,
+        70,
+        62,
+        23,
+        90,
+        29
+      ],
+      "initial_bias": [
+        0,
+        3,
+        0,
+        1,
+        0
+      ],
+      "status": "stopped_on_error",
+      "error": "Modeled motion guard exceeded"
+    }
+  },
+  "current_pose_samples": [
+    [
+      85,
+      73,
+      60,
+      24,
+      90,
+      29
+    ],
+    [
+      85,
+      73,
+      60,
+      24,
+      90,
+      29
+    ],
+    [
+      85,
+      73,
+      60,
+      24,
+      90,
+      29
+    ]
+  ],
+  "grasp_executed": false,
+  "status": "paused_for_physical_contact_height_measurement",
+  "github_uploaded": false
+}

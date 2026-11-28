@@ -1,0 +1,27 @@
+{
+  "unit": "mm",
+  "coordinate_frame": "base_xy_tabletop_z",
+  "source_image": "sheet-reference-20261121_153643_b4b81e31.jpg",
+  "source_pose_deg": [84, 137, 0, 1, 90, 30],
+  "object_class_from_operator": "square",
+  "quality_label": "defective",
+  "contact_edge_uv": [[280, 290], [369, 289]],
+  "contact_edge_estimated_base_xy_mm": [
+    [290.99283298106724, 11.934168709044606],
+    [289.66736659472235, -18.508321690416628]
+  ],
+  "edge_width_mm": 30.471332147817208,
+  "reported_cube_height_mm": 30,
+  "reported_width_at_grasp_height_mm": 30,
+  "grasp_height_from_surface_mm": 25,
+  "joint2_axis_height_from_surface_mm": 128,
+  "joint4_axis_to_jaw_contact_center_mm": 190,
+  "assumption": "30x30 mm square footprint; selected front bottom edge touches tabletop; footprint extends away from robot",
+  "target_tabletop_xyz_mm": [305.3159019765472, -3.939558492415372, 25],
+  "configured_x_range_mm": [0, 300],
+  "inside_configured_x_range": false,
+  "planning_only": true,
+  "validated": false,
+  "motion_executed": false,
+  "next_action": "Move only the cube about 50 mm towards the robot, retain paper and camera pose, then capture and recompute."
+}

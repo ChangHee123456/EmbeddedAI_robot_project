@@ -1,0 +1,19 @@
+{
+  "slides": 25,
+  "demo_placeholder_slide": 23,
+  "source_branch": "main",
+  "source_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "initial_sheet_near_edge_mm": 100,
+  "initial_marker_ids": [
+    1,
+    2
+  ],
+  "initial_corner_count": 8,
+  "lecture_based_story": false,
+  "zip_integrity": "passed",
+  "reopen_with_python_pptx": "passed",
+  "notes_present": true,
+  "outside_slide": false,
+  "embedded_video": false,
+  "sha256": "be248da84f607cfa630ebdb1dd18a512fa69c98cf1a9a27ae9086eef5030d7dd"
+}

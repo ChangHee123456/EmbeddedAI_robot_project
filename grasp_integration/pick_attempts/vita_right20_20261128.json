@@ -1,0 +1,58 @@
+{
+  "time_local": "2026-11-28T15:29:30+0900",
+  "request": "Robot-right approximately 20mm with height held",
+  "requested_delta_y_mm": -20,
+  "base_servo_command_deg": 85,
+  "only_servo1_commanded": true,
+  "duration_ms": 1500,
+  "H_changed": false,
+  "gripper_commanded": false,
+  "grasp_executed": false,
+  "quality": null,
+  "nominal_modeled_delta_mm": [
+    -0.9545032477689688,
+    -18.213006939560167,
+    0
+  ],
+  "start_feedback_deg": [
+    89,
+    69,
+    69,
+    20,
+    90,
+    29
+  ],
+  "status": "feedback_verified_physical_alignment_pending",
+  "final_samples": [
+    [
+      85,
+      69,
+      69,
+      20,
+      90,
+      29
+    ],
+    [
+      85,
+      69,
+      69,
+      20,
+      90,
+      29
+    ],
+    [
+      85,
+      69,
+      69,
+      20,
+      90,
+      29
+    ]
+  ],
+  "feedback_modeled_delta_mm": [
+    -0.9545032477689688,
+    -18.213006939560167,
+    0.0
+  ],
+  "feedback_modeled_delta_is_not_physical_measurement": true
+}

@@ -1,0 +1,56 @@
+{
+  "request": "Raise camera slightly",
+  "samples_before": [
+    {
+      "sdk_pose": [
+        86,
+        126,
+        null,
+        1,
+        90,
+        29
+      ],
+      "servo3_raw_units": 3126,
+      "servo3_unclamped_deg": -2
+    },
+    {
+      "sdk_pose": [
+        86,
+        126,
+        null,
+        1,
+        90,
+        29
+      ],
+      "servo3_raw_units": 3126,
+      "servo3_unclamped_deg": -2
+    },
+    {
+      "sdk_pose": [
+        86,
+        126,
+        null,
+        1,
+        90,
+        29
+      ],
+      "servo3_raw_units": 3126,
+      "servo3_unclamped_deg": -2
+    }
+  ],
+  "commanded_servo": 3,
+  "target_deg": 3,
+  "duration_ms": 1500,
+  "other_joints_commanded": false,
+  "calibration_changed": false,
+  "motion_command_attempted": true,
+  "final_feedback_deg": [
+    86,
+    126,
+    1,
+    1,
+    90,
+    29
+  ],
+  "status": "verified"
+}

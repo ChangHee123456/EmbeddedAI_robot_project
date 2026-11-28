@@ -1,0 +1,19 @@
+{
+  "name": "compact-four-markers-100mm-v1",
+  "unit": "mm",
+  "page_size_mm": [297.0, 210.0],
+  "near_edge_x_mm": 100.0,
+  "sheet_center_y_mm": 0.0,
+  "marker_black_side_mm": 30.0,
+  "marker_world_centers_mm": {
+    "0": [160.0, 55.0],
+    "1": [250.0, 55.0],
+    "2": [250.0, -55.0],
+    "3": [160.0, -55.0]
+  },
+  "check_points_mm": [[205.0, 0.0], [190.0, 30.0], [220.0, -30.0]],
+  "reference_observation_feedback_deg": [85, 129, 0, 0, 90, 29],
+  "marker_pattern_source": "grasp_integration/inspect_printed_markers.py:TEMPLATES; extracted from original calib_sheet_A4.pdf",
+  "placement": "Landscape A4; marked ROBOT SIDE edge is 100 mm forward of base rotation axis; sheet centered on robot +X, unrotated.",
+  "validation_status": "New printable layout only. Physical print scale, placement, visibility and robot XY require checks after printing. No active H replaced."
+}

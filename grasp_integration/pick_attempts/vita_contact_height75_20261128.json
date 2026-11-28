@@ -1,0 +1,111 @@
+{
+  "user_measured_height_mm": 75,
+  "target_grasp_height_mm": 65,
+  "start_pose_deg": [
+    85,
+    55,
+    48,
+    26,
+    90,
+    29
+  ],
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "candidates": [
+    [
+      0.5331584207233799,
+      [
+        85,
+        53,
+        49,
+        26,
+        90,
+        29
+      ],
+      [
+        0.05712357941470714,
+        -0.004997665618809322,
+        -5.175816638515414
+      ]
+    ],
+    [
+      1.849410284938379,
+      [
+        85,
+        54,
+        47,
+        27,
+        90,
+        29
+      ],
+      [
+        -0.8136333584156148,
+        0.07118369512789258,
+        -5.732668979273768
+      ]
+    ],
+    [
+      1.8893140715385621,
+      [
+        85,
+        54,
+        48,
+        26,
+        90,
+        29
+      ],
+      [
+        -1.1008197807807107,
+        0.09630925140340452,
+        -4.315710661969234
+      ]
+    ]
+  ],
+  "motion_executed": true,
+  "github_uploaded": false,
+  "command_pose_deg": [
+    85,
+    53,
+    49,
+    26,
+    90,
+    29
+  ],
+  "measured_feedback_samples": [
+    [
+      85,
+      52,
+      48,
+      26,
+      90,
+      29
+    ],
+    [
+      85,
+      52,
+      48,
+      26,
+      90,
+      29
+    ],
+    [
+      85,
+      52,
+      48,
+      26,
+      90,
+      29
+    ]
+  ],
+  "feedback_wait_seconds": 0.1,
+  "gripper_remains_open": true,
+  "grasp_executed": false,
+  "status": "small_descent_completed_awaiting_physical_height",
+  "remote_audit": "/tmp/vita_small_descent_from75_20261128.json",
+  "modeled_z_change_mm": -12.885995520125675
+}

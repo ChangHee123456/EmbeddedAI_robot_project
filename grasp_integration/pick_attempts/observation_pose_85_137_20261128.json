@@ -1,0 +1,23 @@
+{
+  "time_local": "2026-11-28T14:06:43+0900",
+  "requested_servo_deg": [
+    85,
+    137,
+    0,
+    0,
+    90,
+    30
+  ],
+  "calibration_changed": false,
+  "stages": [],
+  "start_feedback_deg": [
+    86,
+    126,
+    1,
+    1,
+    90,
+    29
+  ],
+  "status": "stopped_on_error",
+  "error": "Invalid/missing angle for servo 3"
+}

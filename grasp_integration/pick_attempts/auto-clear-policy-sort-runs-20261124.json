@@ -1,0 +1,165 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_request": "Bins cleared; assume they are cleared on future user-requested sorting restarts and start immediately.",
+  "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --reset-side left --reset-side right --execute --max 12",
+  "settings": {
+    "cup_wall_grip_degrees": 175,
+    "vita_grasp_height_mm": 65,
+    "vita_radial_offset_away_from_body_mm": 30
+  },
+  "new_round_cleared_by_user": true,
+  "preflight_image": "artifacts/dofbot_repeat_after_full_preflight_20261124.jpg",
+  "no_hands_visible_in_preflight": true,
+  "runs": [
+    {
+      "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --reset-side left --reset-side right --execute --max 12",
+      "reset_sides": [
+        "left",
+        "right"
+      ],
+      "slot_offsets": {
+        "left": 26,
+        "right": 34
+      },
+      "attempts": [
+        {
+          "time": "08:44:34",
+          "cls": "defective",
+          "score": "0.856",
+          "x": "198.5",
+          "y": "-51.3",
+          "side": "left",
+          "result": "ok",
+          "note": "left (45,215), 그리퍼 116"
+        },
+        {
+          "time": "08:44:51",
+          "cls": "AA",
+          "score": "0.66",
+          "x": "209.7",
+          "y": "-7.7",
+          "side": "right",
+          "result": "ok",
+          "note": "right (45,-215), 그리퍼 164"
+        },
+        {
+          "time": "08:45:08",
+          "cls": "cup",
+          "score": "0.914",
+          "x": "245.5",
+          "y": "21.9",
+          "side": "right",
+          "result": "ok",
+          "note": "right (85,-200), 그리퍼 173"
+        },
+        {
+          "time": "08:45:27",
+          "cls": "cup",
+          "score": "0.912",
+          "x": "245.8",
+          "y": "21.2",
+          "side": "right",
+          "result": "ok",
+          "note": "right (5,-220), 그리퍼 173"
+        },
+        {
+          "time": "08:45:47",
+          "cls": "cup",
+          "score": "0.905",
+          "x": "194.2",
+          "y": "36.0",
+          "side": "right",
+          "result": "ok",
+          "note": "right (120,-180), 그리퍼 173"
+        },
+        {
+          "time": "08:46:05",
+          "cls": "defective",
+          "score": "0.541",
+          "x": "176.1",
+          "y": "-71.1",
+          "side": "left",
+          "result": "ok",
+          "note": "left (85,200), 그리퍼 164"
+        },
+        {
+          "time": "08:46:22",
+          "cls": "ball",
+          "score": "0.895",
+          "x": "238.6",
+          "y": "-39.2",
+          "side": "right",
+          "result": "ok",
+          "note": "right (40,-175), 그리퍼 120"
+        }
+      ],
+      "slots_after": {
+        "left": 2,
+        "right": 5
+      },
+      "stop_reason": "Detector temporarily returned zero; later camera still showed work objects."
+    },
+    {
+      "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --execute --max 12",
+      "attempts": [
+        {
+          "time": "08:48:06",
+          "cls": "cup",
+          "score": 0.895,
+          "x": 195.2,
+          "y": -51.9,
+          "side": "right",
+          "result": "ok",
+          "note": "right (80,-160), gripper173"
+        },
+        {
+          "time": "08:48:25",
+          "cls": "ball",
+          "score": 0.91,
+          "x": 254.7,
+          "y": -7.8,
+          "side": "right",
+          "result": "ok",
+          "note": "right (0,-180), gripper121"
+        },
+        {
+          "time": "08:48:44",
+          "cls": "AA",
+          "score": 0.512,
+          "x": 273.3,
+          "y": -78.2,
+          "side": "right",
+          "result": "ok",
+          "note": "right (115,-140), gripper164"
+        }
+      ],
+      "slots_after": {
+        "left": 2,
+        "right": 8
+      },
+      "stop_reason": "Detector returned zero; process completed."
+    }
+  ],
+  "device_times_timezone_unverified": true,
+  "controller_ok_signals": {
+    "left": 2,
+    "right": 8
+  },
+  "distinct_correct_physical_deliveries_verified": null,
+  "caveat": "Repeated cup positions and changing labels mean controller ok rows cannot establish unique, correctly sorted physical objects.",
+  "raw_csv_snapshot": {
+    "rows": 103,
+    "last_device_time": "08:46:22",
+    "scope": "Snapshot covers first reset run; three later continuation rows are recorded above."
+  },
+  "after_first_run_feedback": [
+    85,
+    126,
+    0,
+    2,
+    90,
+    30
+  ],
+  "after_first_run_image": "artifacts/dofbot_auto_clear_sort_end_20261124.jpg"
+}

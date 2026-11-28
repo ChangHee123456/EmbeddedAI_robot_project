@@ -1,0 +1,100 @@
+{
+  "client_date": "2026-11-24",
+  "source": "Pinned deployed main controller with operator-requested runtime adjustments",
+  "main_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "ordering": {
+    "axis": "Smallest observed robot-forward X before Vita-specific radial offset",
+    "retain_unpicked_targets_across_frames": true,
+    "matching_radius_mm": 20,
+    "class_agnostic_matching": true,
+    "missing_front": "Stop; never jump to known rear targets",
+    "failed_front": "Stop; never continue to rear targets"
+  },
+  "runtime": {
+    "cup_wall_close_deg": 175,
+    "vita_grasp_height_mm": 65,
+    "vita_radial_outward_mm": 30,
+    "carry_z_mm": 90
+  },
+  "validation": {
+    "unit_tests_passed": 9,
+    "remote_python_compile": "passed",
+    "physical_controller_trial": {
+      "records": [
+        {
+          "time": "09:00:58",
+          "class": "bita500",
+          "result": "ok"
+        },
+        {
+          "time": "09:01:12",
+          "class": "cup",
+          "result": "ok"
+        },
+        {
+          "time": "09:01:31",
+          "class": "ball",
+          "result": "ok"
+        }
+      ],
+      "stop_reason": "Front AA at (289.0,32.1) rejected by main IK; no rear target selected",
+      "ending_servo_feedback": [
+        85,
+        125,
+        0,
+        2,
+        90,
+        30
+      ]
+    },
+    "latest_requested_round": {
+      "records": [
+        {
+          "time": "09:08:29",
+          "class": "bita500",
+          "score": 0.826,
+          "x": 200.39416385669327,
+          "y": -55.97014838912891,
+          "side": "right",
+          "result": "ok",
+          "note": "right (45,-215), 그리퍼 113"
+        },
+        {
+          "time": "09:08:44",
+          "class": "cup",
+          "score": 0.74,
+          "x": 197.3,
+          "y": 30.2,
+          "side": "right",
+          "result": "ok",
+          "note": "right (85,-200), 그리퍼 173"
+        },
+        {
+          "time": "09:09:02",
+          "class": "ball",
+          "score": 0.922,
+          "x": 242,
+          "y": -30.8,
+          "side": "right",
+          "result": "ok",
+          "note": "right (5,-220), 그리퍼 119"
+        }
+      ],
+      "stop_reason": "Front AA at (281.4,-83.0) rejected by main IK; controller ended at shell prompt.",
+      "slots_reset": [
+        "left",
+        "right"
+      ],
+      "slot_offsets": {
+        "left": 29,
+        "right": 47
+      }
+    }
+  },
+  "limitations": [
+    "Controller ok means motion sequence completed; distinct physical deliveries are not independently verified.",
+    "Main cup empty-grasp check remains disabled in deployed main.",
+    "Matching assumes unpicked scene objects remain near their observed positions.",
+    "Device CSV timestamps have no verified timezone."
+  ]
+}

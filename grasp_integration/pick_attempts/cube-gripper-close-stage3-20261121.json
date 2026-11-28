@@ -1,0 +1,45 @@
+{
+  "operation": "cube_additional_gripper_closure_after_failed_grip_report",
+  "date_local": "2026-11-21",
+  "operator_before": {
+    "cube_between_jaws": true,
+    "grip_success": false,
+    "report": "Cube is between jaws but was not grabbed after test lift."
+  },
+  "start_read_servo_angles_deg": [
+    92,
+    32,
+    59,
+    40,
+    90,
+    104
+  ],
+  "target_gripper_deg": 120,
+  "commands_deg": [
+    107,
+    110,
+    113,
+    116,
+    119,
+    120
+  ],
+  "final_read_servo_angles_deg": [
+    92,
+    32,
+    59,
+    40,
+    90,
+    118
+  ],
+  "motion_scope": "servo6_only",
+  "closure_executed": true,
+  "additional_lift_executed": false,
+  "physical_grasp_success_verified": false,
+  "status": "holding_waiting_for_operator_contact_or_gap_check",
+  "notes": [
+    "Arm joints 1 through 5 received no motion commands.",
+    "Servo 6 moved in steps of at most 3 degrees with 400ms settle.",
+    "Servo position feedback does not establish grip force or actual object contact.",
+    "No further closure, lift, release, or sorting movement issued."
+  ]
+}

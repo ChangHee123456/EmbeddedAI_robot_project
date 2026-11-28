@@ -1,0 +1,26 @@
+{
+  "slides": 10,
+  "appendices": 0,
+  "main_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "source_hashes_verified": 12,
+  "zip_integrity": "passed",
+  "python_pptx_reopen": "passed",
+  "notes_present": true,
+  "demo_placeholder_slide": 10,
+  "photo_ids": [
+    "P01",
+    "P04",
+    "P05",
+    "P07",
+    "P08",
+    "P09"
+  ],
+  "embedded_video": false,
+  "embedded_photos": 0,
+  "text_fit_adjustments": [],
+  "powerpoint_render": "passed",
+  "sha256": "91c1d6afcea03c362a36f1359f27b6078250699e831cf72b55ba907a20453055",
+  "native_pdf_pages": 10,
+  "native_png_pages": 10,
+  "powerpoint_text_overflow": []
+}

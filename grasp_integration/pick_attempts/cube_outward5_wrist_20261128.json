@@ -1,0 +1,50 @@
+{
+  "action": "cube_outward5_wrist_only",
+  "requested_radial_outward_mm": 5,
+  "user_confirmed_grasp_height_acceptable": true,
+  "start_pose_deg": [
+    85,
+    35,
+    58,
+    27,
+    89,
+    30
+  ],
+  "commanded_joint4_deg": 29,
+  "final_feedback_samples": [
+    [
+      85,
+      35,
+      58,
+      29,
+      89,
+      30
+    ],
+    [
+      85,
+      35,
+      58,
+      29,
+      89,
+      30
+    ],
+    [
+      85,
+      35,
+      58,
+      29,
+      89,
+      30
+    ]
+  ],
+  "modeled_relative_xyz_delta_mm": [
+    5.663028355985716,
+    -0.4954507823746006,
+    3.415688449322431
+  ],
+  "modeled_radial_delta_mm": 5.684660204308955,
+  "gripper_remains_open": true,
+  "grasp_executed": false,
+  "remote_full_audit": "/tmp/cube_outward5_wrist_20261128.json",
+  "github_uploaded": false
+}

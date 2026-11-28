@@ -1,0 +1,41 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "action": "Restore original deployed main sorting behavior at operator request",
+  "active_launcher": "/tmp/dofbot_sort_remaining_20261124.py",
+  "restored_launchers": [
+    "/tmp/dofbot_sort_remaining_20261124.py",
+    "/tmp/dofbot_sort_remaining.py"
+  ],
+  "transport_profile_auto_apply": false,
+  "restored_values": {
+    "CARRY_Z_mm": 90,
+    "CUP_GRIP_degrees": 160,
+    "cup_fallback_grasp_height_mm": 25,
+    "cup_fallback_grip_degrees": 120,
+    "implementation_module": "sort_l2"
+  },
+  "verification": {
+    "local_launcher_compile": "passed",
+    "remote_launcher_compile": "passed",
+    "transport_profile_import_absent": true,
+    "remote_values_readback": "RESTORED 90.0 160 (25, 120) sort_l2",
+    "joint_feedback_degrees": [
+      85,
+      127,
+      0,
+      2,
+      90,
+      30
+    ],
+    "previous_sorting_process": "completed; shell idle",
+    "sorting_restarted_during_restore": false
+  },
+  "retained_experiment": "Raised-transfer profile and tests remain archived in repository; neither active launcher imports or applies the profile.",
+  "preceding_trial": {
+    "bottle_empty_grasp_failures": 1,
+    "cup_controller_ok_signals": 3,
+    "independently_confirmed_cup_deliveries": null,
+    "note": "Cup detections persisted after controller ok; this is not evidence of three successful physical deliveries."
+  }
+}

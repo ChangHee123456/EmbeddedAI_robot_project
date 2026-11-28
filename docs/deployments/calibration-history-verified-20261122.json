@@ -1,0 +1,34 @@
+{
+  "checked_date_local": "2026-11-22",
+  "verification": "Read existing Jetson calibration metadata over SSH; no camera, motor or calibration-write commands executed.",
+  "initial_four_marker_draft": {
+    "repository_path": "grasp_integration/calibration_drafts/plane-250mm-20261121_151641.json",
+    "marker_ids": [0, 1, 2, 3],
+    "validated": false,
+    "planning_only": true,
+    "meaning": "Earlier exploratory four-center draft. This does not describe the later two-marker calibration or prove it was applied."
+  },
+  "previous_applied_calibration": {
+    "read_from": "/home/nano/work/vla/ctrl/calib_prev_183733/calib.json",
+    "time": "2026-11-21T17:20:30",
+    "method_exact": "aruco(PC) id1,id2 corners 8pts; sheet near edge 100mm from base axis, centered",
+    "marker_ids": [1, 2],
+    "points_used": "Four corners per marker, eight corresponding image/world points total; not just two centers.",
+    "look_pose": [86, 140, 0, 1, 90, 30],
+    "world_mm": [[298.0,101.5],[298.0,71.5],[268.0,71.5],[268.0,101.5],[298.0,-71.5],[298.0,-101.5],[268.0,-101.5],[268.0,-71.5]],
+    "pixel": [[48.0,348.0],[126.0,346.0],[117.0,412.0],[34.0,412.0],[538.0,333.0],[617.0,329.0],[636.0,391.0],[553.0,397.0]],
+    "reported_fit_residual_mm_mean": 1.18,
+    "residual_is_independent_physical_accuracy": false
+  },
+  "calibration_used_by_latest_sort": {
+    "read_from": "/home/nano/work/vla/ctrl/calib/calib.json",
+    "time": "2026-11-21T18:37:33",
+    "method_exact": "calib_by_cube: arm placed yellow cube at targets, foot pixel <-> target - r toward camera",
+    "look_pose": [86, 126, 0, 1, 90, 30],
+    "cube_target_count": 7,
+    "targets_mm": [[200,-50],[200,50],[235,-60],[235,60],[270,-40],[270,40],[230,0]],
+    "prev_backup": "/home/nano/work/vla/ctrl/calib_prev_183733",
+    "meaning": "Later cube-based calibration superseded the two-marker H. The recent sorting run used this later stored calibration."
+  },
+  "conclusion": "The team did use two markers (IDs 1 and 2), taking all eight corners, for an earlier applied calibration. Current sorting uses the later seven-position cube calibration. Four-marker example code is not evidence that four markers were used for this applied calibration."
+}

@@ -1,0 +1,62 @@
+{
+  "checked_date_local": "2026-11-23",
+  "repository": "ChangHee123456/EmbeddedAI_robot_project",
+  "source_branch": "main",
+  "source_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "files": [
+    {
+      "path": "docs/vision_3rd_model.md",
+      "git_blob_sha": "a124b2a5ed2a80c25b1a331ae54a548dd1621518"
+    },
+    {
+      "path": "docs/vision_2nd_model_validation.md",
+      "git_blob_sha": "ba8633a215040940d6959e0b07bef059a628e663"
+    },
+    {
+      "path": "docs/control_guide.md",
+      "git_blob_sha": "93e1cc8bd5372be1a0da12284485fbb69c61374e"
+    },
+    {
+      "path": "docs/APPLY_LATEST.md",
+      "git_blob_sha": "d8d96fc45e9911f784c165c33d961e527d6e9263"
+    },
+    {
+      "path": "jetson/ctrl/calib/calib.json",
+      "git_blob_sha": "3819ac4ddc67d2973055fefc73b2e2be55424634"
+    },
+    {
+      "path": "jetson/ctrl/detect_bridge.py",
+      "git_blob_sha": "6e57528226708a40f7f530a206cfeed0cfe1ef0b"
+    },
+    {
+      "path": "jetson/ctrl/sort_l2.py",
+      "git_blob_sha": "785bdf008ff39cae9064659c7b2e5918ea788b4e"
+    },
+    {
+      "path": "jetson/ctrl/dofbot_arm.py",
+      "git_blob_sha": "d3e65f4871d9ba2838e0b70d4829637a5942753d"
+    },
+    {
+      "path": "jetson/ctrl/calib_from_markers.py",
+      "git_blob_sha": "147a5ed55344448885ec6a11a644eeadd93d94f8"
+    }
+  ],
+  "physical_setup": {
+    "near_sheet_edge_from_base_rotation_axis_mm": 100,
+    "not_camera_distance": true,
+    "initial_marker_ids": [
+      1,
+      2
+    ],
+    "initial_marker_point_count": 8,
+    "initial_marker_method": "Both complete markers' four corners, not two centers.",
+    "evidence": "User clarification plus read-only Jetson backup metadata verified previously; main control_guide.md confirms 100mm sheet placement. The standalone two-marker calibration script/backup is not stored in main."
+  },
+  "important_source_distinctions": [
+    "README.md contains earlier model results; latest vision metrics use docs/vision_3rd_model.md.",
+    "Main calib_from_markers.py is a four-center default example; it is not the applied two-marker method.",
+    "Main jetson/ctrl/calib/calib.json stores a later seven-position cube calibration and links prev_backup=calib_prev_183733.",
+    "Exploratory 250mm draft and manual-only Hyeseong workflows are excluded from the main presentation story.",
+    "Detection mAP is not grasp success rate; no full 12-object success claim is made."
+  ]
+}

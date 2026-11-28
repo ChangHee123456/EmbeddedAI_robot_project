@@ -1,0 +1,611 @@
+{
+  "date": "2026-11-24",
+  "scope": "Live sorting session; runtime evidence, not presentation content or a new control model.",
+  "source_main_commit": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "vision": {
+    "server": "/home/nano/yolo_cam_web.py",
+    "engine": "/home/nano/work/vla/v3/v3.engine",
+    "engine_sha256": "f9925c3e1c721f9bb20b64078de40cdb765b164c012ae01ca9e87aaa819d854f",
+    "model": "V3 YOLO11n, 7 merged model labels",
+    "server_has_explicit_version": false
+  },
+  "main_git_blob_sha1": {
+    "sort_l2.py": "785bdf008ff39cae9064659c7b2e5918ea788b4e",
+    "calib/calib.json": "3819ac4ddc67d2973055fefc73b2e2be55424634",
+    "calib/H.npy": "04db094b8cfbdbe0a743925db6c498830efa6e4e",
+    "dofbot_arm.py": "d3e65f4871d9ba2838e0b70d4829637a5942753d",
+    "dofbot_kin.py": "da37c333bfddaa048144efeabbbf24a4ffd907a3"
+  },
+  "observation_pose_saved": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "final_servo_readback": [
+    85,
+    126,
+    0,
+    2,
+    90,
+    30
+  ],
+  "deployed_main_files_modified": false,
+  "controller_log": "/home/nano/work/vla/ctrl/logs/sort_20261124.csv",
+  "time_basis": "Time strings copied from the Jetson CSV; timezone not independently verified.",
+  "attempts": [
+    {
+      "time": "06:36:40",
+      "cls": "AA",
+      "score": 0.779,
+      "x": 186.8,
+      "y": -38,
+      "side": "right",
+      "result": "fail",
+      "reason": "empty gripper",
+      "gripper_read": 169,
+      "gripper_command": 170
+    },
+    {
+      "time": "06:38:53",
+      "cls": "eraser",
+      "score": 0.697,
+      "x": 205.6,
+      "y": -71.9,
+      "side": "right",
+      "result": "ok",
+      "drop_xy": [
+        45,
+        -215
+      ],
+      "gripper_read": 163
+    },
+    {
+      "time": "06:46:21",
+      "cls": "defective",
+      "score": 0.883,
+      "x": 210.5,
+      "y": 35.7,
+      "side": "left",
+      "result": "ok",
+      "drop_xy": [
+        45,
+        215
+      ],
+      "gripper_read": 162
+    },
+    {
+      "time": "06:48:55",
+      "cls": "defective",
+      "score": 0.911,
+      "x": 230.2,
+      "y": -4.5,
+      "side": "left",
+      "result": "ok",
+      "drop_xy": [
+        85,
+        200
+      ],
+      "gripper_read": 120
+    },
+    {
+      "time": "06:49:12",
+      "cls": "defective",
+      "score": 0.903,
+      "x": 273.1,
+      "y": -59.4,
+      "side": "left",
+      "result": "ok",
+      "drop_xy": [
+        5,
+        220
+      ],
+      "gripper_read": 136
+    },
+    {
+      "time": "06:51:32",
+      "cls": "eraser",
+      "score": 0.921,
+      "x": 220.1,
+      "y": -47.3,
+      "side": "right",
+      "result": "fail",
+      "reason": "empty gripper",
+      "gripper_read": 169,
+      "gripper_command": 170
+    },
+    {
+      "time": "06:51:45",
+      "cls": "eraser",
+      "score": 0.937,
+      "x": 263.8,
+      "y": -28.9,
+      "side": "right",
+      "result": "fail",
+      "reason": "empty gripper",
+      "gripper_read": 169,
+      "gripper_command": 170
+    },
+    {
+      "time": "06:51:59",
+      "cls": "AA",
+      "score": 0.814,
+      "x": 272.9,
+      "y": 25.1,
+      "side": "right",
+      "result": "ok",
+      "drop_xy": [
+        85,
+        -200
+      ],
+      "gripper_read": 164
+    }
+  ],
+  "controller_reported_successes": {
+    "normal_right": 15,
+    "defective_left": 19
+  },
+  "independent_physical_delivery_verified": false,
+  "remaining": [],
+  "last_camera_snapshot_local": "artifacts/dofbot_sort_followup_final_20261124.jpg",
+  "stopped_at_observation_pose": true,
+  "next_step": "Observe current batch completion and verify the live scene. Preserve main distance limits and stop on motion/place failure.",
+  "session_launcher": {
+    "local": "artifacts/dofbot_sort_remaining.py",
+    "remote": "/tmp/dofbot_sort_remaining_20261124.py",
+    "default": "dry run",
+    "purpose": "Resume existing main loop while reserving destination slots already used in today's CSV.",
+    "checks": [
+      "Pinned main/calibration blob hashes",
+      "Observation pose and open-gripper feedback",
+      "No competing controller",
+      "Fresh detections via main robust reader",
+      "Stop on non-empty motion/place failure"
+    ],
+    "retry_policy": "Session wrapper supplies two entries to main's existing failed-location suppression rule after an empty grasp; main source and distance limits remain unchanged.",
+    "resolved_issue": "Initial wrapper opened transient detection file directly; after one successful defective placement it stopped on FileNotFoundError. Switched wrapper only to detect_bridge.read_dets retries because server renames the file while pairing a raw frame.",
+    "mode_options": {
+      "--fresh-scene": "Ignore historical failed locations for a newly presented/repositioned scene; within-run suppression remains.",
+      "--single": "Reject scenes with detection count other than one and limit the invocation to one grasp attempt.",
+      "--reset-side left/right": "Explicit operator-requested slot reset. Preserve CSV history with persistent per-side offsets; never assume a new day/session silently cleared destinations."
+    },
+    "slot_ledger": "logs/sort_YYYYMMDD_slots.json; offsets validated against CSV success counts, written atomically on explicit reset in execute mode",
+    "competing_controller_check": "Includes other session launchers and excludes the current process PID.",
+    "validation": [
+      "Python compilation passed locally and on Jetson",
+      "Fresh-scene continuation retained used slots and completed three reported placements",
+      "Single-object mode completed two successive one-object placements and retained slot offsets between invocations",
+      "Pinned main calibration and MAX_X unchanged"
+    ]
+  },
+  "followup_runs": [
+    {
+      "trigger": "User requested sorting everything currently visible.",
+      "initial_detection_count": 6,
+      "attempts": [
+        {
+          "time": "07:00:47",
+          "cls": "defective",
+          "score": 0.892,
+          "x": 193.1,
+          "y": -43.3,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            120,
+            180
+          ],
+          "gripper_read": 120
+        },
+        {
+          "time": "07:01:03",
+          "cls": "AA",
+          "score": 0.726,
+          "x": 194.9,
+          "y": 15.3,
+          "side": "right",
+          "result": "ok",
+          "drop_xy": [
+            5,
+            -220
+          ],
+          "gripper_read": 164
+        },
+        {
+          "time": "07:01:21",
+          "cls": "eraser",
+          "score": 0.911,
+          "x": 214.2,
+          "y": -76.7,
+          "side": "right",
+          "result": "ok",
+          "drop_xy": [
+            120,
+            -180
+          ],
+          "gripper_read": 148
+        },
+        {
+          "time": "07:01:36",
+          "cls": "defective",
+          "score": 0.876,
+          "x": 232.2,
+          "y": 42,
+          "side": "left",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        },
+        {
+          "time": "07:01:48",
+          "cls": "cup",
+          "score": 0.711,
+          "x": 240.6,
+          "y": 39.6,
+          "side": "right",
+          "result": "ok",
+          "drop_xy": [
+            40,
+            -175
+          ],
+          "gripper_read": 159
+        },
+        {
+          "time": "07:02:08",
+          "cls": "defective",
+          "score": 0.874,
+          "x": 215.9,
+          "y": 6.2,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            40,
+            175
+          ],
+          "gripper_read": 163
+        },
+        {
+          "time": "07:02:23",
+          "cls": "defective",
+          "score": 0.884,
+          "x": 272.1,
+          "y": -87.3,
+          "side": "left",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        },
+        {
+          "time": "07:02:37",
+          "cls": "square",
+          "score": 0.927,
+          "x": 286.2,
+          "y": -21.4,
+          "side": "right",
+          "result": "ok",
+          "drop_xy": [
+            80,
+            -160
+          ],
+          "gripper_read": 136
+        }
+      ],
+      "controller_reported_new_successes": {
+        "normal_right": 4,
+        "defective_left": 2
+      },
+      "final_detection_count": 1,
+      "final_detection": {
+        "label": "defective",
+        "score": 0.71,
+        "x": 290,
+        "y": -96
+      },
+      "final_snapshot": "artifacts/dofbot_sort_followup_final_20261124.jpg",
+      "observation": "Final frame shows one standing bottle with damaged-looking label; all other initially visible objects are no longer visible.",
+      "interpretation_limit": "Six ok rows do not establish six distinct physical deliveries. One region switched from defective to cup, received an ok row, and later still produced a defective detection. Final destination correctness and distinct object counts were not independently verified.",
+      "final_servo_readback": [
+        85,
+        126,
+        0,
+        2,
+        90,
+        30
+      ],
+      "stop_reason": "Remaining defective target is near a prior empty-gripper failure and suppressed by existing failed-location rule.",
+      "next_step": "Await physical repositioning of remaining bottle about 30 mm toward robot and hands clear, then fresh detection."
+    },
+    {
+      "phase": "Bottle retry before single-object mode",
+      "attempts": [
+        {
+          "time": "07:07:03",
+          "cls": "defective",
+          "score": 0.892,
+          "x": 228.9,
+          "y": -32.9,
+          "side": "left",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        },
+        {
+          "time": "07:07:16",
+          "cls": "defective",
+          "score": 0.876,
+          "x": 262.3,
+          "y": -50.3,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            80,
+            160
+          ],
+          "gripper_read": 114
+        }
+      ],
+      "controller_reported_new_successes": {
+        "normal_right": 0,
+        "defective_left": 1
+      },
+      "verification": "Main briefly reported zero detections, but the subsequent live image showed a bottle and a white object; do not treat that transient zero as completion.",
+      "final_servo_readback": [
+        86,
+        126,
+        0,
+        2,
+        90,
+        30
+      ]
+    },
+    {
+      "phase": "Changed scene retry with old failed locations excluded",
+      "execute": true,
+      "fresh_scene": true,
+      "max_attempts": 4,
+      "attempts": [
+        {
+          "time": "07:10:28",
+          "cls": "defective",
+          "score": 0.852,
+          "x": 181.3,
+          "y": -68.2,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            0,
+            180
+          ],
+          "gripper_read": 138
+        },
+        {
+          "time": "07:10:47",
+          "cls": "defective",
+          "score": 0.862,
+          "x": 204.9,
+          "y": -31.4,
+          "side": "left",
+          "result": "ok",
+          "drop_xy": [
+            115,
+            140
+          ],
+          "gripper_read": 125
+        },
+        {
+          "time": "07:11:02",
+          "cls": "eraser",
+          "score": 0.918,
+          "x": 249.9,
+          "y": 7.7,
+          "side": "right",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        },
+        {
+          "time": "07:11:16",
+          "cls": "square",
+          "score": 0.834,
+          "x": 270,
+          "y": -52.8,
+          "side": "right",
+          "result": "ok",
+          "drop_xy": [
+            0,
+            -180
+          ],
+          "gripper_read": 137
+        }
+      ],
+      "controller_reported_new_successes": {
+        "normal_right": 1,
+        "defective_left": 2
+      },
+      "stop_reason": "Four-attempt bound; left destinations exhausted by historical counts. Operator later requested starting the sorting session over.",
+      "issue_resolved": "Previous whole-day failed-location history also suppressed newly presented objects at overlapping coordinates. --fresh-scene excludes old locations while retaining within-run suppression and all main physical limits."
+    },
+    {
+      "phase": "Return to batch sorting at operator request",
+      "operator_request": "음 그냥 원래처럼 보이는거 분류하자 시간 너무 오래걸린다",
+      "execute": true,
+      "fresh_scene": true,
+      "single": false,
+      "slot_offsets": {
+        "left": 8,
+        "right": 7
+      },
+      "attempts": [
+        {
+          "time": "07:26:34",
+          "cls": "eraser",
+          "score": 0.666,
+          "x": 241.7,
+          "y": -19.2,
+          "side": "right",
+          "result": "fail",
+          "reason": "empty gripper",
+          "gripper_read": 169,
+          "gripper_command": 170
+        }
+      ],
+      "controller_reported_new_successes": {
+        "normal_right": 0,
+        "defective_left": 0
+      },
+      "final_detections": [
+        {
+          "cls": "eraser",
+          "score": 0.49,
+          "x": 289,
+          "y": -30,
+          "skip": "Below main confidence threshold"
+        },
+        {
+          "cls": "AA",
+          "score": 0.58,
+          "x": 294,
+          "y": -30,
+          "skip": "Beyond unchanged main MAX_X=290 mm"
+        }
+      ],
+      "interpretation": "These two overlapping detections may refer to the same remaining object; do not count them as two independently verified objects.",
+      "stop_reason": "No eligible target under unchanged main limits.",
+      "next_step": "Operator asked to reposition remaining object(s) 30-50 mm toward robot; await fresh position before retry."
+    }
+  ],
+  "single_object_session": {
+    "operator_request": "다시하자 내가 카메라에 물체 보여줄테니까 하나씩 보이면 시작 ㄱㄱ",
+    "restart_request": "걍 다시 첨부터하면돼",
+    "mode": "--single --fresh-scene; at most one detection and one grasp attempt per invocation",
+    "first_command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --single --fresh-scene --reset-side left --reset-side right --execute",
+    "slot_offsets_after_requested_restart": {
+      "left": 8,
+      "right": 7
+    },
+    "slot_reset_basis": "Operator explicitly requested restarting from the beginning after occupied-slot history was explained; physical destination clearing was not independently verified.",
+    "slot_state_file": "/home/nano/work/vla/ctrl/logs/sort_20261124_slots.json",
+    "attempts": [
+      {
+        "time": "07:17:53",
+        "cls": "defective",
+        "score": 0.954,
+        "x": 250,
+        "y": -31.1,
+        "side": "left",
+        "result": "ok",
+        "drop_xy": [
+          45,
+          215
+        ],
+        "gripper_read": 122
+      },
+      {
+        "time": "07:19:55",
+        "cls": "square",
+        "score": 0.915,
+        "x": 247.6,
+        "y": -17.5,
+        "side": "right",
+        "result": "ok",
+        "drop_xy": [
+          45,
+          -215
+        ],
+        "gripper_read": 136
+      },
+      {
+        "time": "07:21:32",
+        "cls": "defective",
+        "score": 0.904,
+        "x": 234.4,
+        "y": -18,
+        "side": "left",
+        "result": "ok",
+        "drop_xy": [
+          85,
+          200
+        ],
+        "gripper_read": 136
+      }
+    ],
+    "current_session_reported_successes": {
+      "normal_right": 1,
+      "defective_left": 2
+    },
+    "visual_preflight": "One white dented object, no hand visible in the captured frame.",
+    "waiting_for": "Superseded by user's request to resume batch sorting.",
+    "latest_snapshot_local": "artifacts/dofbot_one_at_a_time_20261124.jpg"
+  },
+  "remaining_status": "Batch operation ongoing; previous remaining-object lists superseded by repeated operator presentations. See live output for current targets.",
+  "controller_csv_snapshot": {
+    "path": "grasp_integration/pick_attempts/main-sort-controller-log-20261124.csv",
+    "source": "/home/nano/work/vla/ctrl/logs/sort_20261124.csv",
+    "rows": 48,
+    "last_device_time": "07:38:23",
+    "controller_ok_left": 19,
+    "controller_ok_right": 15,
+    "empty_or_other_failures": 14,
+    "scope": "Snapshot during ongoing operation; later CSV rows may exist on Jetson. Counts include repeated testing of the same physical objects and do not prove distinct or correctly classified deliveries."
+  },
+  "controller_reported_successes_as_of": "07:38:23",
+  "repeated_batch_sessions": [
+    {
+      "device_time_range": "07:28:40-07:29:56",
+      "controller_new_ok_left": 4,
+      "controller_new_ok_right": 0,
+      "failed_attempts": 2,
+      "quality_note": "Yellow cube changed square -> defective after failed grasp; eraser changed eraser -> defective. All four reported completions routed left; do not call these four correct quality classifications."
+    },
+    {
+      "device_time_range": "07:31:37-07:32:26",
+      "controller_new_ok_left": 2,
+      "controller_new_ok_right": 2,
+      "remaining": "One defective detection skipped because reserved left slots were full."
+    },
+    {
+      "device_time_range": "07:34:00-07:35:50",
+      "operator_request": "다시 분류 ㄱㄱ",
+      "slot_reset": "Explicit new-round restart; offsets left=16,right=10, CSV retained.",
+      "controller_new_ok_left": 2,
+      "controller_new_ok_right": 4,
+      "failed_attempts": 2,
+      "verification": "Transient zero detection after loop; six ok rows are not six independently verified physical objects."
+    },
+    {
+      "device_time_range": "07:37:04",
+      "controller_new_ok_left": 1,
+      "controller_new_ok_right": 0,
+      "verification": "Loop saw zero detections after one reported placement; later operator requested further sorting."
+    },
+    {
+      "device_time_range": "07:38:07-07:38:34",
+      "controller_new_ok_left": 0,
+      "controller_new_ok_right": 2,
+      "failed_attempts": 1,
+      "quality_note": "Defective tall object later classified cup and routed right; quality classification remains unverified."
+    }
+  ],
+  "quality_observations": [
+    "V3 changed labels for the same apparent objects across observations, including square/defective, eraser/AA/square/defective, and defective/cup.",
+    "Normal-looking yellow cube and eraser were routed left after instantaneous labels changed to defective; this was reported to the operator.",
+    "Some ok feedback rows were followed by a remaining object in the same region. Controller ok counts alone are insufficient evidence of successful physical removal or correct final placement."
+  ],
+  "active_operation": {
+    "mode": "Batch sorting requested by operator; --fresh-scene --execute",
+    "single": false,
+    "main_H_unchanged": true,
+    "main_MAX_X_mm": 290,
+    "last_known_slot_offsets": {
+      "left": 16,
+      "right": 10
+    },
+    "status": "Running; no final all-clear claim."
+  }
+}

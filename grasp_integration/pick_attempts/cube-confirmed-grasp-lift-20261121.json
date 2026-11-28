@@ -1,0 +1,59 @@
+{
+  "operation": "operator_requested_lift_after_confirmed_cube_grasp",
+  "date_local": "2026-11-21",
+  "operator_instruction": "Lift it",
+  "grasp_previously_confirmed_by_operator": true,
+  "start_read_servo_angles_deg": [
+    92,
+    32,
+    59,
+    40,
+    90,
+    129
+  ],
+  "start_model_tcp_tabletop_xyz_mm": [
+    277.58018439959665,
+    9.693313634895143,
+    29.954922672723256
+  ],
+  "intended_rise_mm": 10,
+  "commanded_servo_angles_deg": [
+    92,
+    32,
+    66,
+    33,
+    90,
+    129
+  ],
+  "planned_final_model_tcp_tabletop_xyz_mm": [
+    276.78699583469637,
+    9.66561487985677,
+    40.03948221393574
+  ],
+  "final_read_servo_angles_deg": [
+    92,
+    32,
+    64,
+    34,
+    90,
+    129
+  ],
+  "final_read_repeated": true,
+  "final_model_tcp_tabletop_xyz_mm": [
+    274.61917708452484,
+    9.589912980982142,
+    35.0155500308403
+  ],
+  "model_predicted_rise_mm": 5.060627358117044,
+  "motion_executed": true,
+  "physical_object_lift_verified": true,
+  "status": "operator_confirmed_cube_grasp_and_lift_holding_position",
+  "notes": [
+    "Four interpolation steps, at most two degrees per joint per step, gripper held at 129 degrees.",
+    "Commanded joint 3 and 4 were 66 and 33 degrees; final readback 64 and 34 degrees.",
+    "Modeled rise is not a physical measurement or proof that the cube is suspended.",
+    "No extra closing, release, sorting or automatic recovery issued."
+  ],
+  "verification_method": "operator_report",
+  "operator_result": "Cube is lifted together with the gripper"
+}

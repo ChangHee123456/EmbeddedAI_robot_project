@@ -1,0 +1,49 @@
+{
+  "date_local": "2026-11-26",
+  "timezone": "Asia/Seoul",
+  "request": "Keep the sheet 100 mm forward from the robot base; make a printable layout that places four complete markers within the camera view.",
+  "delivery": {
+    "pdf": "DOFBOT_A4_4markers_100mm.pdf",
+    "page_size_mm": [297.0, 210.0],
+    "pdf_type": "single page, vector marker cells",
+    "jetson_directory": "/home/nano/work/vla/calibration_compact_100mm_20261126",
+    "camera_url": "http://192.168.0.20:5000/"
+  },
+  "pose_adjustment": {
+    "initial_feedback_deg": [85, 137, 0, 0, 90, 29],
+    "target_trials_servo_1_to_5": [[85,130,0,0,90], [85,124,0,0,90], [85,130,0,0,90]],
+    "max_joint_step_deg": 2,
+    "command_duration_ms": 300,
+    "final_stable_feedback_deg": [85,129,0,0,90,29],
+    "transient_issue": "One final servo-3 read returned missing. The move helper aborted; subsequent retrying reads were complete and stable. No angle limits or feedback guards were bypassed.",
+    "original_sheet_visibility_at_final_pose": "ID1 and ID2 complete; near markers still outside frame. These trials do not prove that every possible arm pose is unsuitable.",
+    "compact_sheet_physical_visibility_verified": false
+  },
+  "rendered_pdf_checks": {
+    "renderer": "PDFium via pypdfium2 5.15.2",
+    "detector": "Jetson OpenCV 4.1.1 plus existing inspect_printed_markers.py",
+    "detected_ids": [0,1,2,3],
+    "all_four_complete_with_12px_margin": true,
+    "maximum_reconstructed_marker_side_error_mm": 0.016051364365978316,
+    "unused_printed_cross_check_errors_mm": [0.0,0.054435061762845294,0.01881019261639949],
+    "original_sheet_with_compact_coordinates_rejected": true,
+    "original_sheet_side_mismatch_mm": 12.90,
+    "candidate_cli_succeeded_in_new_test_directory": true,
+    "candidate_cli_refused_existing_output_directory": true,
+    "test_output_directory": "/tmp/compact_RENDER_ONLY_20261126",
+    "interpretation": "PDF/render/detector integration tests only. These errors are not physical camera or robot XY accuracy. Test H was never activated."
+  },
+  "active_calibration_preserved": {
+    "H_npy_sha256_before_and_after": "b8a5111cc7f4408c059bac076d2eea7d742d3c654e60d8876103819ff022392b",
+    "calib_json_sha256_before_and_after": "5e3f8c22fda678dc4da8a7a0c1b954c8c09ac5a20b8b1c750fe062a762b8aab9",
+    "camera_server_pid_unchanged": 9545,
+    "active_H_replaced": false
+  },
+  "next_required_steps": [
+    "Print at 100% actual size. Measure the black 30 mm marker squares and 100 mm ruler.",
+    "Replace the old sheet; place the ROBOT SIDE paper edge 100 mm forward from base rotation axis and center the page on robot +X.",
+    "Capture a fresh stationary raw frame and its measured six-servo pose; verify all four complete IDs with margin.",
+    "Fit a NEW candidate using calibrate_compact.py and the matching layout.json; do not reuse original WORLD coordinates.",
+    "Check unused crosses and physical robot-base placement before activating the candidate or grasping."
+  ]
+}

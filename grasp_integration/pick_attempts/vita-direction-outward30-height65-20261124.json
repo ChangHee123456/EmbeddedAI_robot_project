@@ -1,0 +1,106 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_correction": "Move away from robot body; preceding toward-body interpretation was incorrect.",
+  "settings": {
+    "vita_grasp_height_mm": 65,
+    "vita_outward_radial_offset_mm": {
+      "previous_deployed": 20,
+      "after": 30
+    },
+    "cup_wall_grip_degrees": 175
+  },
+  "unexecuted_local_variant": "An outward10 setting was edited locally but never deployed or executed; corrected to30 after user clarified direction.",
+  "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --execute --max 12",
+  "source_main_and_H_modified": false,
+  "initial_feedback_degrees": [
+    85,
+    125,
+    0,
+    2,
+    90,
+    30
+  ],
+  "raw_vita_xy": [
+    187.7,
+    -55.3
+  ],
+  "corrected_vita_xy": [
+    216.47705589137922,
+    -63.77826953006538
+  ],
+  "attempts": [
+    {
+      "time": "08:40:34",
+      "cls": "AA",
+      "score": 0.81,
+      "x": 204.3,
+      "y": 29.6,
+      "side": "right",
+      "result": "fail",
+      "note": "empty grasp; gripper168 / command170"
+    },
+    {
+      "time": "08:40:46",
+      "cls": "bita500",
+      "score": 0.807,
+      "x": 216.47705589137922,
+      "y": -63.77826953006538,
+      "side": "right",
+      "result": "ok",
+      "note": "right (80,-160), gripper113"
+    },
+    {
+      "time": "08:41:02",
+      "cls": "cup",
+      "score": 0.903,
+      "x": 246.6,
+      "y": 13.8,
+      "side": "right",
+      "result": "ok",
+      "note": "right (0,-180), gripper173; command175"
+    },
+    {
+      "time": "08:41:22",
+      "cls": "cup",
+      "score": 0.914,
+      "x": 244.7,
+      "y": 21.9,
+      "side": "right",
+      "result": "ok",
+      "note": "right (115,-140), gripper174; command175"
+    }
+  ],
+  "device_times_timezone_unverified": true,
+  "slot_counts_before": {
+    "left": 4,
+    "right": 5
+  },
+  "slot_counts_after": {
+    "left": 4,
+    "right": 8
+  },
+  "stop_reason": "Right destination slot ledger full; process completed and shell idle.",
+  "physical_delivery_caveat": "Cup remains detected near same XY after both controller ok signals; do not infer secure or distinct cup deliveries. Correctly sorted physical items are not independently counted.",
+  "final_detections": [
+    {
+      "cls": "AA",
+      "score": 0.82,
+      "x": 211,
+      "y": 31
+    },
+    {
+      "cls": "cup",
+      "score": 0.91,
+      "x": 245,
+      "y": 21
+    },
+    {
+      "cls": "ball",
+      "score": 0.88,
+      "x": 266,
+      "y": -71
+    }
+  ],
+  "csv_snapshot_scope": "The separately archived raw CSV is a92-row snapshot through device08:37:52. This report records four later attempts from live controller summary."
+}

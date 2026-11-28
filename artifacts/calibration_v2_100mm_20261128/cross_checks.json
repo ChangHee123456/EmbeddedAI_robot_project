@@ -1,0 +1,62 @@
+[
+  {
+    "target_xy_mm": [
+      175,
+      0
+    ],
+    "predicted_pixel": [
+      349.9239298995873,
+      458.85125567109066
+    ],
+    "cross_pixel": [
+      349,
+      460
+    ],
+    "mapped_xy_mm": [
+      174.71665830059925,
+      0.22362215056319745
+    ],
+    "error_mm": 0.3609562090362413,
+    "method": "Local image cross-arm intensity search within 8px of prediction; not used in H fitting"
+  },
+  {
+    "target_xy_mm": [
+      218,
+      0
+    ],
+    "predicted_pixel": [
+      345.76061816112946,
+      304.1512732919595
+    ],
+    "cross_pixel": [
+      345,
+      305
+    ],
+    "mapped_xy_mm": [
+      217.74337944548355,
+      0.20334678101751727
+    ],
+    "error_mm": 0.3274202534213696,
+    "method": "Local image cross-arm intensity search within 8px of prediction; not used in H fitting"
+  },
+  {
+    "target_xy_mm": [
+      262,
+      0
+    ],
+    "predicted_pixel": [
+      342.2650729145477,
+      174.26410124657744
+    ],
+    "cross_pixel": [
+      342,
+      173
+    ],
+    "mapped_xy_mm": [
+      262.4730894869812,
+      0.06605949330859508
+    ],
+    "error_mm": 0.4776793059661945,
+    "method": "Local image cross-arm intensity search within 8px of prediction; not used in H fitting"
+  }
+]
