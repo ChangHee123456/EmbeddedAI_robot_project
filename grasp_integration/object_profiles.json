@@ -3,10 +3,10 @@
   "objects": {
     "bita500": {
       "pose": "upright",
-      "measured_height_mm": null,
+      "measured_height_mm": 138,
       "grasp_height_from_surface_mm": 65,
-      "grasp_height_source": "user_specified_upright_2026-11-19",
-      "width_at_grasp_height_mm": null,
+      "grasp_height_source": "user_confirmed_upright_2026-11-28",
+      "width_at_grasp_height_mm": 42,
       "target_policy": "explicit_grasp_height",
       "destination": null
     },
