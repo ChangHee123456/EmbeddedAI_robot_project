@@ -1,0 +1,27 @@
+# API 키 및 민감 설정 파일 (절대 업로드 금지)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*secret*
+*credentials*
+
+# 파이썬 캐시 및 임시 파일
+__pycache__/
+*.py[cod]
+*.tmp
+*.tmp.*
+*.bak*
+*.deploy_*
+
+# 실행 로그 및 이전 캘리브레이션 백업
+logs/
+*.log
+*.jsonl
+calib_prev_*/
+
+# 대용량 모델/엔진 바이너리
+*.engine
+*.onnx
+*.pt

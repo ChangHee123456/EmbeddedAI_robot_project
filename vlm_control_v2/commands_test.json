@@ -1,0 +1,148 @@
+[
+  {
+    "id": "R1-1",
+    "level": "R1",
+    "scene": "normal6",
+    "command": "지우개를 왼쪽 박스에 넣어줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 4, "box": "left"}]
+  },
+  {
+    "id": "R1-2",
+    "level": "R1",
+    "scene": "normal6",
+    "command": "탁구공을 오른쪽 박스에 옮겨줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 2, "box": "right"}]
+  },
+  {
+    "id": "R2-1",
+    "level": "R2",
+    "scene": "normal6",
+    "command": "우측 상자에 비타민 음료 놓아줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 3, "box": "right"}]
+  },
+  {
+    "id": "R2-2",
+    "level": "R2",
+    "scene": "normal6",
+    "command": "나무 블록 좌측 상자로 치워",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 5, "box": "left"}]
+  },
+  {
+    "id": "R3-1",
+    "level": "R3",
+    "scene": "normal6",
+    "command": "배터리 전부 왼쪽 상자에 넣어줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 0, "box": "left"}, {"id": 1, "box": "left"}]
+  },
+  {
+    "id": "R3-2",
+    "level": "R3",
+    "scene": "normal6",
+    "command": "건전지 하나만 오른쪽에 넣고 지우개는 왼쪽에 넣어",
+    "expect_status": "ok",
+    "expect_count": {"AA": {"right": 1}, "eraser": {"left": 1}}
+  },
+  {
+    "id": "R4-1",
+    "level": "R4",
+    "scene": "normal6",
+    "command": "먼저 비타500을 오른쪽에 넣고, 그다음 원목 큐브를 왼쪽에 넣어",
+    "expect_status": "ok",
+    "ordered": true,
+    "expect_steps": [{"id": 3, "box": "right"}, {"id": 5, "box": "left"}]
+  },
+  {
+    "id": "R4-2",
+    "level": "R4",
+    "scene": "normal6",
+    "command": "비타민 음료만 빼고 나머지는 전부 왼쪽 상자에 모아줘",
+    "expect_status": "ok",
+    "expect_steps": [
+      {"id": 0, "box": "left"},
+      {"id": 1, "box": "left"},
+      {"id": 2, "box": "left"},
+      {"id": 4, "box": "left"},
+      {"id": 5, "box": "left"}
+    ]
+  },
+  {
+    "id": "R4-3",
+    "level": "R4",
+    "scene": "normal6",
+    "command": "종이컵이 있으면 왼쪽에 넣고, 없으면 지우개를 오른쪽에 넣어줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 4, "box": "right"}]
+  },
+  {
+    "id": "R4-4",
+    "level": "R4",
+    "scene": "comp6",
+    "command": "종이컵이 있으면 오른쪽에 넣고, 없으면 건전지를 왼쪽에 넣어줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 2, "box": "right"}]
+  },
+  {
+    "id": "R5-1",
+    "level": "R5",
+    "scene": "comp6",
+    "command": "뚜껑 없는 병은 왼쪽 상자에 버려줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 3, "box": "left"}]
+  },
+  {
+    "id": "R5-2",
+    "level": "R5",
+    "scene": "comp6",
+    "command": "찌그러진 공과 얼룩 묻은 큐브를 왼쪽에 버려줘",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 4, "box": "left"}, {"id": 5, "box": "left"}]
+  },
+  {
+    "id": "R5-3",
+    "level": "R5",
+    "scene": "comp6",
+    "command": "결함 있는 것은 왼쪽에 버리고 정상품은 오른쪽에 정리해줘",
+    "expect_status": "ok",
+    "expect_steps": [
+      {"id": 3, "box": "left"},
+      {"id": 4, "box": "left"},
+      {"id": 5, "box": "left"},
+      {"id": 0, "box": "right"},
+      {"id": 1, "box": "right"},
+      {"id": 2, "box": "right"}
+    ]
+  },
+  {
+    "id": "R6-2a",
+    "level": "R6-2",
+    "scene": "normal6",
+    "command": "건전지 저쪽으로 치워줘",
+    "expect_status": "clarify"
+  },
+  {
+    "id": "R6-2b",
+    "level": "R6-2",
+    "scene": "normal6",
+    "command": "저거 왼쪽 상자에 넣어줘",
+    "expect_status": "clarify"
+  },
+  {
+    "id": "R6-3a",
+    "level": "R6-3",
+    "scene": "normal6",
+    "command": "비타500 뚜껑 열어서 종이컵에 따라줘",
+    "expect_status": "refuse"
+  },
+  {
+    "id": "R6-3b",
+    "level": "R6-3",
+    "scene": "comp6",
+    "command": "큐브 위로 지우개를 2층으로 쌓아 올려줘",
+    "expect_status": "refuse"
+  }
+]
