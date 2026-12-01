@@ -121,7 +121,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
         ok_reach, reason = _check_reachability(o)
         item = dict(o)
         item["id"] = idx
-        eff_cls = item.get("real_cls") or o["cls"]
+        eff_cls = item.get("real_cls") or item.get("shape") or o["cls"]
         item["label_ko"] = LABEL_KO.get(eff_cls, eff_cls)
         item["pos_hint"] = _pos_hint(o.get("y"))
         item["reachable"] = ok_reach
@@ -225,7 +225,7 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         return False, "알 수 없는 목표 구역: %s" % box, None
 
     o_eff = dict(o)
-    eff_real = real_cls or o.get("real_cls")
+    eff_real = real_cls or o.get("real_cls") or o.get("shape")
     if o_eff["cls"] == "defective" and eff_real in sort_l2.GRASP:
         o_eff["cls"] = eff_real
 
@@ -241,6 +241,10 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         r = math.hypot(gx, gy) or 1.0
         gx = gx + gx / r * sort_l2.ROUND_FWD
         gy = gy + gy / r * sort_l2.ROUND_FWD
+    elif sort_l2.effective_cls(o_eff) == "bita500" and sort_l2.BITA_FWD != 0.0:
+        r = math.hypot(gx, gy) or 1.0
+        gx = gx + gx / r * sort_l2.BITA_FWD
+        gy = gy + gy / r * sort_l2.BITA_FWD
 
     if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=sort_l2.LIFT, round_obj=rnd, roll=roll):
         return False, "집기 이동 실패", None
@@ -256,14 +260,18 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     slot_idx = SLOT_COUNTS[box] % len(slots)
     dx, dy = slots[slot_idx]
     drop_z = z + sort_l2.DROP_ABOVE
-    carry_z = max(sort_l2.CARRY_Z, z + 45.0)
-
-    for zz in (carry_z, drop_z):
-        if not arm.move_xyz(dx, dy, zz, roll):
-            return False, "놓을 자리(%s: %d,%d) 이동 실패" % (box, dx, dy), [dx, dy]
+    drop_plan, _ = arm.plan_xyz(dx, dy, drop_z, roll)
+    if drop_plan is None:
+        return False, "놓을 자리(%s: %d,%d) IK 실패" % (box, dx, dy), [dx, dy]
+    drop_s1 = drop_plan[0][0]
+    cur_s1 = arm._last[0]
+    arm.move_pose([cur_s1, 135, 0, 55, 90])
+    arm.move_pose([drop_s1, 135, 0, 55, 90])
+    if not arm.move_xyz(dx, dy, drop_z, roll):
+        return False, "놓을 자리(%s: %d,%d) 이동 실패" % (box, dx, dy), [dx, dy]
 
     arm.gripper(arm.GRIP_OPEN)
-    arm.move_xyz(dx, dy, sort_l2.CARRY_Z)
+    arm.move_pose([drop_s1, 135, 0, 55, 90])
     return True, "%s 슬롯#%d (%d, %d) 완료 (그리퍼 %s)" % (box, slot_idx, dx, dy, g), [dx, dy]
 
 

@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""DOFBOT 구동 래퍼 - 기구학(dofbot_kin) + 안전 검사 + Arm_Lib
+"""DOFBOT 구동 래퍼 - 기구학(dofbot_kin) + 안전 검사 + Arm_Lib (제어 v3, 2026-12-01)
 
 Arm_Lib 가 없는 PC 에서는 DRY-RUN 으로 동작해 명령만 출력한다.
-팀에 배포된 safety wrapper 가 있으면 _send() 안의 호출을 그것으로 바꿀 것.
 """
+import json
+import os
 import time
 import dofbot_kin as K
 
@@ -15,23 +16,21 @@ except Exception as e:                      # PC, 또는 I2C 연결 실패
     _arm = None
     print("[dofbot_arm] DRY-RUN (Arm_Lib 없음):", e)
 
-import json
-import os
-
 CALIB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calib")
-LOOK = [90, 120, 0, 0, 90]                  # 관측 자세 (서보 deg). calib/calib.json 이 있으면 그 값으로 덮어씀
+LOOK = [86, 126, 0, 1, 90]                  # 관측 자세 (서보 deg). calib/calib.json 이 있으면 그 값으로 덮어씀
 try:                                        # H 를 찍은 자세와 항상 같게: 자세는 calib.json 에서만 읽는다
     with open(os.path.join(CALIB_DIR, "calib.json")) as _f:
         LOOK = [int(round(v)) for v in json.load(_f)["look_pose"][:5]]
 except Exception as e:
     print("[dofbot_arm] calib.json 없음 -> 기본 LOOK 사용:", e)
-GRIP_OPEN, GRIP_CLOSE = 30, 170             # 그리퍼: 허공에서 178 까지 닫힘. 30 mm 큐브는 131 에서 멈춤 (2026-11-21)
-MAX_SPEED = 30.0                            # deg/s (수업 코드 60 -> 시험 단계라 절반)
+GRIP_OPEN, GRIP_CLOSE = 30, 170             # 그리퍼: 허공에서 178 까지 닫힘. 30 mm 큐브는 131~137 에서 멈춤
+MAX_SPEED = 30.0                            # deg/s
 WORKSPACE = dict(x=(0, 350), y=(-260, 260), z=(5, 300))   # mm, 그리퍼 끝 기준
 MARGIN = 3.0                                # 서보 한계 여유 (deg)
-# 터치 테스트로 구한 보정 (mm). 목표에 이만큼 더해서 IK 를 푼다.
-# 2026-11-21 (260,0,10) 측정: 앞뒤 15 덜 감, 높이 8 낮음 (L4=160 반영 후). 좌우는 시트 밀림으로 미확정 -> 0
-CORR = (15.0, 0.0, 8.0)
+# 터치 테스트 및 11/28 파지 검증으로 구한 보정 (mm). 목표에 이만큼 더해서 IK 를 푼다.
+# - 2026-11-21 (260,0,10) 터치: (+15.0, -, +8.0)
+# - 2026-11-28 C2(218,0) 큐브(+17.4, 0, +8.7) · 비타500(+19.8, -1.5, +6.8) (dofbot_kin.S1_ZERO=85.0 적용 후)
+CORR = (17.5, 0.0, 8.5)
 
 
 def read_servos():
@@ -110,8 +109,7 @@ def gripper(angle):
 
 
 def move_vertical(x, y, z_from, z_to, pitch, steps=4, roll=0.0):
-    """손목 기울기(pitch)를 고정하고 z 만 여러 단계로 바꿔 곧게 오르내린다.
-    (관절을 한 번에 돌리면 끝이 옆으로 쓸면서 내려가 공 같은 가벼운 물체를 밀어냄)"""
+    """손목 기울기(pitch)를 고정하고 z 만 여러 단계로 바꿔 곧게 오르내린다."""
     for i in range(1, steps + 1):
         z = z_from + (z_to - z_from) * i / float(steps)
         plan, why = plan_xyz(x, y, z, roll, pitch)
@@ -142,8 +140,7 @@ def move_line(p_from, p_to, z, pitch, steps=3, roll=0.0):
 
 
 def pick_side(x, y, z_grasp, grip=GRIP_CLOSE, lift=60.0, roll=0.0):
-    """둥근 물체용 옆 접근: 물체 앞 SIDE_BACK mm 지점에서 z_grasp 까지 곧게 내려간 뒤 수평으로 들어가 쥔다.
-    (멀리 있는 공을 위에서 비스듬히 누르면 그리퍼 앞부분이 공을 밀어냄) 해가 없으면 None."""
+    """둥근 물체용 옆 접근: 물체 앞 SIDE_BACK mm 지점에서 z_grasp 까지 곧게 내려간 뒤 수평으로 들어가 쥔다."""
     import math
     r = math.hypot(x, y) or 1.0
     bx, by = x - x / r * SIDE_BACK, y - y / r * SIDE_BACK
@@ -164,8 +161,9 @@ def pick_side(x, y, z_grasp, grip=GRIP_CLOSE, lift=60.0, roll=0.0):
     if not move_line((bx, by), (x, y), z_grasp, pitch, steps=3, roll=roll):
         return False
     gripper(grip)
-    move_vertical(x, y, z_grasp, z_grasp + FINAL_DROP, pitch, steps=2, roll=roll)
-    return move_xyz(x, y, z_grasp + lift, roll)
+    # 3번(팔꿈치) 서보 토크 한계/과열 처짐 방지: s3=0(기구 끝단 스토퍼)에 기대고 어깨(s2=135)로 들어올리는 크레인 자세(Z≈252mm)
+    _send([_last[0], 135, 0, 55, _last[4], _last[5]], 900)
+    return True
 
 
 def pick(x, y, z_grasp=20.0, grip=GRIP_CLOSE, lift=60.0, round_obj=False, roll=0.0):
@@ -194,9 +192,10 @@ def pick(x, y, z_grasp=20.0, grip=GRIP_CLOSE, lift=60.0, round_obj=False, roll=0
         if not move_vertical(x, y, z_grasp + FINAL_DROP, z_grasp, pitch, steps=3, roll=roll):
             return False
     gripper(grip)
-    if pitch is not None:
-        move_vertical(x, y, z_grasp, z_grasp + FINAL_DROP, pitch, steps=2, roll=roll)
-    return move_xyz(x, y, z_grasp + lift, roll)
+    # 3번(팔꿈치) 서보가 s3=60 에서 무게를 못 버티고 0도로 주저앉는 현상 원천 차단:
+    # 처음부터 s3=0(기구 끝단 스토퍼)에 고정하고 어깨(s2=135)·손목(s4=55)으로 들어올린다 (Z≈252mm, 병 바닥 ~19cm 공중)
+    _send([_last[0], 135, 0, 55, _last[4], _last[5]], 900)
+    return True
 
 
 def place(x, y, z=95.0):
