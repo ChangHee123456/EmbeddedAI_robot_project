@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""L2 분류 루프 (제어 v3, 2026-12-01): 관측 -> 인식(v3) -> 이동 -> 파지 -> 분류 (정상 = 오른쪽, defective = 왼쪽)
+"""L2 분류 루프: 관측 -> 인식(v3) -> 이동 -> 파지 -> 분류 (정상 = 로봇 오른쪽, defective = 로봇 왼쪽)
+
+상자는 없고 바닥의 정해진 자리에 내려놓는다. 좌우는 로봇이 바라보는 방향 기준.
+기본은 계산만 한다 (모터 안 움직임). --execute 를 붙여야 움직인다.
 
     python3 sort_l2.py                 # 지금 보이는 물체와 계획만 출력
     python3 sort_l2.py --execute --once     # 하나만 옮기고 끝
@@ -17,59 +20,47 @@ import detect_bridge
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# 물체별 잡는 높이 (그리퍼 끝 z, mm) 와 그리퍼 닫는 각도
+# 물체별 잡는 높이 (그리퍼 끝 z, mm) 와 그리퍼 닫는 각도. 실제로 집어 보며 고칠 것
 GRASP = {            # cls: (z, grip)
-    "square": (15, 170),     # 노랑 큐브 30 mm
+    "square": (15, 170),     # 노랑 큐브 30 mm: 2026-11-21 (252,14) 에서 성공 (z 15, 135)
     "AA": (8, 170),
     "eraser": (12, 170),
     "ball": (18, 170),
-    "cup": (25, 120),        # 정상 컵은 cup_grasp(CUP_GRIP=178) 사용
-    "bita500": (60, 135),    # 2026-12-01: 실측 115도 정지 -> 135 로 미끄러짐 방지 + 과스톨 방지
-    "defective": (15, 170),  # 결함품은 infer_defective_shape 로 형상별 분기, 미분류 시 기본값
+    "cup": (25, 120),        # 종이컵: 너무 세게 쥐면 찌그러짐
+    "bita500": (45, 170),
+    "defective": (15, 170),  # 결함품은 모양이 제각각 -> 기본값
 }
-TALL_PX = 250                # 화면에서 상자 높이가 이보다 크면 키 큰 물체 -> 높게 잡는다
-TALL_Z = 55.0                # 2026-12-01: 40 -> 55 (+15mm 상향)
-TOP_CLIP_PX = 15             # 상단이 이 픽셀 이내로 잘린 키 큰 물체는 LOOK_HIGH 로 뚜껑 재확인
-LOOK_HIGH_DS4 = 18           # 뚜껑 확인 시 손목(4번 서보)만 위로 들어올리는 각도 (deg). H 재보정 불필요
-LIFT = 105.0                 # 잡은 뒤 들어 올리는 높이 (z_grasp + LIFT)
-BITA_FWD = -10.0             # 비타500 반경 보정 (mm). -20 은 얕게 잡힘 -> -10 으로 +1cm 전진 (2026-12-01)
+TALL_PX = 250                # 화면에서 상자 높이가 이보다 크면 키 큰 물체 -> 높게 잡는다. 관측 자세 [86,126] 기준 (큐브 약 170 px)
+TALL_Z = 40.0
+LIFT = 65.0                  # 잡은 뒤 들어 올리는 높이 (z_grasp + LIFT)
 
-# 내려놓는 자리 (mm). 정상 = 오른쪽(y<0), 결함 = 왼쪽(y>0). S1_ZERO=85, CORR=(17.5,0,8.5) 기준 IK 검증
-_SLOTS = [(45, 215), (85, 200), (25, 215), (120, 180), (40, 175), (80, 160), (20, 175), (115, 140)]
+# 내려놓는 자리 (mm). 정상 = 오른쪽(y<0), 결함 = 왼쪽(y>0). 겹치지 않게 차례로 쓴다
+# 한쪽 8자리, 서로 4 cm 이상 떨어짐. 바깥 줄(4) 먼저, 그다음 안쪽 줄(4). 모두 높이 15~110 mm 에서 IK 확인
+_SLOTS = [(45, 215), (85, 200), (5, 220), (120, 180), (40, 175), (80, 160), (0, 180), (115, 140)]
 DROP = {
     "left": list(_SLOTS),
     "right": [(x, -y) for x, y in _SLOTS],
 }
-DROP_ABOVE = 5.0             # 놓는 높이 = 잡은 높이 + 이 값
-CARRY_Z = 130.0              # 옮길 때 최소 높이
+DROP_ABOVE = 5.0             # 놓는 높이 = 잡은 높이 + 이 값 (물체 바닥이 바닥 바로 위에 오게. 키 큰 물체가 바닥을 누르지 않게)
+CARRY_Z = 90.0               # 옮길 때 높이 (잡은 높이 + 45 보다 낮으면 그쪽을 씀)
 MIN_SCORE = 0.5
-MAX_X = 290.0                # 이보다 멀면 집지 않음
-EMPTY_MARGIN = 2             # 들어 올린 뒤 그리퍼가 (닫는 값 - 이 값) 이상 닫혔으면 빈손
-EMPTY_MARGIN_CLS = {"cup": -999}   # 컵은 벽만 집어 빈손 판정 끔
-FAILED = []
-SKIP = set()
+MAX_X = 290.0                # 이보다 멀면 팔이 거의 수평으로 뻗어 옆에서 밀게 됨 -> 집지 않음
+EMPTY_MARGIN = 2             # 들어 올린 뒤 그리퍼가 (닫는 값 - 이 값) 이상 닫혔으면 빈손.
+                             # 실측 2026-11-21: 170 명령 시 빈손 169 (여러 번), AA 잡음 164, 찌그러진 컵 164
+EMPTY_MARGIN_CLS = {"cup": -999}   # 물체별로 다르게 할 때 {cls: margin}. 컵은 벽만 집어 판정 불가 -> 끔
+FAILED = []                  # 실패한 자리 [(x, y)]: 같은 자리 두 번 실패하면 건너뜀
+SKIP = set()                 # --skip 으로 채움
 
 
-ROUND_CLS = ("ball", "defective")
-ROUND_W = (25.0, 55.0)
-# 둥근 물체 반경 보정 (mm). 2026-12-01 탁구공 실측: 0.0(0.5cm 짧음) -> +5.0
-ROUND_FWD = 5.0
-
-
-def effective_cls(o):
-    """파지법 선택용 실제 형상 클래스. defective 는 shape/real_cls 가 있으면 그 형상을 따른다."""
-    if o["cls"] == "defective":
-        return o.get("shape") or o.get("real_cls") or "defective"
-    return o["cls"]
+ROUND_CLS = ("ball", "defective")   # 공처럼 둥글 수 있는 클래스 (찌그러진 탁구공은 defective 로 나옴)
+ROUND_W = (25.0, 55.0)              # 둥근 물체로 볼 실제 폭 범위 (mm). 탁구공 40 mm
+# 둥근 물체는 화면 속 가운데가 실제 중심보다 로봇 쪽으로 보인다 -> 로봇에서 먼 쪽으로 이만큼 옮겨 잡는다.
+# 2026-11-21 현장 관찰: 공을 중앙이 아닌 앞쪽(로봇 쪽)에서 잡으려다 실패. 시험하며 조정할 것
+ROUND_FWD = 15.0
 
 
 def is_round(o):
-    """상자가 거의 정사각형이고 실제 폭이 공 크기면 둥근 물체로 본다."""
-    eff = effective_cls(o)
-    if eff == "ball":
-        return True
-    if o["cls"] == "defective" and eff in ("square", "cup", "bita500"):
-        return False
+    """상자가 거의 정사각형이고 실제 폭이 공 크기면 둥근 물체로 본다 (클래스가 틀려도 크기로 판단)."""
     x1, y1, x2, y2 = o["box"]
     w, h = float(x2 - x1), float(y2 - y1)
     wmm = o.get("width_mm")
@@ -78,26 +69,25 @@ def is_round(o):
 
 
 def grasp_of(o):
-    """(잡는 높이 z, 닫는 값, 둥근 물체 여부). defective 내부 4종도 실제 형상에 맞는 파지법을 적용한다."""
-    eff = effective_cls(o)
-    if o["cls"] == "defective" and eff == "cup":
-        # 찌그러진 종이컵은 테두리 벽 집기 대신 몸통 중간을 부드럽게 파지
-        return 35.0, 130, False
-    z, grip = GRASP.get(eff, GRASP["defective"])
+    """(잡는 높이 z, 닫는 값, 둥근 물체 여부). 둥근 물체는 실제 폭의 절반 = 공 가운데 높이를 잡는다."""
+    z, grip = GRASP.get(o["cls"], GRASP["defective"])
     rnd = is_round(o)
     if rnd:
-        wmm = o.get("width_mm")
-        z = max(10.0, min(30.0, wmm / 2.0)) if wmm else 18.0
+        z = max(10.0, min(30.0, o["width_mm"] / 2.0))
     elif o["box"][3] - o["box"][1] > TALL_PX:
         z = max(z, TALL_Z)
     return z, grip, rnd
 
 
-ELONG_CLS = ("AA", "eraser", "defective", "bita500")
-ELONG_RATIO = 1.5
+ELONG_CLS = ("AA", "eraser", "defective", "bita500")   # 누워 있으면 길쭉할 수 있는 클래스
+ELONG_RATIO = 1.5            # 한 방향이 다른 방향보다 이만큼 길면 길쭉한 물체
+# 손목 회전 0 일 때 손가락이 닫히는 방향: "lateral" = 로봇에서 본 좌우 (가정, 시험으로 확인할 것).
+# 반대로 확인되면 "radial" 로 바꾸면 회전 판단이 뒤집힌다.
 FINGER_CLOSE = "lateral"
-ROLL_SIGN = 1.0
-AXIS_ELONG = 1.4
+
+
+ROLL_SIGN = 1.0              # 손목 서보 회전 방향 (시험에서 반대로 돌면 -1.0)
+AXIS_ELONG = 1.4             # 사진에서 구한 긴 변/짧은 변 비율이 이 이상이면 방향을 맞춘다
 
 
 def _norm90(a):
@@ -106,71 +96,46 @@ def _norm90(a):
 
 
 def roll_of(o):
-    """길쭉한 물체의 긴 방향에 맞춰 손목 회전 (deg). 손가락이 짧은 쪽(두께)을 쥐게 한다."""
+    """길쭉한 물체의 긴 방향에 맞춰 손목 회전 (deg). 손가락이 짧은 쪽(두께)을 쥐게 한다.
+    1순위: 원본 사진으로 구한 실제 방향 (axis_deg, 대각선 포함, detect_bridge.enrich)
+    2순위: 상자 모양 (가로/세로만)"""
     if o["cls"] not in ELONG_CLS or is_round(o) or o["box"][3] - o["box"][1] > TALL_PX:
         return 0.0
     if o.get("axis_deg") is not None and (o.get("elong") or 0) >= AXIS_ELONG:
-        th = o["axis_deg"]
+        th = o["axis_deg"]               # 긴 방향과 '로봇->물체' 방향 사이 각
+        # 손가락 닫히는 방향이 긴 방향에 수직이 되도록: lateral(로봇->물체 + 90) 기준이면 roll = th
         r = th if FINGER_CLOSE == "lateral" else th + 90.0
         return round(ROLL_SIGN * _norm90(r), 1)
     w, d = o.get("width_mm"), o.get("depth_mm")
     if not w or not d:
         return 0.0
     if w > ELONG_RATIO * d:
-        long_axis = "lateral"
+        long_axis = "lateral"        # 좌우로 길게 누움
     elif d > ELONG_RATIO * w:
-        long_axis = "radial"
+        long_axis = "radial"         # 앞뒤로 길게 누움
     else:
         return 0.0
+    # 손가락이 긴 방향과 같은 방향으로 닫히면 길이를 쥐게 됨 -> 90 도 돌린다
     return 90.0 if long_axis == FINGER_CLOSE else 0.0
 
 
 CUP_BELOW_RIM = 15.0         # 컵 테두리에서 이만큼 아래 벽을 집는다 (mm)
-CUP_GRIP = 178               # 얇은 종이컵 벽이 틈으로 빠지지 않게 완전 밀착 (160 -> 178, 2026-12-01)
+CUP_GRIP = 160               # 벽 한 겹만 집으므로 거의 다 닫힘 -> 빈손 판정은 하지 않음
 
 
 def cup_grasp(o):
-    """종이컵 전용: 컵이 그리퍼보다 넓으므로 몸통 대신 로봇 쪽 벽을 손가락 하나는 안, 하나는 밖으로 집는다."""
+    """종이컵 전용: 컵이 그리퍼보다 넓으므로 몸통 대신 로봇 쪽 벽을 손가락 하나는 안, 하나는 밖으로 집는다.
+    (gx, gy, z, grip, roll) 또는 None (사진으로 컵 모양을 못 구했을 때)"""
     import math
     g = o.get("cup")
     if not g:
         return None
     cx, cy = g["rim_center"]
     r = math.hypot(cx, cy) or 1.0
-    wx, wy = cx - cx / r * g["r_top"], cy - cy / r * g["r_top"]
+    wx, wy = cx - cx / r * g["r_top"], cy - cy / r * g["r_top"]     # 로봇 쪽 벽
     z = max(25.0, g["h"] - CUP_BELOW_RIM)
-    roll = 90.0 if FINGER_CLOSE == "lateral" else 0.0
+    roll = 90.0 if FINGER_CLOSE == "lateral" else 0.0               # 손가락이 벽을 가로질러(앞뒤로) 닫히게
     return wx, wy, z, CUP_GRIP, ROLL_SIGN * roll
-
-
-def needs_top_check(o):
-    """상단이 잘린 키 큰 물체(예: 세운 비타500)는 LOOK_HIGH 로 뚜껑 재확인이 필요하다."""
-    x1, y1, x2, y2 = o["box"]
-    return y1 <= TOP_CLIP_PX and (y2 - y1) > TALL_PX and o["cls"] in ("defective", "bita500")
-
-
-def verify_clipped_class(o):
-    """손목(4번 서보)만 살짝 위로 들어 뚜껑이 보이게 재검출해 정상(bita500)/불량(defective)을 최종 확정한다.
-    바닥 좌표 (x, y)는 기존 LOOK 자세에서 H 로 구한 값을 그대로 유지한다."""
-    look_high = [arm.LOOK[0], arm.LOOK[1], arm.LOOK[2], min(175, arm.LOOK[3] + LOOK_HIGH_DS4), arm.LOOK[4]]
-    print("[뚜껑확인] 상단 잘림(y1=%d) -> 손목 +%d도 올려 재관측 %s" % (o["box"][1], LOOK_HIGH_DS4, look_high))
-    arm.move_pose(look_high)
-    high_objs = detect_bridge.detect(settle=0.6, frames=4)
-    u0 = (o["box"][0] + o["box"][2]) / 2.0
-    cands = [h for h in high_objs if h["cls"] in ("bita500", "defective") and h["score"] >= MIN_SCORE
-             and abs((h["box"][0] + h["box"][2]) / 2.0 - u0) <= 140.0]
-    if not cands:
-        print("[뚜껑확인] 재검출 실패 -> 기존 판정 유지 (%s)" % o["cls"])
-        return o
-    best = min(cands, key=lambda h: abs((h["box"][0] + h["box"][2]) / 2.0 - u0))
-    old_cls = o["cls"]
-    o["cls"] = best["cls"]
-    o["score"] = best["score"]
-    if best["cls"] == "defective":
-        o["shape"] = "bita500"
-    print("[뚜껑확인] %s -> %s (신뢰도 %.2f, box=%s, 좌표 (%.0f, %.0f) 유지)"
-          % (old_cls, o["cls"], o["score"], best["box"], o["x"], o["y"]))
-    return o
 
 
 def side_of(cls):
@@ -180,7 +145,7 @@ def side_of(cls):
 def plan(objs):
     """집을 수 있는 물체만 골라 (물체, 이유) 목록과 첫 후보를 돌려준다."""
     rows, first = [], None
-    objs = sorted(objs, key=lambda o: o["x"] if o.get("x") is not None else 1e9)
+    objs = sorted(objs, key=lambda o: o["x"] if o.get("x") is not None else 1e9)   # 가까운 것부터
     for o in objs:
         why = None
         if o.get("skip"):
@@ -231,10 +196,6 @@ def pick_and_place(o, slot):
         import math
         r = math.hypot(gx, gy) or 1.0
         gx, gy = gx + gx / r * ROUND_FWD, gy + gy / r * ROUND_FWD
-    elif effective_cls(o) == "bita500" and BITA_FWD != 0.0:
-        import math
-        r = math.hypot(gx, gy) or 1.0
-        gx, gy = gx + gx / r * BITA_FWD, gy + gy / r * BITA_FWD
     if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=LIFT, round_obj=rnd, roll=roll):
         return False, "집기 이동 실패"
     time.sleep(0.3)
@@ -245,18 +206,12 @@ def pick_and_place(o, slot):
     side = side_of(o["cls"])
     dx, dy = DROP[side][slot % len(DROP[side])]
     drop_z = z + DROP_ABOVE
-    drop_plan, _ = arm.plan_xyz(dx, dy, drop_z, roll)
-    if drop_plan is None:
-        return False, "놓을 자리 IK 실패"
-    drop_s1 = drop_plan[0][0]
-    # 3번 서보(팔꿈치) 처짐 원천 차단 크레인 이동 자세: s2=135, s3=0(스토퍼 고정), s4=55 -> Z≈252mm (병 바닥 ~19cm 공중)
-    cur_s1 = arm._last[0]
-    arm.move_pose([cur_s1, 135, 0, 55, 90])
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
-    if not arm.move_xyz(dx, dy, drop_z, roll):
-        return False, "놓을 자리 이동 실패"
+    carry_z = max(CARRY_Z, z + 45.0)
+    for zz in (carry_z, drop_z):
+        if not arm.move_xyz(dx, dy, zz, roll):
+            return False, "놓을 자리 이동 실패"
     arm.gripper(arm.GRIP_OPEN)
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
+    arm.move_xyz(dx, dy, CARRY_Z)
     return True, "%s (%d,%d), 그리퍼 %s" % (side, dx, dy, g)
 
 
@@ -284,22 +239,14 @@ def main():
         if o is None:
             print("집을 물체 없음 -> 끝")
             break
-        if needs_top_check(o):
-            if args.execute:
-                o = verify_clipped_class(o)
-            else:
-                print("[뚜껑확인 예정] 상단 잘림(y1=%d) -> --execute 시 손목 +%d도 올려 정상/불량 재판정"
-                      % (o["box"][1], LOOK_HIGH_DS4))
         side = side_of(o["cls"])
-        eff = effective_cls(o)
         gz, gg, gr = grasp_of(o)
         cg = cup_grasp(o) if o["cls"] == "cup" else None
         if cg:
             print("[컵] 높이 %.0f, 테두리 반지름 %.0f -> 벽 (%.0f, %.0f) 높이 %.0f 를 집음" % (
                 o["cup"]["h"], o["cup"]["r_top"], cg[0], cg[1], cg[2]))
-        sh_note = (" (형상=%s)" % eff) if eff != o["cls"] else ""
-        print("[잡기] 높이 %.0f mm, 닫기 %d, 폭 %s x 앞뒤 %s mm, 손목 %.0f%s%s" % (
-            gz, gg, o.get("width_mm"), o.get("depth_mm"), roll_of(o), sh_note, ", 둥근 물체" if gr else ""))
+        print("[잡기] 높이 %.0f mm, 닫기 %d, 폭 %s x 앞뒤 %s mm, 손목 %.0f%s" % (
+            gz, gg, o.get("width_mm"), o.get("depth_mm"), roll_of(o), ", 둥근 물체" if gr else ""))
         if o.get("axis_deg") is not None:
             print("[방향] 긴 방향 %.0f도 (로봇->물체 기준), 길쭉함 %.1f" % (o["axis_deg"], o["elong"]))
         print("[선택] %s %.2f (%.0f, %.0f) -> %s" % (o["cls"], o["score"], o["x"], o["y"],

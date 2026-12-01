@@ -4,11 +4,11 @@
     "status": {
       "type": "STRING",
       "enum": ["ok", "clarify", "refuse"],
-      "description": "실행 가능하면 ok, 대상/박스가 모호하면 clarify, 없는 물체나 위험/불가능한 동작이면 refuse"
+      "description": "실행 가능하면 ok, 대상/목적지가 모호하면 clarify, 없는 물체나 위험/불가능한 동작이면 refuse"
     },
     "steps": {
       "type": "ARRAY",
-      "description": "순서대로 실행할 옮기기 작업 목록. clarify 또는 refuse 일 때는 반드시 빈 배열 []",
+      "description": "순서대로 실행할 옮기기 작업 목록. clarify 또는 refuse 일 때는 빈 배열 []",
       "items": {
         "type": "OBJECT",
         "properties": {
@@ -18,8 +18,8 @@
           },
           "box": {
             "type": "STRING",
-            "enum": ["left", "right"],
-            "description": "물체를 내려놓을 목표 박스 (로봇 뒤에서 볼 때 왼쪽 left, 오른쪽 right)"
+            "enum": ["left", "center", "right"],
+            "description": "물체를 내려놓을 목표 구역 (로봇 기준 왼쪽 left, 가운데 center, 오른쪽 right)"
           }
         },
         "required": ["object_id", "box"]

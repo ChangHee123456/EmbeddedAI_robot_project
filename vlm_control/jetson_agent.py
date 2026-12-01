@@ -30,14 +30,18 @@ import sort_l2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# 경진대회 규정: 좌·우 2개 박스만 사용 (로봇 뒤에서 볼 때 기준)
 DROP_ZONES = {
     "left": list(sort_l2.DROP["left"]),
+    "center": [
+        (135, 0), (135, -45), (135, 45),
+        (155, -25), (155, 25),
+        (125, -30), (125, 30), (150, 0),
+    ],
     "right": list(sort_l2.DROP["right"]),
 }
 
-SLOT_COUNTS = {"left": 0, "right": 0}
-MAX_MATCH_DIST_MM = 260.0   # R6-1 복구 시험 대응: 심판이 다른 칸(P1~P6)으로 물체를 옮겨도 매트 전체에서 다시 찾음
+SLOT_COUNTS = {"left": 0, "center": 0, "right": 0}
+MAX_MATCH_DIST_MM = 95.0
 MIN_OBS_SCORE = 0.40
 _ARM_LOCK = threading.Lock()
 
@@ -121,7 +125,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
         ok_reach, reason = _check_reachability(o)
         item = dict(o)
         item["id"] = idx
-        eff_cls = item.get("real_cls") or item.get("shape") or o["cls"]
+        eff_cls = item.get("real_cls") or o["cls"]
         item["label_ko"] = LABEL_KO.get(eff_cls, eff_cls)
         item["pos_hint"] = _pos_hint(o.get("y"))
         item["reachable"] = ok_reach
@@ -183,10 +187,6 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
 
 
 def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y, max_dist=MAX_MATCH_DIST_MM, alt_cls=None):
-    """재관측 목록에서 목표 물체를 찾는다.
-    R6-1 복구 시험에서 심판이 물체를 다른 칸(P1~P6)으로 옮겨도 매트 전체에서 다시 찾도록
-    단일 후보는 거리 제한 없이, 다수 후보는 max_dist(260mm) 내에서 가장 가까운 물체를 매칭한다.
-    """
     allowed = {target_cls}
     if alt_cls:
         allowed.add(alt_cls)
@@ -195,15 +195,15 @@ def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y, max_dist=MAX_M
         cands = [o for o in fresh_objs if o["cls"] == "defective" and o.get("reachable")]
     if not cands:
         return None
-    if len(cands) == 1:
-        return cands[0]
     if exp_x is None or exp_y is None:
         return cands[0]
     best = min(cands, key=lambda o: math.hypot(o["x"] - exp_x, o["y"] - exp_y))
     dist = math.hypot(best["x"] - exp_x, best["y"] - exp_y)
-    if dist <= max(float(max_dist), MAX_MATCH_DIST_MM):
+    if dist <= float(max_dist):
         return best
-    return cands[0]
+    if len(cands) == 1 and dist <= max(150.0, float(max_dist)):
+        return best
+    return None
 
 
 def _log_execution(cls_name, score, x, y, box, ok, note):
@@ -225,7 +225,7 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         return False, "알 수 없는 목표 구역: %s" % box, None
 
     o_eff = dict(o)
-    eff_real = real_cls or o.get("real_cls") or o.get("shape")
+    eff_real = real_cls or o.get("real_cls")
     if o_eff["cls"] == "defective" and eff_real in sort_l2.GRASP:
         o_eff["cls"] = eff_real
 
@@ -241,10 +241,6 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         r = math.hypot(gx, gy) or 1.0
         gx = gx + gx / r * sort_l2.ROUND_FWD
         gy = gy + gy / r * sort_l2.ROUND_FWD
-    elif sort_l2.effective_cls(o_eff) == "bita500" and sort_l2.BITA_FWD != 0.0:
-        r = math.hypot(gx, gy) or 1.0
-        gx = gx + gx / r * sort_l2.BITA_FWD
-        gy = gy + gy / r * sort_l2.BITA_FWD
 
     if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=sort_l2.LIFT, round_obj=rnd, roll=roll):
         return False, "집기 이동 실패", None
@@ -260,18 +256,14 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     slot_idx = SLOT_COUNTS[box] % len(slots)
     dx, dy = slots[slot_idx]
     drop_z = z + sort_l2.DROP_ABOVE
-    drop_plan, _ = arm.plan_xyz(dx, dy, drop_z, roll)
-    if drop_plan is None:
-        return False, "놓을 자리(%s: %d,%d) IK 실패" % (box, dx, dy), [dx, dy]
-    drop_s1 = drop_plan[0][0]
-    cur_s1 = arm._last[0]
-    arm.move_pose([cur_s1, 135, 0, 55, 90])
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
-    if not arm.move_xyz(dx, dy, drop_z, roll):
-        return False, "놓을 자리(%s: %d,%d) 이동 실패" % (box, dx, dy), [dx, dy]
+    carry_z = max(sort_l2.CARRY_Z, z + 45.0)
+
+    for zz in (carry_z, drop_z):
+        if not arm.move_xyz(dx, dy, zz, roll):
+            return False, "놓을 자리(%s: %d,%d) 이동 실패" % (box, dx, dy), [dx, dy]
 
     arm.gripper(arm.GRIP_OPEN)
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
+    arm.move_xyz(dx, dy, sort_l2.CARRY_Z)
     return True, "%s 슬롯#%d (%d, %d) 완료 (그리퍼 %s)" % (box, slot_idx, dx, dy, g), [dx, dy]
 
 

@@ -1,0 +1,34 @@
+{
+  "type": "OBJECT",
+  "properties": {
+    "status": {
+      "type": "STRING",
+      "enum": ["ok", "clarify", "refuse"],
+      "description": "실행 가능하면 ok, 대상/박스가 모호하면 clarify, 없는 물체나 위험/불가능한 동작이면 refuse"
+    },
+    "steps": {
+      "type": "ARRAY",
+      "description": "순서대로 실행할 옮기기 작업 목록. clarify 또는 refuse 일 때는 반드시 빈 배열 []",
+      "items": {
+        "type": "OBJECT",
+        "properties": {
+          "object_id": {
+            "type": "INTEGER",
+            "description": "장면 JSON objects 목록에 있는 물체의 id"
+          },
+          "box": {
+            "type": "STRING",
+            "enum": ["left", "right"],
+            "description": "물체를 내려놓을 목표 박스 (로봇 뒤에서 볼 때 왼쪽 left, 오른쪽 right)"
+          }
+        },
+        "required": ["object_id", "box"]
+      }
+    },
+    "message": {
+      "type": "STRING",
+      "description": "사용자에게 보여줄 한국어 안내 문장 (실행 요약, 되묻는 질문, 또는 거절 사유)"
+    }
+  },
+  "required": ["status", "steps", "message"]
+}

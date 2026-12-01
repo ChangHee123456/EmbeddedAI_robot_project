@@ -7,7 +7,7 @@
 3. 물리 방어: dofbot_arm.py (작업 영역, IK 해, 서보 각도 제한, 속도 제한)
 """
 
-BOXES = ("left", "right")
+BOXES = ("left", "center", "right")
 STATUSES = ("ok", "clarify", "refuse")
 MAX_STEPS = 8
 
@@ -74,6 +74,6 @@ def validate(plan, objects):
                             % (step_no, oid, obj.get("cls", "?"), reason))
 
         if box not in BOXES:
-            errs.append("%d단계: 허용되지 않은 박스 box=%r (허용값: left, right)" % (step_no, box))
+            errs.append("%d단계: 허용되지 않은 구역 box=%r (허용값: left, center, right)" % (step_no, box))
 
     return errs

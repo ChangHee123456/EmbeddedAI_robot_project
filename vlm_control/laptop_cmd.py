@@ -23,7 +23,6 @@ import argparse
 import json
 import os
 import sys
-import time
 import urllib.error
 import urllib.request
 
@@ -50,32 +49,6 @@ MOCK_DEFECT_OBJECTS = [
     {"id": 2, "cls": "defective", "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "불량(라벨 없음)", "defect": True, "defect_kinds": ["no_label"], "has_cap": True, "has_label": False, "inspect_reason": "뚜껑은 닫혀 있으나 몸통에 비타500 라벨이 벗겨져 없음", "inspected": True, "score": 0.89, "x": 215.0, "y": 50.0, "pos_hint": "왼쪽", "reachable": True, "unreachable_reason": None},
     {"id": 3, "cls": "defective", "real_cls": "cup", "label_ko": "종이컵", "condition_ko": "불량(찌그러짐)", "defect": True, "defect_kinds": ["dent"], "has_cap": False, "has_label": False, "inspect_reason": "하얀 종이컵 옆면이 심하게 찌그러짐", "inspected": True, "score": 0.92, "x": 180.0, "y": 35.0, "pos_hint": "왼쪽", "reachable": True, "unreachable_reason": None},
 ]
-
-# 경진대회 실전형 가상 장면 (P1~P6 6칸: 정상 3종 + 불량 3종 혼합, MuJoCo 없이 R1~R6 전 라운드 리허설 가능)
-MOCK_COMP_OBJECTS = [
-    {"id": 0, "cls": "AA", "real_cls": "AA", "label_ko": "건전지", "condition_ko": "정상품", "defect": False, "defect_kinds": ["none"], "inspected": True, "score": 0.95, "x": 180.0, "y": 50.0, "pos_hint": "왼쪽", "reachable": True, "unreachable_reason": None},
-    {"id": 1, "cls": "eraser", "real_cls": "eraser", "label_ko": "지우개", "condition_ko": "정상품", "defect": False, "defect_kinds": ["none"], "inspected": True, "score": 0.92, "x": 180.0, "y": 0.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
-    {"id": 2, "cls": "cup", "real_cls": "cup", "label_ko": "종이컵", "condition_ko": "정상품", "defect": False, "defect_kinds": ["none"], "inspected": True, "score": 0.94, "x": 180.0, "y": -50.0, "pos_hint": "오른쪽", "reachable": True, "unreachable_reason": None},
-    {"id": 3, "cls": "defective", "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "불량(뚜껑 없음)", "defect": True, "defect_kinds": ["no_cap"], "has_cap": False, "has_label": True, "inspect_reason": "병 입구에 뚜껑이 없음", "inspected": True, "score": 0.93, "x": 230.0, "y": 50.0, "pos_hint": "왼쪽", "reachable": True, "unreachable_reason": None},
-    {"id": 4, "cls": "defective", "real_cls": "ball", "label_ko": "공", "condition_ko": "불량(찌그러짐)", "defect": True, "defect_kinds": ["dent"], "inspect_reason": "주황 탁구공 옆면이 움푹 찌그러짐", "inspected": True, "score": 0.91, "x": 230.0, "y": 0.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
-    {"id": 5, "cls": "defective", "real_cls": "square", "label_ko": "큐브", "condition_ko": "불량(오염/얼룩)", "defect": True, "defect_kinds": ["stain"], "inspect_reason": "빨간색 불량 큐브(오염/얼룩)", "inspected": True, "score": 0.94, "x": 230.0, "y": -50.0, "pos_hint": "오른쪽", "reachable": True, "unreachable_reason": None},
-]
-
-TRACE_LOG_PATH = os.path.join(HERE, "logs", "trace.jsonl")
-
-
-def _trace(t0, state, **info):
-    """14주차 vla_agent.py 스타일의 상태 전이 타임라인 로그를 logs/trace.jsonl에 기록한다."""
-    try:
-        log_dir = os.path.dirname(TRACE_LOG_PATH)
-        if not os.path.isdir(log_dir):
-            os.makedirs(log_dir)
-        row = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "t": round(time.time() - t0, 2), "state": state}
-        row.update(info)
-        with open(TRACE_LOG_PATH, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except Exception:
-        pass
 
 
 def _http_json(url, method="GET", payload=None, timeout=60):
@@ -104,9 +77,7 @@ def _http_json(url, method="GET", payload=None, timeout=60):
         )
 
 
-def fetch_scene(jetson_url, mock=False, mock_defects=False, mock_comp=False, move_look=False, use_image=True):
-    if mock_comp:
-        return [dict(o) for o in MOCK_COMP_OBJECTS], None
+def fetch_scene(jetson_url, mock=False, mock_defects=False, move_look=False, use_image=True):
     if mock_defects:
         return [dict(o) for o in MOCK_DEFECT_OBJECTS], None
     if mock:
@@ -132,16 +103,14 @@ def print_scene(objects, is_mock=False):
               % (o["id"], o["cls"], o.get("label_ko", ""), o.get("score", 0.0), pos, status, cond))
 
 
-def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False, mock_comp=False,
-             use_image=True, provider=None, model=None, retries=2, force_inspect=False):
+def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False, use_image=True,
+             provider=None, model=None, retries=2, force_inspect=False):
     """명령 1회 처리. 되묻기(clarify) 상태면 'clarify'를 반환해 다음 입력과 이어 붙일 수 있게 한다."""
-    t0 = time.time()
-    is_any_mock = bool(mock or mock_defects or mock_comp)
+    is_any_mock = bool(mock or mock_defects)
     objects, image_b64 = fetch_scene(
-        jetson_url, mock=mock, mock_defects=mock_defects, mock_comp=mock_comp,
+        jetson_url, mock=mock, mock_defects=mock_defects,
         move_look=(execute and not is_any_mock), use_image=use_image
     )
-    _trace(t0, "OBSERVE", command=command, count=len(objects), mock=is_any_mock)
     print_scene(objects, is_mock=is_any_mock)
 
     print("\n[VLM 계획 생성 중...] 명령: %r" % command)
@@ -149,9 +118,6 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
         command, objects, image_b64=image_b64, provider=provider, model=model,
         force_inspect=force_inspect
     )
-    _trace(t0, "REPLAN" if meta.get("retried") else "PLAN",
-           status=(plan or {}).get("status"), steps=len((plan or {}).get("steps") or []),
-           errors=errs, latency_s=meta.get("latency_s"))
 
     print("[응답 시간] %.2f초 (모델: %s, 입력토큰: %s, 출력토큰: %s%s)" % (
         meta.get("latency_s", 0.0),
@@ -163,7 +129,6 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
     print("[생성된 JSON 계획]\n" + json.dumps(plan, ensure_ascii=False, indent=2))
 
     if errs:
-        _trace(t0, "VALIDATE_ERR", errors=errs)
         print("\n[검증 실패 - 모터로 전달하지 않고 차단됨]")
         for e in errs:
             print("  - " + e)
@@ -171,13 +136,11 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
 
     status = plan["status"]
     if status == "clarify":
-        _trace(t0, "CLARIFY", message=plan["message"])
         print("\n[되묻기 (clarify)] 로봇: %s" % plan["message"])
         print("  (답변을 입력하시면 원래 명령과 합쳐서 다시 계획을 세웁니다)")
         return "clarify"
 
     if status == "refuse":
-        _trace(t0, "REFUSE", message=plan["message"])
         print("\n[명령 거부 (refuse)] 로봇: %s" % plan["message"])
         return "refuse"
 
@@ -191,38 +154,23 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
                  o["x"], o["y"], st["box"]))
 
     if is_any_mock or not execute:
-        _trace(t0, "DRY_RUN_DONE", steps=len(steps))
         print("\n[DRY-RUN 모드] 모터는 움직이지 않았습니다. (실제 구동: --execute 또는 대화창에서 `/exec on`)")
         return "ok"
 
     max_attempts = max(1, 1 + int(retries))
-    time_limit_s = 170.0  # 경진대회 명령당 3분(180초) 제한 안전 마진
-    t_start = time.time()
-    box_ko_map = {"left": "왼쪽 박스", "right": "오른쪽 박스"}
-    print("\n[실제 로봇 구동 시작] 총 %d단계 (실패 시 단계별 최대 %d회 시도, 제한시간 %.0f초)"
-          % (len(steps), max_attempts, time_limit_s))
-    completed_records = []
+    print("\n[실제 로봇 구동 시작] 총 %d단계 (실패 시 단계별 최대 %d회 시도)" % (len(steps), max_attempts))
+    ok_count = 0
     fail_count = 0
     for i, st in enumerate(steps):
-        if time.time() - t_start > time_limit_s:
-            _trace(t0, "TIMEOUT", step=i + 1)
-            print("  [시간 제한] 3분 제한에 근접하여 안전하게 종료합니다.")
-            fail_count += (len(steps) - i)
-            break
         o = by_id[st["object_id"]]
         box = st["box"]
         cur_x, cur_y = o["x"], o["y"]
         step_ok = False
         for attempt in range(1, max_attempts + 1):
-            if time.time() - t_start > time_limit_s:
-                _trace(t0, "TIMEOUT", step=i + 1, attempt=attempt)
-                print("  [시간 제한] 재시도 전 3분 제한에 근접하여 종료합니다.")
-                break
             try_tag = "(시도 %d/%d)" % (attempt, max_attempts) if max_attempts > 1 else ""
             print("  -> [%d/%d] %s(%s) -> %s 이동 중... %s" % (
                 i + 1, len(steps), o["cls"], o.get("label_ko", ""), box, try_tag
             ), flush=True)
-            _trace(t0, "STEP_START", step=i + 1, attempt=attempt, cls=o["cls"], box=box)
             res = _http_json(
                 "%s/execute_step" % jetson_url.rstrip("/"),
                 method="POST",
@@ -234,46 +182,32 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
                     "box": box,
                     "reobserve": True,
                     "z_offset": -2.0 if attempt > 1 else 0.0,
-                    "match_radius": 260.0,
+                    "match_radius": 140.0 if attempt > 1 else 95.0,
                 },
                 timeout=90,
             )
             if res.get("matched_xy"):
                 cur_x, cur_y = res["matched_xy"]
             if res.get("ok"):
-                _trace(t0, "STEP_OK", step=i + 1, attempt=attempt, cls=o["cls"], box=box, note=res.get("note"))
-                print("  [확인: 잡음/놓임] %s" % res.get("note"))
+                print("  [성공] %s" % res.get("note"))
                 step_ok = True
-                cond = ("(%s)" % o["condition_ko"]) if o.get("condition_ko") else ""
-                completed_records.append("%s%s -> %s" % (
-                    o.get("label_ko") or o["cls"], cond, box_ko_map.get(box, box)
-                ))
+                ok_count += 1
                 break
             reason = res.get("note") or res.get("error") or "실패"
             if attempt < max_attempts:
-                _trace(t0, "STEP_RETRY", step=i + 1, attempt=attempt, reason=reason)
-                print("  [복구 재시도 %d/%d] 실패(%s) -> 관측 자세에서 매트 전체 재탐색 후 다시 잡습니다!"
+                print("  [재시도 %d/%d] 파지 실패(%s) -> 관측 자세에서 새 위치를 다시 찾아 재시도합니다!"
                       % (attempt, retries, reason), flush=True)
             else:
-                _trace(t0, "STEP_FAIL", step=i + 1, attempt=attempt, reason=reason)
                 print("  [건너뜀] %d단계 %d회 모두 실패(%s) -> 중단하지 않고 다음 단계를 진행합니다."
                       % (i + 1, max_attempts, reason), flush=True)
         if not step_ok:
             fail_count += 1
 
-    elapsed = time.time() - t_start
-    # R5 채점 항목(5점): 끝나면 무엇을 어디에 옮겼는지 화면에 한 문장으로 출력
-    if completed_records:
-        summary_line = ", ".join(completed_records) + "으로 옮겼습니다."
-    else:
-        summary_line = "옮긴 물체가 없습니다."
-    _trace(t0, "DONE", ok=len(completed_records), total=len(steps), elapsed_s=round(elapsed, 2), summary=summary_line)
-    print("\n" + "=" * 64)
-    print("[결과 보고] %s (성공 %d/%d, 소요 %.1f초)" % (summary_line, len(completed_records), len(steps), elapsed))
-    print("=" * 64)
     if fail_count == 0:
+        print("[전체 완료] %d/%d단계 모두 성공!" % (ok_count, len(steps)))
         return "ok"
-    return "partial" if len(completed_records) > 0 else "exec_fail"
+    print("[부분 완료] 성공 %d단계 / 미완료 %d단계" % (ok_count, fail_count))
+    return "partial" if ok_count > 0 else "exec_fail"
 
 
 def main():
@@ -285,7 +219,6 @@ def main():
     ap.add_argument("--execute", action="store_true", help="실제로 로봇 팔 모터를 움직인다 (기본: 계획만 확인)")
     ap.add_argument("--mock", action="store_true", help="Jetson 연결 없이 가상 물체 6개로 계획기만 시험")
     ap.add_argument("--mock-defects", action="store_true", help="가상 불량 비타500(뚜껑없음/라벨없음/정상) 장면으로 L5 계획 시험")
-    ap.add_argument("--mock-comp", action="store_true", help="경진대회 실전형 가상 장면(정상 3종 + 불량 3종 P1~P6)으로 R1~R6 시험")
     ap.add_argument("--inspect", action="store_true", help="명령어와 무관하게 항상 L5 물체 확대 외관 검사를 수행")
     ap.add_argument("--no-image", action="store_true", help="카메라 이미지를 빼고 장면 JSON 텍스트만 전송")
     ap.add_argument("--provider", choices=["auto", "gemini", "openai", "claude"], default=None,
@@ -310,12 +243,12 @@ def main():
     use_image = not args.no_image
     execute = args.execute
     retries = max(0, int(args.retries))
-    is_mock_mode = bool(args.mock or args.mock_defects or args.mock_comp)
+    is_mock_mode = bool(args.mock or args.mock_defects)
 
     if args.cmd:
         try:
             run_once(args.cmd, args.jetson, execute=execute, mock=args.mock,
-                     mock_defects=args.mock_defects, mock_comp=args.mock_comp, use_image=use_image,
+                     mock_defects=args.mock_defects, use_image=use_image,
                      provider=args.provider, model=args.model,
                      retries=retries, force_inspect=args.inspect)
         except Exception as e:
@@ -351,13 +284,13 @@ def main():
             print("  /save_ref <cls> <id>: 현재 id번 물체 사진을 정상품 기준 사진으로 저장 (예: /save_ref bita500 0)")
             print("  /exec on | off      : 실제 모터 구동 켜기 / 끄기(DRY-RUN)")
             print("  /retries N          : 파지 실패 시 자동 재시도 횟수 변경 (현재 %d회)" % retries)
-            print("  /reset              : Jetson 놓기 슬롯 번호(left/right) 0으로 초기화")
+            print("  /reset              : Jetson 놓기 슬롯 번호(left/center/right) 0으로 초기화")
             print("  /cancel             : 되묻기(clarify) 대기 취소")
             print("  /quit               : 프로그램 종료")
             continue
         if line == "/inspect":
             if is_mock_mode:
-                objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects, mock_comp=args.mock_comp)
+                objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects)
                 print_scene(objs, is_mock=True)
             else:
                 try:
@@ -411,7 +344,7 @@ def main():
         if line == "/obs":
             try:
                 objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects,
-                                      mock_comp=args.mock_comp, move_look=False, use_image=False)
+                                      move_look=False, use_image=False)
                 print_scene(objs, is_mock=is_mock_mode)
             except Exception as e:
                 print("[오류] %s" % e)
@@ -442,7 +375,7 @@ def main():
         try:
             result = run_once(
                 full_cmd, args.jetson, execute=execute, mock=args.mock,
-                mock_defects=args.mock_defects, mock_comp=args.mock_comp, use_image=use_image,
+                mock_defects=args.mock_defects, use_image=use_image,
                 provider=args.provider, model=args.model,
                 retries=retries, force_inspect=args.inspect
             )
