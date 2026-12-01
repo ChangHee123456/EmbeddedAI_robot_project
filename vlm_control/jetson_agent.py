@@ -30,18 +30,14 @@ import sort_l2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+# 경진대회 규정: 좌·우 2개 박스만 사용 (로봇 뒤에서 볼 때 기준)
 DROP_ZONES = {
     "left": list(sort_l2.DROP["left"]),
-    "center": [
-        (135, 0), (135, -45), (135, 45),
-        (155, -25), (155, 25),
-        (125, -30), (125, 30), (150, 0),
-    ],
     "right": list(sort_l2.DROP["right"]),
 }
 
-SLOT_COUNTS = {"left": 0, "center": 0, "right": 0}
-MAX_MATCH_DIST_MM = 95.0
+SLOT_COUNTS = {"left": 0, "right": 0}
+MAX_MATCH_DIST_MM = 260.0   # R6-1 복구 시험 대응: 심판이 다른 칸(P1~P6)으로 물체를 옮겨도 매트 전체에서 다시 찾음
 MIN_OBS_SCORE = 0.40
 _ARM_LOCK = threading.Lock()
 
@@ -187,6 +183,10 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
 
 
 def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y, max_dist=MAX_MATCH_DIST_MM, alt_cls=None):
+    """재관측 목록에서 목표 물체를 찾는다.
+    R6-1 복구 시험에서 심판이 물체를 다른 칸(P1~P6)으로 옮겨도 매트 전체에서 다시 찾도록
+    단일 후보는 거리 제한 없이, 다수 후보는 max_dist(260mm) 내에서 가장 가까운 물체를 매칭한다.
+    """
     allowed = {target_cls}
     if alt_cls:
         allowed.add(alt_cls)
@@ -195,15 +195,15 @@ def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y, max_dist=MAX_M
         cands = [o for o in fresh_objs if o["cls"] == "defective" and o.get("reachable")]
     if not cands:
         return None
+    if len(cands) == 1:
+        return cands[0]
     if exp_x is None or exp_y is None:
         return cands[0]
     best = min(cands, key=lambda o: math.hypot(o["x"] - exp_x, o["y"] - exp_y))
     dist = math.hypot(best["x"] - exp_x, best["y"] - exp_y)
-    if dist <= float(max_dist):
+    if dist <= max(float(max_dist), MAX_MATCH_DIST_MM):
         return best
-    if len(cands) == 1 and dist <= max(150.0, float(max_dist)):
-        return best
-    return None
+    return cands[0]
 
 
 def _log_execution(cls_name, score, x, y, box, ok, note):

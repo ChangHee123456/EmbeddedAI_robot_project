@@ -251,7 +251,7 @@ def _ask_gemini_impl(api_key, user_text, system_prompt, schema, image_b64, model
             sys_full += (
                 "\n\n[필수 JSON 출력 형식]\n"
                 '반드시 {"status": "ok"|"clarify"|"refuse", '
-                '"steps": [{"object_id": 정수, "box": "left"|"center"|"right"}], '
+                '"steps": [{"object_id": 정수, "box": "left"|"right"}], '
                 '"message": "한국어 안내문"} 형태의 순수 JSON 객체 하나만 출력하라.'
             )
         else:

@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -158,15 +159,26 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
         return "ok"
 
     max_attempts = max(1, 1 + int(retries))
-    print("\n[실제 로봇 구동 시작] 총 %d단계 (실패 시 단계별 최대 %d회 시도)" % (len(steps), max_attempts))
-    ok_count = 0
+    time_limit_s = 170.0  # 경진대회 명령당 3분(180초) 제한 안전 마진
+    t_start = time.time()
+    box_ko_map = {"left": "왼쪽 박스", "right": "오른쪽 박스"}
+    print("\n[실제 로봇 구동 시작] 총 %d단계 (실패 시 단계별 최대 %d회 시도, 제한시간 %.0f초)"
+          % (len(steps), max_attempts, time_limit_s))
+    completed_records = []
     fail_count = 0
     for i, st in enumerate(steps):
+        if time.time() - t_start > time_limit_s:
+            print("  [시간 제한] 3분 제한에 근접하여 안전하게 종료합니다.")
+            fail_count += (len(steps) - i)
+            break
         o = by_id[st["object_id"]]
         box = st["box"]
         cur_x, cur_y = o["x"], o["y"]
         step_ok = False
         for attempt in range(1, max_attempts + 1):
+            if time.time() - t_start > time_limit_s:
+                print("  [시간 제한] 재시도 전 3분 제한에 근접하여 종료합니다.")
+                break
             try_tag = "(시도 %d/%d)" % (attempt, max_attempts) if max_attempts > 1 else ""
             print("  -> [%d/%d] %s(%s) -> %s 이동 중... %s" % (
                 i + 1, len(steps), o["cls"], o.get("label_ko", ""), box, try_tag
@@ -182,20 +194,23 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
                     "box": box,
                     "reobserve": True,
                     "z_offset": -2.0 if attempt > 1 else 0.0,
-                    "match_radius": 140.0 if attempt > 1 else 95.0,
+                    "match_radius": 260.0,
                 },
                 timeout=90,
             )
             if res.get("matched_xy"):
                 cur_x, cur_y = res["matched_xy"]
             if res.get("ok"):
-                print("  [성공] %s" % res.get("note"))
+                print("  [확인: 잡음/놓임] %s" % res.get("note"))
                 step_ok = True
-                ok_count += 1
+                cond = ("(%s)" % o["condition_ko"]) if o.get("condition_ko") else ""
+                completed_records.append("%s%s -> %s" % (
+                    o.get("label_ko") or o["cls"], cond, box_ko_map.get(box, box)
+                ))
                 break
             reason = res.get("note") or res.get("error") or "실패"
             if attempt < max_attempts:
-                print("  [재시도 %d/%d] 파지 실패(%s) -> 관측 자세에서 새 위치를 다시 찾아 재시도합니다!"
+                print("  [복구 재시도 %d/%d] 실패(%s) -> 관측 자세에서 매트 전체 재탐색 후 다시 잡습니다!"
                       % (attempt, retries, reason), flush=True)
             else:
                 print("  [건너뜀] %d단계 %d회 모두 실패(%s) -> 중단하지 않고 다음 단계를 진행합니다."
@@ -203,11 +218,18 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
         if not step_ok:
             fail_count += 1
 
+    elapsed = time.time() - t_start
+    # R5 채점 항목(5점): 끝나면 무엇을 어디에 옮겼는지 화면에 한 문장으로 출력
+    if completed_records:
+        summary_line = ", ".join(completed_records) + "으로 옮겼습니다."
+    else:
+        summary_line = "옮긴 물체가 없습니다."
+    print("\n" + "=" * 64)
+    print("[결과 보고] %s (성공 %d/%d, 소요 %.1f초)" % (summary_line, len(completed_records), len(steps), elapsed))
+    print("=" * 64)
     if fail_count == 0:
-        print("[전체 완료] %d/%d단계 모두 성공!" % (ok_count, len(steps)))
         return "ok"
-    print("[부분 완료] 성공 %d단계 / 미완료 %d단계" % (ok_count, fail_count))
-    return "partial" if ok_count > 0 else "exec_fail"
+    return "partial" if len(completed_records) > 0 else "exec_fail"
 
 
 def main():
@@ -284,7 +306,7 @@ def main():
             print("  /save_ref <cls> <id>: 현재 id번 물체 사진을 정상품 기준 사진으로 저장 (예: /save_ref bita500 0)")
             print("  /exec on | off      : 실제 모터 구동 켜기 / 끄기(DRY-RUN)")
             print("  /retries N          : 파지 실패 시 자동 재시도 횟수 변경 (현재 %d회)" % retries)
-            print("  /reset              : Jetson 놓기 슬롯 번호(left/center/right) 0으로 초기화")
+            print("  /reset              : Jetson 놓기 슬롯 번호(left/right) 0으로 초기화")
             print("  /cancel             : 되묻기(clarify) 대기 취소")
             print("  /quit               : 프로그램 종료")
             continue
