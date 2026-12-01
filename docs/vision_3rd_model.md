@@ -14,7 +14,7 @@
 | AA / ball / defective / eraser / square | 0.992 / 0.995 / 0.956 / 0.995 / 0.995 | 0.992 / 0.995 / 0.957 / 0.995 / 0.995 |
 
 - 클래스 순서는 1·2차와 같습니다: `AA, ball, bita500, cup, defective, eraser, square` (0~6).
-  → `jetson/yolo_cam_web.py`, `jetson/ctrl/*` 코드는 그대로 쓰면 됩니다.
+  → `jetson/yolo_cam_web.py`, `vlm_control_v3/*` 코드는 그대로 쓰면 됩니다.
 - 2차의 약점이던 **bita500(세운 병)이 크게 좋아졌습니다**. cup은 조금 내려갔습니다.
 - 주의: Test의 bita500은 5개뿐이라 이 클래스 값은 크게 흔들릴 수 있습니다.
 - 모델 구조가 v2c와 같으므로 Jetson FPS도 비슷할 것으로 예상합니다(v2c 실측 12.9 FPS). **v3 FPS는 아직 측정 전입니다.**
@@ -62,5 +62,5 @@ python3 ~/work/vla/fps/fps_bench.py --seconds 60 --stream --port 5001
 - **Jetson의 `~/yolo_cam_web.py`를 저장소 버전으로 덮어쓰지 마세요.** Jetson 파일에만 제어용 검출 결과 내보내기(`/dev/shm/yolo_dets.json`)가 들어 있습니다. 전체 반영 절차는 [APPLY_LATEST.md](APPLY_LATEST.md)를 보세요.
 - 저장소의 `jetson/yolo_cam_web.py`와 `jetson/fps_bench.py`는 `--engine` 기본값이 `~/work/vla/v3/v3.engine`으로 바뀌었습니다.
   - 예전 모델을 쓰려면 경로를 직접 지정하세요. 예: `--engine ~/work/vla/v2/v2c.engine`
-- 제어 코드(`jetson/ctrl/detect_bridge.py`, `sort_l2.py`)는 스트리밍 서버가 쓰는 검출 결과를 읽습니다.
+- 제어 코드(`vlm_control_v3/detect_bridge.py`, `sort_l2.py`)는 스트리밍 서버가 쓰는 검출 결과를 읽습니다.
   - 그래서 서버만 v3 엔진으로 켜면 제어 코드에도 v3가 적용됩니다.

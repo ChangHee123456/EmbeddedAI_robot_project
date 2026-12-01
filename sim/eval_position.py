@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """위치 추정 오차 표: 물체 하나를 격자 위치에 놓고 detect_bridge.detect() 결과(x,y)와 foot_xy(바닥 접점+반지름)를 실제 위치와 비교.
-팔은 관측 자세에 그대로 두고 비전만 본다 (jetson/ctrl 코드는 고치지 않음).
+팔은 관측 자세에 그대로 두고 비전만 본다 (vlm_control_v3 코드는 고치지 않음).
 
     python sim/eval_position.py bita500 cup square
 """
@@ -10,7 +10,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CTRL = os.path.join(os.path.dirname(HERE), "jetson", "ctrl")
+CTRL = os.path.join(os.path.dirname(HERE), "vlm_control_v3")
 sys.path.insert(0, HERE)
 sys.path.insert(0, CTRL)
 try:

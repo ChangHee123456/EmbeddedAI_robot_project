@@ -27,6 +27,9 @@ def main():
     C.use_ctrl()
     import json
     import detect_bridge
+    import dofbot_kin
+    sim_core.S1_ZERO = float(getattr(dofbot_kin, "S1_ZERO", 90.0))   # sim 팔의 정면 각도 = 그 코드가 믿는 실물 정면 각도
+    rospy.loginfo("[sim] 제어 코드 %s, S1_ZERO %.1f", os.path.dirname(dofbot_kin.__file__), sim_core.S1_ZERO)
 
     with open(os.path.join(rospy.get_param("~ctrl_dir", C.DEFAULT_CTRL), "calib", "calib.json")) as f:
         look = json.load(f)["look_pose"][:5]

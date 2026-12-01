@@ -11,7 +11,7 @@ import sys
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CTRL = os.path.join(os.path.dirname(HERE), "jetson", "ctrl")
+CTRL = os.path.join(os.path.dirname(HERE), "vlm_control_v3")
 sys.path.insert(0, HERE)
 try:
     sys.stdout.reconfigure(encoding="utf-8")

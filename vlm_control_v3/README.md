@@ -22,3 +22,29 @@
    # 실제 카메라 + DOFBOT 연동
    python laptop_cmd.py --execute
    ```
+
+---
+
+## 제어 작업 시 먼저 볼 것 (2026-12-01 갱신)
+
+- **이 폴더가 제어(L2~L5)의 기준 폴더입니다.** 제어 코드는 여기만 고치고, `control_v3/`·`vlm_control/`·`vlm_control_v2/` 는 고치지 않습니다.
+- 최신 변경 내역·시험 결과·알려진 문제: [`docs/20261201_control_v3_work_log.md`](../docs/20261201_control_v3_work_log.md) (5절)
+- Jetson 실행 폴더 `~/work/vla/ctrl/` 은 **git 이 아닙니다.** Jetson 에서 고친 파일은 이 폴더에 다시 반영하세요.
+  - 배포: `scp vlm_control_v3/*.py vlm_control_v3/*.json vlm_control_v3/*.txt nano:~/work/vla/ctrl/` + `calib/` (먼저 Jetson 폴더 백업, `.env`·`logs/` 는 Jetson 것 유지)
+- `calib/calib.json`: `look_pose=[86,126,0,1,90]` 은 **명령값**, `look_pose_measured=[85,127,0,2,89]` 는 실제 멈춘 각도. 둘을 바꾸지 마세요.
+
+| 구분 | 파일 |
+|---|---|
+| L2 제어 핵심 | `detect_bridge.py`, `dofbot_kin.py`(`S1_ZERO=85`), `dofbot_arm.py`(`CORR=(17.5,0,8.5)`), `sort_l2.py` |
+| 보정·시험 도구 | `calib_by_cube.py`, `calib_from_markers.py`(옛 시트 ID 0~3 기준, v2 미대응), `calib_homography.py`, `touch_test.py`, `click_move.py`, `pick_place_l2.py`, `sheet/` |
+| PC 시뮬레이션 | `sim/run_sim.py` (기본 경로가 이 폴더), `ros/vla_ros` |
+
+```bash
+# Jetson: L2 분류 (계산만 -> 1개 실행)
+python3 sort_l2.py
+python3 sort_l2.py --execute --max 1
+```
+```powershell
+# PC: MuJoCo 성공률 (로봇 불필요)
+.venv\Scripts\python.exe sim\run_sim.py --scene l2_basic --trials 8 --jitter 10 --roll-sign -1
+```

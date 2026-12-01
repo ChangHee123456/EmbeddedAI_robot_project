@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""L2 분류 루프(jetson/ctrl/sort_l2.py)를 고치지 않고 MuJoCo 에서 그대로 돌린다. PC 전용, 로봇·Jetson 불필요.
+"""L2 분류 루프(vlm_control_v3/sort_l2.py)를 고치지 않고 MuJoCo 에서 그대로 돌린다. PC 전용, 로봇·Jetson 불필요.
 
     python sim/run_sim.py --view                       # 3D 창으로 보면서 한 번 실행
     python sim/run_sim.py --scene cube --view          # 큐브 하나만
@@ -9,7 +9,7 @@
     Arm_Lib            -> sim_core.SimArm   (서보 명령 -> MuJoCo 관절 목표)
     dofbot_arm.time    -> SimTime           (sleep 동안 물리 진행)
     detect_bridge.read_dets / enrich -> SimVision (실물 H·CAM 으로 만든 완벽한 검출 상자)
-    sort_l2.log        -> sim/logs/ 에 기록  (jetson/ctrl/logs 는 건드리지 않음)
+    sort_l2.log        -> sim/logs/ 에 기록  (vlm_control_v3/logs 는 건드리지 않음)
 """
 import argparse
 import csv
@@ -22,7 +22,8 @@ import types
 from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CTRL = os.path.join(os.path.dirname(HERE), "jetson", "ctrl")
+REPO = os.path.dirname(HERE)
+CTRL = os.path.join(REPO, "vlm_control_v3")   # --ctrl 로 바꿀 수 있음
 LOGS = os.path.join(HERE, "logs")
 # sim 팔 터치 테스트 (2026-11-26, x 180~290 / y -80~80 / z 15~90 의 36점): 앞뒤 평균 -2.9, 높이 평균 -7.3 mm
 SIM_CORR = (3.0, 0.0, 7.0)
@@ -34,8 +35,15 @@ except Exception:
 
 
 def run_once(args):
+    global CTRL
+    if args.ctrl:
+        CTRL = os.path.abspath(os.path.join(REPO, args.ctrl))
+    print("[sim] 제어 코드: %s" % CTRL)
     sys.path.insert(0, HERE)
     import sim_core
+    sys.path.insert(0, CTRL)
+    import dofbot_kin
+    sim_core.S1_ZERO = float(getattr(dofbot_kin, "S1_ZERO", 90.0))   # sim 팔의 정면 각도 = 그 코드가 믿는 실물 정면 각도
 
     with open(os.path.join(CTRL, "calib", "calib.json")) as f:
         look = json.load(f)["look_pose"][:5]
@@ -47,7 +55,6 @@ def run_once(args):
     fake.Arm_Device = lambda: sim_core.SimArm(sim)
     sys.modules["Arm_Lib"] = fake
 
-    sys.path.insert(0, CTRL)
     import dofbot_arm as arm
     import detect_bridge
     import sort_l2
@@ -143,7 +150,7 @@ def run_trials(args):
     for i in range(args.trials):
         cmd = [sys.executable, os.path.abspath(__file__), "--scene", args.scene, "--seed", str(args.seed + i),
                "--jitter", str(args.jitter), "--max", str(args.max), "--corr", args.corr,
-               "--px-noise", str(args.px_noise)] + (["--roll-sign", str(args.roll_sign)] if args.roll_sign else [])             + (["--topcut-foot"] if args.topcut_foot else [])             + (["--preshape", str(args.preshape)] if args.preshape is not None else [])             + (["--no-roll"] if args.no_roll else [])
+               "--px-noise", str(args.px_noise)] + (["--ctrl", args.ctrl] if args.ctrl else []) + (["--roll-sign", str(args.roll_sign)] if args.roll_sign else [])             + (["--topcut-foot"] if args.topcut_foot else [])             + (["--preshape", str(args.preshape)] if args.preshape is not None else [])             + (["--no-roll"] if args.no_roll else [])
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
                            env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         line = [l for l in p.stdout.splitlines() if l.startswith("RESULT ")]
@@ -181,6 +188,7 @@ def main():
     ap.add_argument("--topcut-foot", action="store_true", help="개선안: 위끝 잘린 상자는 foot_xy 로 위치 추정")
     ap.add_argument("--preshape", type=float, default=None, help="개선안: 미리 벌림 = 물체 폭 + 이 값(mm). 없으면 최대로 벌림")
     ap.add_argument("--no-roll", action="store_true", help="개선안: 길쭉한 물체도 손목 회전 0")
+    ap.add_argument("--ctrl", default=None, help="제어 코드 폴더 (저장소 기준 경로, 기본 vlm_control_v3)")
     ap.add_argument("--trials", type=int, default=0, help="반복 횟수 (각각 새 프로세스)")
     args = ap.parse_args()
     if args.trials:

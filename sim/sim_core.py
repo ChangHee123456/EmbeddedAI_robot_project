@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """MuJoCo 쪽 부품: 가상 서보 장치(SimArm), 시뮬레이션 시계(SimTime), 가짜 검출(SimVision).
 
-jetson/ctrl 코드는 고치지 않는다. run_sim.py 가 이 부품들을 바깥에서 끼워 넣는다.
+vlm_control_v3 코드는 고치지 않는다. run_sim.py 가 이 부품들을 바깥에서 끼워 넣는다.
   - SimArm  : Arm_Lib.Arm_Device 와 같은 함수 이름 (Arm_serial_servo_write6 / Arm_serial_servo_read)
   - SimTime : time 모듈 대신. sleep(dt) 동안 물리를 dt 만큼 진행한다 (실물에서 서보가 움직이는 시간)
   - SimVision: YOLO 대신. 물체의 실제 3D 모양을 '실물 보정값(H, CAM)'으로 화면 픽셀 상자로 바꿔
@@ -35,12 +35,17 @@ def grip_width_to_servo(w):
     return float(np.interp(w, ws[::-1], xs[::-1]))
 
 
+# 1번(베이스) 서보의 '정면' 각도. 실물 코드(dofbot_kin.S1_ZERO)에 맞춰 run_sim/sim_world 가 덮어쓴다
+# (vlm_control_v3: 실물은 85 가 정면 -> sim 팔도 85 가 정면이 되게 해서 실물 오프셋을 흉내 냄)
+S1_ZERO = 90.0
+
+
 def servo_to_q(s5):
-    return [s5[0] - 90.0, 90.0 - s5[1], 90.0 - s5[2], 90.0 - s5[3], s5[4] - 90.0]
+    return [s5[0] - S1_ZERO, 90.0 - s5[1], 90.0 - s5[2], 90.0 - s5[3], s5[4] - 90.0]
 
 
 def q_to_servo(q5):
-    return [q5[0] + 90.0, 90.0 - q5[1], 90.0 - q5[2], 90.0 - q5[3], q5[4] + 90.0]
+    return [q5[0] + S1_ZERO, 90.0 - q5[1], 90.0 - q5[2], 90.0 - q5[3], q5[4] + 90.0]
 
 
 class Sim:

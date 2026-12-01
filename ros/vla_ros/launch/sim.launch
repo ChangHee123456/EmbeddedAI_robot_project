@@ -6,20 +6,27 @@
   <arg name="jitter" default="0.0"/>
   <arg name="autostart" default="sort"/>
   <arg name="max" default="12"/>
+  <!-- 제어 코드 폴더 (저장소 기준). 기본 vlm_control_v3 -->
+  <arg name="ctrl" default="vlm_control_v3"/>
+  <arg name="ctrl_dir" default="$(find vla_ros)/../../$(arg ctrl)"/>
 
   <node pkg="vla_ros" type="sim_world.py" name="sim_world" output="screen" required="true">
+    <param name="ctrl_dir" value="$(arg ctrl_dir)"/>
     <param name="scene" value="$(arg scene)"/>
     <param name="view" value="$(arg view)"/>
     <param name="seed" value="$(arg seed)"/>
     <param name="jitter" value="$(arg jitter)"/>
   </node>
   <node pkg="vla_ros" type="vision_node.py" name="vision_node" output="screen">
+    <param name="ctrl_dir" value="$(arg ctrl_dir)"/>
     <param name="backend" value="sim"/>
   </node>
   <node pkg="vla_ros" type="arm_node.py" name="arm_node" output="screen">
+    <param name="ctrl_dir" value="$(arg ctrl_dir)"/>
     <param name="backend" value="sim"/>
   </node>
   <node pkg="vla_ros" type="planner_node.py" name="planner_node" output="screen">
+    <param name="ctrl_dir" value="$(arg ctrl_dir)"/>
     <param name="backend" value="sim"/>
     <param name="max" value="$(arg max)"/>
     <param name="autostart" value="$(arg autostart)"/>

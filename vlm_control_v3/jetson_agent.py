@@ -182,6 +182,49 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
     return objects, image_b64
 
 
+# ---------------------------------------------------------------- /fast_state (Jetson 현장 버전에서 병합, 2026-12-01)
+_FAST_H = [None]
+_LAST_SERVOS = {"v": [90.0, 120.0, 0.0, 0.0, 90.0, 30.0], "t": 0.0}
+
+
+def fast_state():
+    """ROS 노드용 고속 상태: 최신 검출 1프레임 + 서보 각도 (settle 대기, 원본 프레임 요청, crop 생성 없음).
+    팔이 움직이는 중(_ARM_LOCK 점유)에는 I2C 충돌을 피하려고 서보를 읽지 않고 마지막 값을 돌려준다(busy=True)."""
+    t0 = time.time()
+    if _FAST_H[0] is None:
+        _FAST_H[0] = detect_bridge.load_H()
+    raw = detect_bridge.detect(H=_FAST_H[0], settle=0.0, frames=1)
+    raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+    raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
+    raw.sort(key=lambda o: o["x"] if o.get("x") is not None else 1e9)
+    objects = []
+    for idx, o in enumerate(raw):
+        ok_reach, reason = _check_reachability(o)
+        item = dict(o)
+        item["id"] = idx
+        eff_cls = item.get("real_cls") or item.get("shape") or o["cls"]
+        item["label_ko"] = LABEL_KO.get(eff_cls, eff_cls)
+        item["pos_hint"] = _pos_hint(o.get("y"))
+        item["reachable"] = ok_reach
+        item["unreachable_reason"] = reason
+        objects.append(item)
+    busy = True
+    if _ARM_LOCK.acquire(False):
+        busy = False
+        try:
+            sv = arm.read_servos()
+            if all(v is not None for v in sv):
+                _LAST_SERVOS["v"] = [float(v) for v in sv]
+                _LAST_SERVOS["t"] = time.time()
+        finally:
+            _ARM_LOCK.release()
+    return {
+        "ok": True, "objects": objects, "servos": list(_LAST_SERVOS["v"]),
+        "servo_age_s": round(time.time() - _LAST_SERVOS["t"], 3), "busy": busy,
+        "server_ms": round((time.time() - t0) * 1000.0, 1), "t": time.time(),
+    }
+
+
 def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y, max_dist=MAX_MATCH_DIST_MM, alt_cls=None):
     """재관측 목록에서 목표 물체를 찾는다.
     R6-1 복구 시험에서 심판이 물체를 다른 칸(P1~P6)으로 옮겨도 매트 전체에서 다시 찾도록
@@ -313,6 +356,13 @@ class AgentHandler(BaseHTTPRequestHandler):
                 "slot_counts": dict(SLOT_COUNTS),
                 "boxes": list(DROP_ZONES.keys()),
             })
+            return
+
+        if parsed.path == "/fast_state":
+            try:
+                self._send_json(200, fast_state())
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
             return
 
         if parsed.path == "/observe":
