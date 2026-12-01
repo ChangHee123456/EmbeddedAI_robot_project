@@ -1,0 +1,107 @@
+{
+  "read_retry_policy": "Up to 8 real SDK reads, 50ms apart; never fill or clamp missing values",
+  "time_local": "2026-11-28T14:07:52+0900",
+  "requested_servo_deg": [
+    85,
+    137,
+    0,
+    0,
+    90,
+    30
+  ],
+  "calibration_changed": false,
+  "stages": [
+    {
+      "name": "shoulder_and_base",
+      "feedback_deg": [
+        85,
+        137,
+        1,
+        1,
+        90,
+        29
+      ]
+    },
+    {
+      "name": "gripper",
+      "command_deg": [
+        85,
+        137,
+        1,
+        1,
+        90,
+        30
+      ],
+      "duration_ms": 600
+    },
+    {
+      "name": "requested_endpoint_pose",
+      "command_deg": [
+        85,
+        137,
+        0,
+        0,
+        90,
+        30
+      ],
+      "duration_ms": 1000
+    }
+  ],
+  "start_feedback_deg": [
+    86,
+    129,
+    1,
+    1,
+    90,
+    29
+  ],
+  "pre_final_feedback_deg": [
+    85,
+    137,
+    1,
+    1,
+    90,
+    29
+  ],
+  "final_sdk_samples_deg": [
+    [
+      85,
+      137,
+      1,
+      1,
+      90,
+      29
+    ],
+    [
+      85,
+      137,
+      1,
+      1,
+      90,
+      29
+    ],
+    [
+      85,
+      137,
+      1,
+      1,
+      90,
+      29
+    ]
+  ],
+  "status": "feedback_verified",
+  "read_retries": [
+    {
+      "servo_id": 3,
+      "retries": 1
+    },
+    {
+      "servo_id": 3,
+      "retries": 1
+    },
+    {
+      "servo_id": 3,
+      "retries": 1
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+<div id="dofbot-height-parallax">
+  <style>
+    #dofbot-height-parallax { display:grid; gap:calc(var(--font-size-base) * .75); color:var(--foreground); }
+    #dofbot-height-parallax .height-scene { display:block; width:100%; height:315px; overflow:visible; }
+    #dofbot-height-parallax .height-scene text { fill:var(--foreground); font:inherit; }
+    #dofbot-height-parallax .structure { stroke:var(--border); stroke-width:1.5; fill:none; }
+    #dofbot-height-parallax .sight { stroke:var(--viz-series-1); stroke-width:2; fill:none; }
+    #dofbot-height-parallax .correction { stroke:var(--viz-series-2); stroke-width:2; fill:none; }
+    #dofbot-height-parallax .cube { fill:color-mix(in srgb,var(--foreground) 6%,var(--background)); stroke:var(--foreground); stroke-width:1; }
+  </style>
+  <h3>옆에서 본 모습</h3>
+  <div class="viz-controls" aria-label="사진에서 선택한 점">
+    <button class="btn" type="button" data-point="middle" aria-pressed="true">큐브 중간점 선택</button>
+    <button class="btn" type="button" data-point="floor" aria-pressed="false">바닥점 선택</button>
+  </div>
+  <svg class="height-scene" role="img" aria-labelledby="height-scene-title height-scene-desc">
+    <title id="height-scene-title">큐브 중간점과 뒤쪽 바닥점이 카메라에서 같은 방향에 놓이는 모습</title>
+    <desc id="height-scene-desc">카메라와 선택한 점을 잇는 선을 바닥까지 연장하면 H의 계산 위치 B가 됩니다. 실제 큐브 위치 A와의 차이를 높이 보정으로 줄입니다.</desc>
+    <defs>
+      <marker id="height-correction-head" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M1 1L8 4.5 1 8" class="correction" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+    <line data-part="floor" class="structure"/>
+    <rect data-part="cube" class="cube"/>
+    <text data-part="cube-label" text-anchor="middle">큐브</text>
+    <line data-part="vertical" class="structure" stroke-dasharray="3 5"/>
+    <line data-part="sight" class="sight"/>
+    <line data-part="extension" class="sight" stroke-dasharray="6 5"/>
+    <circle data-part="camera" r="5" fill="var(--foreground)"/>
+    <text data-part="camera-label">카메라</text>
+    <circle data-part="selected" r="6" fill="var(--viz-series-1)"/>
+    <text data-part="selected-label">선택한 중간점</text>
+    <circle data-part="actual" r="5" fill="var(--viz-series-2)"/>
+    <circle data-part="mapped" r="5" fill="var(--viz-series-1)"/>
+    <text data-part="actual-label" text-anchor="end">A: 실제 위치</text>
+    <text data-part="mapped-label">B: H 결과</text>
+    <text data-part="same-label" text-anchor="middle">A = H 결과</text>
+    <line data-part="correction" class="correction" marker-end="url(#height-correction-head)"/>
+    <text data-part="correction-label" text-anchor="middle">B → A 높이 보정</text>
+  </svg>
+  <div class="text-small text-muted" aria-live="polite" data-part="status">중간점 선택 · 원리 설명을 위해 크기를 과장한 그림</div>
+  <script>
+    (() => {
+      const root = document.getElementById('dofbot-height-parallax');
+      const svg = root.querySelector('.height-scene');
+      const part = name => root.querySelector('[data-part="' + name + '"]');
+      const buttons = Array.from(root.querySelectorAll('[data-point]'));
+      let mode = window.openai?.widgetState?.modelContent?.selectedPoint === 'floor' ? 'floor' : 'middle';
+      function attrs(name, values) {
+        for (const [key, value] of Object.entries(values)) part(name).setAttribute(key, value);
+      }
+      function visible(name, show) { part(name).style.display = show ? '' : 'none'; }
+      function draw() {
+        const w = Math.max(280, root.clientWidth);
+        const ground = 225, cameraX = w * .09, cameraY = 35, actualX = w * .48;
+        const pointHeight = mode === 'middle' ? 55 : 0;
+        const pointY = ground - pointHeight;
+        // 원근 투영의 옆모습. 이 숫자들은 그림 배치용이며 실제 로봇 실측값이 아니다.
+        const mappedX = cameraX + (actualX - cameraX) * (ground - cameraY) / (pointY - cameraY);
+        const cubeWidth = Math.min(80, Math.max(54, w * .13));
+        svg.setAttribute('viewBox', '0 0 ' + w + ' 315');
+        attrs('floor', {x1:8, y1:ground, x2:w-8, y2:ground});
+        attrs('cube', {x:actualX-cubeWidth/2, y:115, width:cubeWidth, height:110});
+        attrs('cube-label', {x:actualX, y:102});
+        attrs('vertical', {x1:actualX, y1:pointY, x2:actualX, y2:ground});
+        attrs('camera', {cx:cameraX, cy:cameraY});
+        attrs('camera-label', {x:cameraX+12, y:cameraY-8});
+        attrs('selected', {cx:actualX, cy:pointY});
+        attrs('selected-label', {x:actualX+12, y:pointY-12});
+        attrs('sight', {x1:cameraX, y1:cameraY, x2:actualX, y2:pointY});
+        attrs('extension', {x1:actualX, y1:pointY, x2:mappedX, y2:ground});
+        attrs('actual', {cx:actualX, cy:ground});
+        attrs('mapped', {cx:mappedX, cy:ground});
+        attrs('actual-label', {x:actualX-10, y:ground+24});
+        attrs('mapped-label', {x:mappedX+10, y:ground+24});
+        attrs('same-label', {x:actualX, y:ground+24});
+        attrs('correction', {x1:mappedX, y1:ground+53, x2:actualX+3, y2:ground+53});
+        attrs('correction-label', {x:(mappedX+actualX)/2, y:ground+78});
+        const middle = mode === 'middle';
+        for (const name of ['extension','selected-label','actual-label','mapped-label','correction','correction-label']) visible(name,middle);
+        visible('same-label',!middle);
+        part('status').textContent = (middle ? '중간점 선택' : '바닥점 선택 · 높이 보정 불필요') + ' · 원리 설명용 그림';
+        for (const button of buttons) button.setAttribute('aria-pressed',String(button.dataset.point === mode));
+      }
+      for (const button of buttons) button.addEventListener('click', () => {
+        mode = button.dataset.point;
+        draw();
+        window.openai?.setWidgetState?.({modelContent:{selectedPoint:mode},privateContent:null})?.catch(() => {});
+      });
+      window.addEventListener('openai:set_globals', event => {
+        const saved = event.detail?.globals?.widgetState?.modelContent?.selectedPoint;
+        if (saved === 'middle' || saved === 'floor') { mode = saved; draw(); }
+      });
+      new ResizeObserver(draw).observe(root);
+      draw();
+    })();
+  </script>
+</div>

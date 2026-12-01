@@ -1,0 +1,39 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_request": "컵을 생각보다 더 조여서 잡아야 함",
+  "scope": "Cup wall grasp command in the active session launcher",
+  "before_degrees": 160,
+  "after_degrees": 170,
+  "superseded_plan": "165 degrees was proposed but never deployed or physically attempted.",
+  "implementation": {
+    "launcher": "artifacts/dofbot_sort_remaining.py",
+    "assignment": "sorter.CUP_GRIP = 170",
+    "remote_launchers": [
+      "/tmp/dofbot_sort_remaining_20261124.py",
+      "/tmp/dofbot_sort_remaining.py"
+    ],
+    "main_source_modified": false,
+    "raised_transport_profile_applied": false,
+    "body_grasp_fallback_degrees": 120
+  },
+  "validation": {
+    "local_compile": "passed",
+    "remote_compile": "passed",
+    "jetson_dry_run": "passed",
+    "reported_value": "cup_wall_grip 170",
+    "main_source_and_calibration_hash_checks": "passed",
+    "hardware_feedback_degrees": [
+      85,
+      125,
+      0,
+      2,
+      90,
+      30
+    ],
+    "execute": false,
+    "physical_grip_verified": false
+  },
+  "effect": "Applies to future cup_grasp wall-grasp commands launched through the session launcher. Direct main sort_l2.py execution retains its original defaults.",
+  "preceding_trial": "Operator reported the cup grip too loose after prior main cup wall command 160; controller ok signals are not treated as independent grip confirmation."
+}

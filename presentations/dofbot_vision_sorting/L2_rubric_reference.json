@@ -1,0 +1,16 @@
+{
+  "source": "User-provided screenshot of the course assignment, supplied 2026-11-23",
+  "title": "[장기 팀프로젝트] L2 고정규칙 분류 기술 발표(11/24, 16시)",
+  "total_points": 120,
+  "stages": [
+    {"name": "인식", "points": 20},
+    {"name": "로봇팔 이동", "points": 30},
+    {"name": "파지", "points": 40},
+    {"name": "분류", "points": 30}
+  ],
+  "mission": "인식 → 이동 → 파지 → 분류. 정상 제품은 우측, 결함 제품은 좌측. 6종+결함 모두 테스트(12개).",
+  "assessment": "단계별 성공 유무 및 분류 12개 중 성공 개수에 비례",
+  "presentation_requirements": ["기술 블록도", "핵심 코드 설명"],
+  "test_plan_convention": "The deck reserves 6 normal rows and 6 defective rows as a proposed 12-item sheet. Exact six defective specimens remain to be confirmed by the team; this composition is not a finalized experiment record.",
+  "result_policy": "Do not fabricate stage outcomes, successful sort counts, grasp rate or a calculated score. Unmeasured rows remain 미기록."
+}

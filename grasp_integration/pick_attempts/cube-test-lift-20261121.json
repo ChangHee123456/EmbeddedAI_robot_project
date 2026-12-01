@@ -1,0 +1,87 @@
+{
+  "operation": "cube_additional_closure_and_test_lift",
+  "date_local": "2026-11-21",
+  "operator_instruction": "Proceed to grab cube",
+  "closure": {
+    "start_read_servo_angles_deg": [
+      92,
+      32,
+      53,
+      46,
+      90,
+      89
+    ],
+    "target_gripper_deg": 105,
+    "commands_deg": [
+      92,
+      95,
+      98,
+      101,
+      104,
+      105
+    ],
+    "final_read_servo_angles_deg": [
+      92,
+      32,
+      54,
+      46,
+      90,
+      104
+    ],
+    "scope": "servo6_only",
+    "physical_contact_verified": false
+  },
+  "lift": {
+    "initial_requested_rise_mm": 10,
+    "first_attempt": {
+      "commands_sent": false,
+      "reason": "Measured joint 3 was 53 degrees, making requested change 8 degrees versus selected 7 degree adjustment limit."
+    },
+    "rechecked_start_read_servo_angles_deg": [
+      92,
+      32,
+      53,
+      46,
+      90,
+      104
+    ],
+    "rechecked_start_model_tcp_tabletop_xyz_mm": [
+      277.2777179594849,
+      9.68275127406101,
+      21.288137512750836
+    ],
+    "commanded_servo_angles_deg": [
+      92,
+      32,
+      61,
+      39,
+      90,
+      104
+    ],
+    "max_change_deg": 8,
+    "steps": 4,
+    "final_read_servo_angles_deg": [
+      92,
+      32,
+      59,
+      40,
+      90,
+      104
+    ],
+    "final_read_repeated": true,
+    "final_model_tcp_tabletop_xyz_mm": [
+      277.58018439959665,
+      9.693313634895143,
+      29.954922672723256
+    ],
+    "model_predicted_rise_mm": 8.66678515997242,
+    "motion_executed": true
+  },
+  "physical_grasp_success_verified": false,
+  "status": "holding_closed_after_test_lift_waiting_for_operator_result",
+  "notes": [
+    "No sorting movement, release, extra lift or automatic recovery issued.",
+    "Model-predicted rise is not a measured object lift. Servo feedback does not prove contact or successful grasp.",
+    "Gripper held at 104 degrees throughout the lift."
+  ]
+}

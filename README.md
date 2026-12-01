@@ -8,7 +8,7 @@
 
 ### 1. L1 — 실시간 객체 검출 (`YOLO11n` → `ONNX` → `TensorRT`)
 - [`train_and_export.py`](./train_and_export.py) : Roboflow 7종 데이터셋 학습 및 JetPack 4.6 호환 `ONNX(opset=12)` 변환
-- [`yolo_cam_web.py`](./yolo_cam_web.py) : Jetson Nano TensorRT(`FP16`) 추론 및 실시간 MJPEG 웹 스트리밍(`:5000`)
+- [`jetson/yolo_cam_web.py`](./jetson/yolo_cam_web.py) : Jetson Nano TensorRT(`FP16`) 추론, 실시간 MJPEG 웹 스트리밍(`:5000`) 및 [원본 사진 수집](./docs/PHOTO_COLLECTION.md)
 
 ### 2. L2 — 로봇팔 기구학 · 호모그래피 보정 · 파지 제어 (`control/`)
 - [`control/robot_arm_control_theory.md`](./control/robot_arm_control_theory.md) : 좌표계 변환, 동차 변환 행렬, 순기구학(FK)·역기구학(IK), 호모그래피 이론 정리

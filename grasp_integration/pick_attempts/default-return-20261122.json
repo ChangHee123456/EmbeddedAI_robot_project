@@ -1,0 +1,40 @@
+{
+  "operation": "default_pose_return_after_ssh_reconnection",
+  "date_local": "2026-11-22",
+  "start_read_servo_angles_deg": [
+    99,
+    96,
+    54,
+    6,
+    104,
+    7
+  ],
+  "commanded_servo_angles_deg": [
+    90,
+    120,
+    0,
+    0,
+    90,
+    7
+  ],
+  "final_read_servo_angles_deg": [
+    90,
+    119,
+    0,
+    1,
+    90,
+    7
+  ],
+  "steps": 27,
+  "feedback_passed": true,
+  "motion_executed": true,
+  "servo_offset_calibration_changed": false,
+  "gripper_preserved": true,
+  "modeled_minimum_link_endpoint_height_mm": 76.63037798449739,
+  "notes": [
+    "All six angle readings were valid before movement; prior out-of-range condition at joints 2 and 4 was no longer present. Cause of recovery is unknown.",
+    "Slow existing guarded interpolation, at most two degrees per joint per command.",
+    "No firmware, angle-limit or zero-offset reset performed.",
+    "Existing gripper angle 7 degrees preserved; no grasp or release command issued."
+  ]
+}

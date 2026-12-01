@@ -1,0 +1,51 @@
+{
+  "operation": "guarded_open_gripper_descent_stage_2",
+  "date_local": "2026-11-21",
+  "previous_execution": "cube-descent-stage1-20261121.json",
+  "operator_before": {
+    "gap_gripper_tip_to_object_top_mm": 25,
+    "object_height_mm": 30,
+    "derived_tip_height_from_table_mm": 55,
+    "measurement_is_contact_center": false
+  },
+  "start_read_servo_angles_deg": [
+    92,
+    54,
+    45,
+    25,
+    90,
+    30
+  ],
+  "requested_descent_mm": 10,
+  "commanded_servo_angles_deg": [
+    92,
+    55,
+    36,
+    33,
+    90,
+    30
+  ],
+  "final_read_servo_angles_deg": [
+    92,
+    54,
+    36,
+    33,
+    90,
+    30
+  ],
+  "final_read_repeated": true,
+  "model_final_tcp_tabletop_xyz_mm": [
+    234.8862512299777,
+    8.202408635982797,
+    35.67965007433381
+  ],
+  "motion_executed": true,
+  "grasp_executed": false,
+  "lift_executed": false,
+  "status": "holding_position_waiting_for_physical_gap_and_jaw_alignment",
+  "notes": [
+    "Five interpolation steps, at most two degrees per joint per step; gripper held at 30 degrees.",
+    "Joint 2 readback was 54 degrees versus command 55 degrees; model height is not a physical measurement.",
+    "No closure or lift issued. Obtain actual gap and jaw alignment before further descent."
+  ]
+}

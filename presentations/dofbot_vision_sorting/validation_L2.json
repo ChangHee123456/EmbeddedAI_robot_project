@@ -1,0 +1,27 @@
+{
+  "slides": 25,
+  "demo_placeholder_slide": 23,
+  "source_main": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "rubric_points": [
+    20,
+    30,
+    40,
+    30
+  ],
+  "total_points": 120,
+  "test_rows": 12,
+  "defective_specimens_finalized": false,
+  "fabricated_results": false,
+  "initial_sheet_near_edge_mm": 100,
+  "initial_marker_ids": [
+    1,
+    2
+  ],
+  "initial_corner_count": 8,
+  "zip_integrity": "passed",
+  "reopen_with_python_pptx": "passed",
+  "notes_present": true,
+  "outside_slide": false,
+  "embedded_video": false,
+  "sha256": "e8a2ecd066d724e9570b69b75ee7e66ca1b233fa82383740b388d6a063c3a638"
+}

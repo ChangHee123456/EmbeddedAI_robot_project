@@ -1,0 +1,107 @@
+{
+  "read_retry_policy": "Up to 8 real SDK reads, 50ms apart; never fill or clamp missing values",
+  "time_local": "2026-11-28T14:17:57+0900",
+  "requested_servo_deg": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "calibration_changed": false,
+  "stages": [
+    {
+      "name": "shoulder_and_base",
+      "feedback_deg": [
+        85,
+        127,
+        0,
+        1,
+        90,
+        29
+      ]
+    },
+    {
+      "name": "gripper",
+      "command_deg": [
+        85,
+        127,
+        0,
+        1,
+        90,
+        30
+      ],
+      "duration_ms": 600
+    },
+    {
+      "name": "requested_endpoint_pose",
+      "command_deg": [
+        86,
+        126,
+        0,
+        1,
+        90,
+        30
+      ],
+      "duration_ms": 1000
+    }
+  ],
+  "start_feedback_deg": [
+    85,
+    137,
+    0,
+    1,
+    90,
+    29
+  ],
+  "pre_final_feedback_deg": [
+    85,
+    127,
+    0,
+    1,
+    90,
+    29
+  ],
+  "final_sdk_samples_deg": [
+    [
+      85,
+      127,
+      0,
+      1,
+      90,
+      29
+    ],
+    [
+      85,
+      127,
+      0,
+      1,
+      90,
+      29
+    ],
+    [
+      85,
+      127,
+      0,
+      1,
+      90,
+      29
+    ]
+  ],
+  "status": "feedback_verified",
+  "read_retries": [],
+  "marker_observation": {
+    "image_size_px": [
+      640,
+      480
+    ],
+    "minimum_margin_px": 12,
+    "visible_ids_with_margin": [],
+    "all_four_visible_with_margin": false,
+    "markers": [],
+    "note": "Visibility only; does not validate robot XY, print scale, or motion."
+  },
+  "h_computed": false,
+  "observation_time_local": "2026-11-28T14:19:08+0900"
+}

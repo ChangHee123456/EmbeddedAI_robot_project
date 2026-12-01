@@ -1,0 +1,30 @@
+[
+  {
+    "slide": 1,
+    "id": "P01",
+    "type": "photo",
+    "subject": "로봇팔·카메라·작업대 전체 사진",
+    "instruction": "USB 카메라 장착 위치와 좌우 분류 공간까지 촬영"
+  },
+  {
+    "slide": 8,
+    "id": "P02",
+    "type": "photo",
+    "subject": "두 손가락 사이에 정렬된\n파지 직전 장면",
+    "instruction": "집게 중심과 물체의 잡을 부분이 보이게 촬영"
+  },
+  {
+    "slide": 8,
+    "id": "P03",
+    "type": "photo",
+    "subject": "물체가 집게에 잡혀\n작업대에서 들린 장면",
+    "instruction": "작업대에서 떨어져 함께 들린 상태를 촬영"
+  },
+  {
+    "slide": 10,
+    "id": "V01",
+    "type": "video",
+    "subject": "라이브 데모 영상 삽입 필요\n인식 → 이동 → 파지 → 정상·불량 분류",
+    "instruction": "30~60초 MP4 · 검출 화면 + 로봇 전체 동작"
+  }
+]

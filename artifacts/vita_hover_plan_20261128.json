@@ -1,0 +1,49 @@
+{
+  "start": [
+    85,
+    127,
+    0,
+    2,
+    90,
+    29
+  ],
+  "raised": [
+    85,
+    165,
+    3,
+    5,
+    90,
+    29
+  ],
+  "hover": [
+    90,
+    95,
+    46,
+    19,
+    90,
+    29
+  ],
+  "target_tabletop_xyz": [
+    223.13839717534083,
+    1.5393817821277924,
+    210
+  ],
+  "pitch": -20,
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "alternate_geometry_checked": {
+    "joint2_height_mm": 107.5,
+    "contact_length_mm": 160
+  },
+  "sampled_points_min_z_within_61mm_of_bottle": 199.69805071150415,
+  "sampled_steps": 54,
+  "checks_scope": "Sampled centerline segments in two geometry models; not full-body collision checking",
+  "gripper_command": 29,
+  "quality": null,
+  "grasp_executed": false
+}

@@ -1,0 +1,98 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_requests": [
+    "다시 분류 ㄱㄱ",
+    "다시 분류 ㄱㄱ"
+  ],
+  "operator_clearance_confirmation": {
+    "area": "right destination area",
+    "answer": "모두 비웠어",
+    "action": "Reset only right slot ledger; preserve left occupied slots and all CSV history."
+  },
+  "controller": "Pinned deployed main sort_l2.py; raised transport overlay inactive",
+  "settings": {
+    "CARRY_Z_mm": 90,
+    "CUP_GRIP_degrees": 160,
+    "cup_fallback_grasp_height_mm": 25,
+    "cup_fallback_grip_degrees": 120,
+    "MAX_X_mm": 290
+  },
+  "runs": [
+    {
+      "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --execute --max 12",
+      "slot_counts_before": {
+        "left": 2,
+        "right": 8
+      },
+      "attempts": [
+        {
+          "time": "08:15:20",
+          "cls": "defective",
+          "score": 0.895,
+          "x": 256.7,
+          "y": -73.4,
+          "side": "left",
+          "result": "ok",
+          "note": "left (5,220), gripper 114"
+        }
+      ],
+      "slot_counts_after": {
+        "left": 3,
+        "right": 8
+      },
+      "stop_reason": "Remaining targets on right; right slots full; operator then confirmed right area fully cleared."
+    },
+    {
+      "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --reset-side right --execute --max 12",
+      "slot_counts_before": {
+        "left": 3,
+        "right": 0
+      },
+      "slot_offsets": {
+        "left": 22,
+        "right": 26
+      },
+      "device_times_timezone_unverified": true,
+      "attempts": [
+        {
+          "time": "08:16:20",
+          "cls": "AA",
+          "score": 0.751,
+          "x": 187.3,
+          "y": -70.8,
+          "side": "right",
+          "result": "fail",
+          "note": "empty grasp; gripper 168 / command 170"
+        },
+        {
+          "time": "08:16:32",
+          "cls": "defective",
+          "score": 0.706,
+          "x": 207.8,
+          "y": -64.7,
+          "side": "left",
+          "result": "fail",
+          "note": "empty grasp; gripper 168 / command 170"
+        },
+        {
+          "time": "08:16:44",
+          "cls": "cup",
+          "score": 0.874,
+          "x": 214.5,
+          "y": 22.8,
+          "side": "right",
+          "result": "ok",
+          "note": "right (45,-215), gripper 158; physical grip subsequently reported too loose"
+        }
+      ],
+      "slot_counts_after": {
+        "left": 3,
+        "right": 1
+      },
+      "stop_reason": "Remaining defective target suppressed by main failure filter; ball x exceeded main MAX_X=290 (rounded display showed 290)."
+    }
+  ],
+  "result_caveat": "Controller ok signals do not independently confirm correct class, distinct physical objects or delivery. Main disables cup empty-grasp checking; repeated cup detections require physical confirmation.",
+  "followup": "Operator requested stronger cup grip after reporting it loose. Subsequent cup-only angle adjustment is recorded separately."
+}

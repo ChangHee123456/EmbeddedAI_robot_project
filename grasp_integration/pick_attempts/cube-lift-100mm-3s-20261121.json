@@ -1,0 +1,66 @@
+{
+  "operation": "requested_100mm_lift_over_3seconds",
+  "date_local": "2026-11-21",
+  "operator_request": {
+    "rise_mm": 100,
+    "duration_ms": 3000
+  },
+  "start_read_servo_angles_deg": [
+    92,
+    32,
+    64,
+    34,
+    90,
+    129
+  ],
+  "start_model_tcp_tabletop_xyz_mm": [
+    274.61917708452484,
+    9.589912980982142,
+    35.0155500308403
+  ],
+  "commanded_servo_angles_deg": [
+    92,
+    54,
+    70,
+    22,
+    90,
+    129
+  ],
+  "commanded_duration_ms": 3000,
+  "command_sent": true,
+  "planned_final_model_tcp_tabletop_xyz_mm": [
+    274.73344761738366,
+    9.593903395919803,
+    135.10953837707382
+  ],
+  "planned_pitch_change_deg": 16,
+  "max_planned_horizontal_deviation_mm": 4.8571350137018285,
+  "final_read_servo_angles_deg": [
+    92,
+    50,
+    68,
+    23,
+    90,
+    129
+  ],
+  "final_read_repeated": true,
+  "final_model_tcp_tabletop_xyz_mm": [
+    273.8979412791506,
+    9.564726871673471,
+    110.79162678974922
+  ],
+  "model_predicted_rise_mm": 75.77607675890891,
+  "final_feedback_passed": false,
+  "feedback_failure": "Joint 2 final read 50 versus command 54 exceeds selected 3 degree final tolerance.",
+  "physical_rise_mm": null,
+  "physical_distance_verified": false,
+  "object_still_held_verified": false,
+  "status": "holding_after_undertravel_no_further_commands_waiting_for_operator_check",
+  "validation": "Fake hardware checks passed for 3 second write, closed-gripper preservation, dry run, changed-start rejection, SDK error handling, open-gripper rejection and planning rise/clearance.",
+  "notes": [
+    "Single synchronized 3000ms servo command, gripper kept at 129 degrees.",
+    "After 3.2 seconds, feedback check failed; a later read confirmed same angles. No further motor writes issued.",
+    "Model predicts about 76mm rise; 100mm physical rise has not been achieved or verified.",
+    "No automatic retry, release, sorting, or recovery motion issued."
+  ]
+}

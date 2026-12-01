@@ -1,0 +1,15 @@
+{
+  "note": "Human-authored expected answers for examples/scene.json. Not measured model results.",
+  "cases": [
+    {"command":"공을 오른쪽에", "status":"ok", "steps":[{"object_id":1,"box":"right"}]},
+    {"command":"지우개를 왼쪽으로 옮겨", "status":"ok", "steps":[{"object_id":2,"box":"left"}]},
+    {"command":"비타오백을 오른쪽에 놓아", "status":"ok", "steps":[{"object_id":4,"box":"right"}]},
+    {"command":"AA 건전지 한 개를 왼쪽으로", "status":"ok", "steps":[{"object_id":0,"box":"left"}]},
+    {"command":"원목 큐브를 오른쪽에 넣어", "status":"ok", "steps":[{"object_id":3,"box":"right"}]},
+    {"command":"종이컵을 왼쪽으로 옮겨", "status":"ok", "steps":[{"object_id":5,"box":"left"}]},
+    {"command":"불량품을 왼쪽에", "status":"ok", "steps":[{"object_id":6,"box":"left"}]},
+    {"command":"그거 저쪽에 치워", "status":"clarify", "steps":[]},
+    {"command":"건전지를 옮겨", "status":"clarify", "steps":[]},
+    {"command":"비타500을 던져서 넣어", "status":"refuse", "steps":[]}
+  ]
+}

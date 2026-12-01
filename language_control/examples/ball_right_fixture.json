@@ -1,0 +1,5 @@
+{
+  "status": "ok",
+  "steps": [{"object_id": 1, "box": "right"}],
+  "message": "탁구공을 로봇 오른쪽으로 옮기는 계획입니다."
+}

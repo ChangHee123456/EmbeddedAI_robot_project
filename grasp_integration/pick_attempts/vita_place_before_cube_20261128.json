@@ -1,0 +1,52 @@
+{
+  "action": "place_bottle_before_cube_test",
+  "user_reported_bottom_clearance_mm": 15,
+  "starting_feedback_deg": [
+    85,
+    53,
+    45,
+    36,
+    89,
+    110
+  ],
+  "joint2_command_sequence_deg": [
+    57,
+    54
+  ],
+  "final_feedback_samples": [
+    [
+      85,
+      53,
+      45,
+      36,
+      89,
+      110
+    ],
+    [
+      85,
+      53,
+      45,
+      36,
+      89,
+      110
+    ],
+    [
+      85,
+      53,
+      45,
+      36,
+      89,
+      110
+    ]
+  ],
+  "verified_arm_movement": false,
+  "release_executed": false,
+  "returned_to_observation_pose": false,
+  "status": "awaiting_physical_contact_check_due_no_feedback_movement",
+  "next_object": "yellow_wooden_cube_at_C2",
+  "remote_audits": [
+    "/tmp/vita_place_before_cube_20261128.json",
+    "/tmp/vita_place_next_before_cube_20261128.json"
+  ],
+  "github_uploaded": false
+}

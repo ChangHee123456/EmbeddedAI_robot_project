@@ -1,0 +1,68 @@
+{
+  "operation": "operator_requested_forward_alignment_stage2",
+  "date_local": "2026-11-21",
+  "operator_request": {
+    "previous_alignment": "cube not between jaws",
+    "direction": "away from robot body",
+    "requested_translation_mm": 20
+  },
+  "start_read_servo_angles_deg": [
+    92,
+    46,
+    42,
+    37,
+    90,
+    30
+  ],
+  "start_model_tcp_tabletop_xyz_mm": [
+    249.17961290532978,
+    8.70154382430995,
+    29.066990741346643
+  ],
+  "planned_target_xyz_mm": [
+    269.1796129053298,
+    8.70154382430995,
+    37.06699074134664
+  ],
+  "vertical_clearance_added_mm": 8,
+  "commanded_servo_angles_deg": [
+    92,
+    44,
+    41,
+    47,
+    90,
+    30
+  ],
+  "helper_final_read_servo_angles_deg": [
+    92,
+    45,
+    42,
+    47,
+    90,
+    30
+  ],
+  "subsequent_read_servo_angles_deg": [
+    92,
+    44,
+    42,
+    47,
+    90,
+    30
+  ],
+  "final_model_tcp_tabletop_xyz_mm": [
+    271.659583883382,
+    9.486561709015689,
+    40.81591883518476
+  ],
+  "motion_executed": true,
+  "grasp_executed": false,
+  "lift_executed": false,
+  "status": "holding_open_waiting_for_physical_alignment_and_tip_gap",
+  "notes": [
+    "Operator requested additional 20mm forward after first forward correction.",
+    "Planned 8mm upward clearance to avoid further unintended descent; planned sampled path minimum TCP Z was 32.53mm.",
+    "Five interpolation steps, at most two degrees per joint per step; gripper held open at 30 degrees.",
+    "Joint 2 reads differed by 1 degree; joint 3 read 42 versus commanded 41. No further correction issued.",
+    "Predicted actual delta X 22.48mm and delta Z +11.75mm are model values, not physical measurements."
+  ]
+}

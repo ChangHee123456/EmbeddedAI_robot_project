@@ -1,0 +1,24 @@
+{
+  "action": "bottle_place_followup",
+  "user_confirmed_initial_clearance_mm": 15,
+  "joint2_command_sent_deg": 52,
+  "next_joint2_command_50_not_sent": true,
+  "reason_next_command_not_sent": "Starting feedback changed before command; guard aborted",
+  "last_feedback_deg": [
+    85,
+    51,
+    45,
+    36,
+    89,
+    110
+  ],
+  "joint2_feedback_change_deg": -2,
+  "release_executed": false,
+  "returned_to_observation_pose": false,
+  "status": "awaiting_physical_table_contact_check",
+  "remote_audits": [
+    "/tmp/vita_place_joint2_52_20261128.json",
+    "/tmp/vita_place_joint2_50_20261128.json"
+  ],
+  "github_uploaded": false
+}

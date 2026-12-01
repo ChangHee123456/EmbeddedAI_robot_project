@@ -1,0 +1,54 @@
+{
+  "operation": "cube_gripper_closure_stage4",
+  "date_local": "2026-11-21",
+  "operator_request": "Narrow gripper further",
+  "precheck_read_servo_angles_deg": [
+    92,
+    32,
+    59,
+    40,
+    90,
+    119
+  ],
+  "start_read_servo_angles_deg": [
+    92,
+    32,
+    59,
+    40,
+    90,
+    118
+  ],
+  "target_gripper_deg": 130,
+  "commands_deg": [
+    121,
+    124,
+    127,
+    130
+  ],
+  "final_read_servo_angles_deg": [
+    92,
+    32,
+    59,
+    40,
+    90,
+    128
+  ],
+  "motion_scope": "servo6_only",
+  "closure_executed": true,
+  "additional_lift_executed": false,
+  "physical_grasp_success_verified": true,
+  "status": "operator_confirmed_grasp_holding_position",
+  "notes": [
+    "Arm joints 1 through 5 received no writes.",
+    "At most 3 degrees per closing step, with 400ms settle.",
+    "Reported position is not proof of contact or grip force.",
+    "No additional closure, lift, release or sorting command issued.",
+    "Operator reported successful grasp after this closing stage. Object lift remains unverified."
+  ],
+  "operator_after": {
+    "grasp_reported_success": true,
+    "report": "잡았으",
+    "object_lift_verified": false
+  },
+  "verification_method": "operator_report_of_grasp; no subsequent lift confirmation"
+}

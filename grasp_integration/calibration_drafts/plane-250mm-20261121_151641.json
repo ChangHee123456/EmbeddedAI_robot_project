@@ -1,0 +1,284 @@
+{
+  "unit": "mm",
+  "coordinate_frame": "robot_base_estimate",
+  "observation_pose_id": "sheet-reference-20261121_151641_0a8bd652",
+  "image_size_px": [
+    640,
+    480
+  ],
+  "pixel_convention": "raw",
+  "H_pixel_to_estimated_base_plane_mm": [
+    [
+      -1.062960941126887e-05,
+      -0.0005188589537493379,
+      1.0
+    ],
+    [
+      -0.000998822013268796,
+      4.789864632638632e-05,
+      0.3050964768313376
+    ],
+    [
+      1.5842330587749205e-07,
+      2.943894987744731e-06,
+      0.0020202783895696846
+    ]
+  ],
+  "sheet_placement": {
+    "unit": "mm",
+    "near_edge_x_mm": 250,
+    "near_edge_center_y_mm": 0,
+    "yaw_deg": 0,
+    "placement_verified": false,
+    "print_scale_verified": false,
+    "distance_source": "user_reported_250mm_2026-11-21",
+    "provenance": {
+      "near_edge_x_mm": "User updated the current sheet distance to 250 mm, replacing the earlier approximate 200 mm. Base-axis reference and physical measurement have not been independently verified.",
+      "near_edge_center_y_mm": "Assumed: sheet remains centered on the robot forward axis; not measured.",
+      "yaw_deg": "Assumed: the near edge stays perpendicular to robot +X and the sheet extends forward; not measured.",
+      "print_scale": "Original landscape calib_sheet_A4.pdf at nominal 100 percent size; actual printed scale has not been measured."
+    },
+    "assumptions": [
+      "Distances use the robot base rotation-axis origin projected onto the worktable, not the front of the robot housing.",
+      "Robot-base +X is forward, +Y is left, and the near-edge center is at (near_edge_x_mm, near_edge_center_y_mm).",
+      "The sheet is flat in one plane and its position remains fixed during image sampling.",
+      "Marker coordinates use the unscaled original landscape PDF geometry; print scale must be checked separately.",
+      "These estimated coordinates do not verify camera calibration, gripper offsets, reachability, or grasp motion."
+    ]
+  },
+  "fit_points": [
+    {
+      "id": "0",
+      "pixel_uv": [
+        61.85417615447669,
+        327.51644047727484
+      ],
+      "base_xy_mm": [
+        277.0,
+        86.5
+      ]
+    },
+    {
+      "id": "1",
+      "pixel_uv": [
+        115.51612903225806,
+        64.71326164874552
+      ],
+      "base_xy_mm": [
+        433.0,
+        86.5
+      ]
+    },
+    {
+      "id": "2",
+      "pixel_uv": [
+        501.7343427391604,
+        47.65290204175269
+      ],
+      "base_xy_mm": [
+        433.0,
+        -86.5
+      ]
+    },
+    {
+      "id": "3",
+      "pixel_uv": [
+        581.1690205852487,
+        306.30010154158583
+      ],
+      "base_xy_mm": [
+        277.0,
+        -86.5
+      ]
+    }
+  ],
+  "fit_errors_mm": [
+    {
+      "id": "0",
+      "error_mm": 5.684341886080802e-14
+    },
+    {
+      "id": "1",
+      "error_mm": 6.355287432313019e-14
+    },
+    {
+      "id": "2",
+      "error_mm": 5.684341886080802e-14
+    },
+    {
+      "id": "3",
+      "error_mm": 2.842170943040401e-14
+    }
+  ],
+  "check_errors_mm": [],
+  "plane_checks_passed": false,
+  "reference_plane_z_base_mm": null,
+  "camera_optical_center_base_mm": null,
+  "validated": false,
+  "planning_only": true,
+  "notes": [
+    "Placement and print scale require independent physical measurement.",
+    "Four fitted marker centers are not independent accuracy checks.",
+    "Use the same camera pose, resolution, crop and pixel convention.",
+    "Tabletop mapping does not correct an elevated object anchor.",
+    "TCP, height correction, reach and motion remain unverified.",
+    "Do not add the sheet translation again to mapped coordinates.",
+    "All four borders are complete. Minimum measured margin is 7 px; explicit 5 px margin used for this saved image instead of the conservative default 12 px."
+  ],
+  "source_image": "sheet-reference-20261121_151641_0a8bd652.jpg",
+  "source_image_sha256": "a3b6a8009ec35f5edd33f3efc3d76342aad0c41dfa0d101552664db54c0b9356",
+  "marker_inspection": {
+    "image_size_px": [
+      640,
+      480
+    ],
+    "minimum_margin_px": 5,
+    "visible_ids_with_margin": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "all_four_visible_with_margin": true,
+    "markers": [
+      {
+        "id": 0,
+        "bit_errors": 0,
+        "margin_px": 13.0,
+        "with_margin": true,
+        "center_uv": [
+          61.85417615447669,
+          327.51644047727484
+        ],
+        "corners_uv": [
+          [
+            28.0,
+            297.0
+          ],
+          [
+            108.0,
+            294.0
+          ],
+          [
+            99.0,
+            361.0
+          ],
+          [
+            13.0,
+            363.0
+          ]
+        ],
+        "area_px": 5456.5
+      },
+      {
+        "id": 1,
+        "bit_errors": 0,
+        "margin_px": 45.0,
+        "with_margin": true,
+        "center_uv": [
+          115.51612903225806,
+          64.71326164874552
+        ],
+        "corners_uv": [
+          [
+            89.0,
+            49.0
+          ],
+          [
+            151.0,
+            45.0
+          ],
+          [
+            143.0,
+            81.0
+          ],
+          [
+            79.0,
+            85.0
+          ]
+        ],
+        "area_px": 2318.0
+      },
+      {
+        "id": 2,
+        "bit_errors": 0,
+        "margin_px": 31.0,
+        "with_margin": true,
+        "center_uv": [
+          501.7343427391604,
+          47.65290204175269
+        ],
+        "corners_uv": [
+          [
+            465.0,
+            31.0
+          ],
+          [
+            526.0,
+            31.0
+          ],
+          [
+            540.0,
+            65.0
+          ],
+          [
+            475.0,
+            66.0
+          ]
+        ],
+        "area_px": 2204.0
+      },
+      {
+        "id": 3,
+        "bit_errors": 0,
+        "margin_px": 7.0,
+        "with_margin": true,
+        "center_uv": [
+          581.1690205852487,
+          306.30010154158583
+        ],
+        "corners_uv": [
+          [
+            531.0,
+            276.0
+          ],
+          [
+            613.0,
+            273.0
+          ],
+          [
+            632.0,
+            337.0
+          ],
+          [
+            548.0,
+            341.0
+          ]
+        ],
+        "area_px": 5536.5
+      }
+    ],
+    "note": "Visibility only; does not validate robot XY, print scale, or motion."
+  },
+  "observation_pose_record": {
+    "image": "sheet-reference-20261121_151641_0a8bd652.jpg",
+    "angles_before": [
+      84,
+      137,
+      0,
+      1,
+      90,
+      30
+    ],
+    "angles_after": [
+      84,
+      137,
+      0,
+      1,
+      90,
+      30
+    ],
+    "observation_pose_id": "sheet-reference-20261121_151641_0a8bd652",
+    "camera_pose_validation": "Servo stability only; camera mount and Cartesian pose not calibrated."
+  }
+}

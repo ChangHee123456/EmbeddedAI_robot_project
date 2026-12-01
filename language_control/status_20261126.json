@@ -1,0 +1,45 @@
+{
+  "date_local": "2026-11-26",
+  "timezone": "Asia/Seoul",
+  "stage": "L3 planning preparation; offline only",
+  "main_reference": "881ec1725b4f5d4f53b45669864c79cbea9ce9f1",
+  "work_branch": "Hyeseong",
+  "lecture_reference": "Week 13-VLM.pdf, pages 39-49 and 66",
+  "prepared": [
+    "YOLO snapshot to scene-local object IDs without using H",
+    "Ollama Chat API client with optional image input and JSON schema",
+    "Korean planning prompt with clarify/refuse cases",
+    "Strict field, ID, duplicate, destination and step-count validation",
+    "One validation repair attempt; connection/timeout failure stops",
+    "Planning-only CLI, labeled offline fixture, JSONL call logs",
+    "Ten human-authored L3 test commands with expected answers"
+  ],
+  "verification": {
+    "python": "workspace portable CPython 3.11",
+    "unit_tests_passed": 16,
+    "test_command": ".\\.pdf-tools\\python311\\python.exe -m unittest discover -s language_control -p test_*.py -v",
+    "real_language_model_called": false,
+    "real_model_command_accuracy_measured": false,
+    "cloud_service_called": false,
+    "robot_execution_implemented": false,
+    "robot_motion_command_sent": false,
+    "active_H_or_camera_server_changed": false,
+    "python36_runtime_tested": false
+  },
+  "environment_observed": {
+    "pc_total_ram_gib": 7.9,
+    "pc_available_ram_gib_at_check": 1.4,
+    "ollama_executable_on_PATH": false,
+    "ollama_localhost_11434_responding": false,
+    "model_or_API_choice_pending": true,
+    "automatic_model_install_performed": false
+  },
+  "remaining": [
+    "Choose a model host/provider and connect a real language model.",
+    "Measure semantic accuracy and latency using the 10 commands; fixture/test success is not model accuracy.",
+    "Connect a fresh YOLO snapshot from the current camera; pair image and detector data from the same frame if vision is used.",
+    "Print the new calibration sheet, recompute/check H at the final observation pose.",
+    "Implement destination-aware execution with fresh observation/reassociation and existing motion checks. Main currently chooses destination by class and has no center slots.",
+    "Add and evaluate L4 multi-object conditions and L5 visual inspection/recovery."
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "start": [
+    85,
+    51,
+    45,
+    36,
+    89,
+    30
+  ],
+  "targets": [
+    [
+      85,
+      80,
+      45,
+      36,
+      89
+    ],
+    [
+      85,
+      95,
+      44,
+      18,
+      90
+    ],
+    [
+      85,
+      165,
+      3,
+      5,
+      90
+    ],
+    [
+      86,
+      126,
+      0,
+      1,
+      90
+    ]
+  ],
+  "model_checks": [
+    {
+      "target5": [
+        85,
+        80,
+        45,
+        36,
+        89
+      ],
+      "steps": 15,
+      "min_tcp_z_mm": 69.02288135761594,
+      "min_link_endpoint_z_mm": 69.02288135761594,
+      "final": [
+        260.9054114669344,
+        -22.82626575592338,
+        195.25418074188588
+      ]
+    },
+    {
+      "target5": [
+        85,
+        95,
+        44,
+        18,
+        90
+      ],
+      "steps": 9,
+      "min_tcp_z_mm": 195.06174800634022,
+      "min_link_endpoint_z_mm": 128.0,
+      "final": [
+        221.1846699150294,
+        -19.35115116328857,
+        198.8235050453958
+      ]
+    },
+    {
+      "target5": [
+        85,
+        165,
+        3,
+        5,
+        90
+      ],
+      "steps": 35,
+      "min_tcp_z_mm": 202.52397802686755,
+      "min_link_endpoint_z_mm": 128.0,
+      "final": [
+        125.30365807063627,
+        -10.962649579509327,
+        207.32751136056166
+      ]
+    },
+    {
+      "target5": [
+        86,
+        126,
+        0,
+        1,
+        90
+      ],
+      "steps": 20,
+      "min_tcp_z_mm": 91.98431922741014,
+      "min_link_endpoint_z_mm": 91.98431922741014,
+      "final": [
+        132.35071726788394,
+        -9.254863716980038,
+        91.98431922741014
+      ]
+    }
+  ],
+  "collision_check_scope": "sampled link endpoints and contact point only; not full body clearance",
+  "geometry": {
+    "joint2_height_mm": 128.0,
+    "contact_length_mm": 190.0,
+    "upper_arm_mm": 82.85,
+    "forearm_mm": 82.85,
+    "link_length_source": "provided dofbot_kin.py nominal link lengths"
+  },
+  "motion_executed": true,
+  "github_uploaded": false,
+  "stages_feedback_deg": [
+    [
+      85,
+      78,
+      45,
+      36,
+      89,
+      30
+    ],
+    [
+      85,
+      93,
+      44,
+      19,
+      89,
+      30
+    ],
+    [
+      85,
+      165,
+      4,
+      6,
+      89,
+      30
+    ],
+    [
+      85,
+      127,
+      0,
+      2,
+      89,
+      30
+    ]
+  ],
+  "returned_to_observation_pose": true,
+  "existing_H_marker_errors_mm": [
+    4.672,
+    4.422,
+    3.585,
+    3.72,
+    3.289,
+    2.95
+  ],
+  "old_H_reference_check_passed": false,
+  "cube_detected": true,
+  "cube_size_mm": 30,
+  "cube_grasp_height_mm": 15,
+  "remote_full_audit": "/tmp/return_observation_before_cube_20261128.json",
+  "status": "returned_rechecking_H_before_cube_approach"
+}

@@ -1,0 +1,214 @@
+{
+  "status": "recalibrated_and_activated_no_robot_motion",
+  "time_local": "2026-11-28T15:10:12+0900",
+  "H": [
+    [
+      0.003116295843066426,
+      -0.20552684722402856,
+      346.7831621357796
+    ],
+    [
+      -0.3364341573284012,
+      0.007932428440003142,
+      113.39263537761047
+    ],
+    [
+      4.443358178775101e-05,
+      0.0008851075192292045,
+      1.0
+    ]
+  ],
+  "active_directory": "/home/nano/work/vla/ctrl/calib",
+  "backup_directory": "/home/nano/work/vla/ctrl/calib_backup_before_recheck_20261128_151012",
+  "previous_sha256": {
+    "H.npy": "d65bddf387fddf68af03cc993a8903560c77aa306e40e304a0f29fe3587174b5",
+    "calib.json": "f7c1b36db09fc10fb5329021774f006a2392608d806ad53851a55362c0e60004"
+  },
+  "active_sha256": {
+    "H.npy": "da8488380460a99bb498519b03772bc8159a85cbf5a31e836e02bda16e3d2f38",
+    "calib.json": "cf8f61c4b841013c66808e3fad4cb6d6dc1ea1b3328e776f85a9d5c2346bd391"
+  },
+  "commanded_return_pose_deg": [
+    86,
+    126,
+    0,
+    1,
+    90,
+    30
+  ],
+  "measured_capture_pose_deg": [
+    85,
+    127,
+    0,
+    2,
+    90,
+    29
+  ],
+  "frame_count": 7,
+  "layout": {
+    "name": "team-v2-six-markers-near-edge-100mm",
+    "source_pdf": "calib_sheet_v2.pdf",
+    "page_size_mm": [
+      297,
+      210
+    ],
+    "dictionary_label_in_pdf": "DICT_4X4_50",
+    "marker_black_side_mm": 30,
+    "near_edge_x_mm": 100,
+    "pdf_near_edge_x_mm": 110,
+    "world_x_offset_from_pdf_mm": -10,
+    "marker_world_centers_mm": {
+      "4": [
+        285,
+        40
+      ],
+      "5": [
+        285,
+        -40
+      ],
+      "6": [
+        240,
+        40
+      ],
+      "7": [
+        240,
+        -40
+      ],
+      "8": [
+        195,
+        40
+      ],
+      "9": [
+        195,
+        -40
+      ]
+    },
+    "check_points_mm": [
+      [
+        175,
+        0
+      ],
+      [
+        218,
+        0
+      ],
+      [
+        262,
+        0
+      ]
+    ],
+    "marker_bit_templates": {
+      "4": [
+        "000000",
+        "001010",
+        "001000",
+        "010010",
+        "011100",
+        "000000"
+      ],
+      "5": [
+        "000000",
+        "001110",
+        "010010",
+        "011000",
+        "011010",
+        "000000"
+      ],
+      "6": [
+        "000000",
+        "010010",
+        "011100",
+        "000100",
+        "011100",
+        "000000"
+      ],
+      "7": [
+        "000000",
+        "011000",
+        "001000",
+        "011110",
+        "000100",
+        "000000"
+      ],
+      "8": [
+        "000000",
+        "011110",
+        "011100",
+        "011010",
+        "010100",
+        "000000"
+      ],
+      "9": [
+        "000000",
+        "011000",
+        "011110",
+        "001010",
+        "001100",
+        "000000"
+      ]
+    },
+    "axes": {
+      "x": "robot forward",
+      "y": "robot left"
+    },
+    "user_confirmed_near_edge_mm": 100,
+    "user_confirmed_print_scale": true,
+    "physical_centering_and_rotation_independently_verified": false
+  },
+  "rms_mm": 0.15595129916896133,
+  "max_residual_mm": 0.23305386125040542,
+  "max_leave_one_out_mm": 0.6688794699150746,
+  "max_side_error_mm": 2.0067271137311664,
+  "max_center_jitter_px": 1.1787016430712158,
+  "printed_cross_checks": [
+    {
+      "target_xy_mm": [
+        175,
+        0
+      ],
+      "status": "not_checked_near_frame_edge",
+      "predicted_uv": [
+        348.17413517841607,
+        472.11726182093196
+      ]
+    },
+    {
+      "target_xy_mm": [
+        218,
+        0
+      ],
+      "status": "checked",
+      "cross_uv": [
+        345,
+        318
+      ],
+      "mapped_xy_mm": [
+        217.8455447824595,
+        -0.11924537234034949
+      ],
+      "error_mm": 0.19513040011763383,
+      "method": "Local cross-arm search within 8px of prediction; unused in fit"
+    },
+    {
+      "target_xy_mm": [
+        262,
+        0
+      ],
+      "status": "checked",
+      "cross_uv": [
+        342,
+        185
+      ],
+      "mapped_xy_mm": [
+        262.80061709380044,
+        -0.1699382220044357
+      ],
+      "error_mm": 0.818453865641486,
+      "method": "Local cross-arm search within 8px of prediction; unused in fit"
+    }
+  ],
+  "independent_robot_xy_checks_passed": false,
+  "return_pose_repeatability_verified": false,
+  "must_recheck_references_after_motion": true,
+  "candidate_directory": "/home/nano/work/vla/calibration_team_v2_100mm_20261128/recheck_150923/candidate"
+}

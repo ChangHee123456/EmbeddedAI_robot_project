@@ -1,0 +1,66 @@
+{
+  "operation": "release_supported_cube_and_return_default",
+  "date_local": "2026-11-21",
+  "operator_instruction": "Return to default pose",
+  "table_contact_confirmed_by_operator": true,
+  "release": {
+    "command_scope": "servo6_only",
+    "target_deg": 30,
+    "duration_ms": 1500,
+    "final_read_servo_angles_deg": [
+      111,
+      41,
+      37,
+      59,
+      90,
+      30
+    ]
+  },
+  "retreat": {
+    "commanded_servo_angles_deg": [
+      111,
+      41,
+      70,
+      31,
+      90,
+      30
+    ],
+    "final_read_servo_angles_deg": [
+      111,
+      41,
+      68,
+      32,
+      90,
+      30
+    ],
+    "steps": 17
+  },
+  "return_to_default": {
+    "commanded_servo_angles_deg": [
+      90,
+      120,
+      0,
+      0,
+      90,
+      30
+    ],
+    "final_read_servo_angles_deg": [
+      90,
+      119,
+      0,
+      1,
+      90,
+      30
+    ],
+    "steps": 40,
+    "feedback_passed": true
+  },
+  "default_return_completed": true,
+  "object_release_command_completed": true,
+  "ssh_status_after_final_confirmation": "connection reset",
+  "notes": [
+    "Gripper opened after operator-confirmed table contact, followed by upward retreat then default return.",
+    "Interpolated return was checked against modeled table clearance before execution.",
+    "SSH disconnected after VERIFIED_FINAL; no later pose or live connection is claimed."
+  ]
+}

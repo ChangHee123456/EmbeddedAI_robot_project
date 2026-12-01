@@ -60,7 +60,7 @@ python3 ~/yolo_cam_web.py --engine ~/work/vla/v3/v3.engine --port 5000   # 브�
 python3 ~/work/vla/fps/fps_bench.py --seconds 60 --stream --port 5001
 ```
 - **Jetson의 `~/yolo_cam_web.py`를 저장소 버전으로 덮어쓰지 마세요.** Jetson 파일에만 제어용 검출 결과 내보내기(`/dev/shm/yolo_dets.json`)가 들어 있습니다. 전체 반영 절차는 [APPLY_LATEST.md](APPLY_LATEST.md)를 보세요.
-- 저장소의 `yolo_cam_web.py`와 `fps_bench.py`는 `--engine` 기본값이 `~/work/vla/v3/v3.engine`으로 바뀌었습니다.
+- 저장소의 `jetson/yolo_cam_web.py`와 `jetson/fps_bench.py`는 `--engine` 기본값이 `~/work/vla/v3/v3.engine`으로 바뀌었습니다.
   - 예전 모델을 쓰려면 경로를 직접 지정하세요. 예: `--engine ~/work/vla/v2/v2c.engine`
 - 제어 코드(`jetson/ctrl/detect_bridge.py`, `sort_l2.py`)는 스트리밍 서버가 쓰는 검출 결과를 읽습니다.
   - 그래서 서버만 v3 엔진으로 켜면 제어 코드에도 v3가 적용됩니다.

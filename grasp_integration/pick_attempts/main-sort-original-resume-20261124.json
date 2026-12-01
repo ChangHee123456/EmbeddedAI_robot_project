@@ -1,0 +1,184 @@
+{
+  "client_date": "2026-11-24",
+  "timezone": "Asia/Seoul",
+  "operator_request": "분류 ㄱㄱ",
+  "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --fresh-scene --execute --max 12",
+  "controller": "original deployed main sort_l2.py",
+  "transport_profile_applied": false,
+  "settings": {
+    "CARRY_Z_mm": 90,
+    "CUP_GRIP_degrees": 160,
+    "cup_fallback_grip_degrees": 120,
+    "MAX_X_mm": 290
+  },
+  "startup_feedback_degrees": [
+    85,
+    127,
+    0,
+    2,
+    90,
+    30
+  ],
+  "slots_before": {
+    "left": 0,
+    "right": 6
+  },
+  "slot_offsets": {
+    "left": 22,
+    "right": 18
+  },
+  "slots_available_before": {
+    "left": 8,
+    "right": 2
+  },
+  "preflight_image": "artifacts/dofbot_main_resume_preflight_20261124.jpg",
+  "preflight_visual": "Cup, bottle, ball, and AA battery visible; no hands visible.",
+  "meaning_of_results": "Controller ok/empty-grasp signals are recorded as reported; physical delivery and correct labels are not independently verified.",
+  "runs": [
+    {
+      "fresh_scene": true,
+      "device_times_timezone_unverified": true,
+      "attempts": [
+        {
+          "time": "08:09:56",
+          "cls": "ball",
+          "score": "0.909",
+          "x": "190.2",
+          "y": "-48.2",
+          "side": "right",
+          "result": "fail",
+          "note": "빈손 (그리퍼 168 / 닫는 값 170)"
+        },
+        {
+          "time": "08:10:08",
+          "cls": "bita500",
+          "score": "0.658",
+          "x": "152.1",
+          "y": "-28.1",
+          "side": "right",
+          "result": "fail",
+          "note": "빈손 (그리퍼 169 / 닫는 값 170)"
+        },
+        {
+          "time": "08:10:17",
+          "cls": "bita500",
+          "score": "0.845",
+          "x": "195.7",
+          "y": "-13.4",
+          "side": "right",
+          "result": "fail",
+          "note": "빈손 (그리퍼 168 / 닫는 값 170)"
+        },
+        {
+          "time": "08:10:29",
+          "cls": "defective",
+          "score": "0.796",
+          "x": "215.2",
+          "y": "37.3",
+          "side": "left",
+          "result": "ok",
+          "note": "left (45,215), 그리퍼 127"
+        }
+      ],
+      "new_controller_successes": {
+        "left": 1,
+        "right": 0
+      },
+      "stop_reason": "No eligible detections under main confidence and failure filters"
+    },
+    {
+      "fresh_scene": false,
+      "command": "python3 -u /tmp/dofbot_sort_remaining_20261124.py --execute --max 12",
+      "device_times_timezone_unverified": true,
+      "attempts": [
+        {
+          "time": "08:11:45",
+          "cls": "bita500",
+          "score": "0.706",
+          "x": "179.9",
+          "y": "23.6",
+          "side": "right",
+          "result": "fail",
+          "note": "빈손 (그리퍼 169 / 닫는 값 170)"
+        },
+        {
+          "time": "08:11:55",
+          "cls": "defective",
+          "score": "0.84",
+          "x": "205.0",
+          "y": "-58.7",
+          "side": "left",
+          "result": "ok",
+          "note": "left (85,200), 그리퍼 115"
+        },
+        {
+          "time": "08:12:12",
+          "cls": "cup",
+          "score": "0.531",
+          "x": "254.9",
+          "y": "-61.3",
+          "side": "right",
+          "result": "ok",
+          "note": "right (0,-180), 그리퍼 158"
+        },
+        {
+          "time": "08:12:32",
+          "cls": "cup",
+          "score": "0.863",
+          "x": "202.2",
+          "y": "-15.4",
+          "side": "right",
+          "result": "ok",
+          "note": "right (115,-140), 그리퍼 159"
+        }
+      ],
+      "new_controller_successes": {
+        "left": 1,
+        "right": 2
+      },
+      "stop_reason": "No eligible detections; remaining right-side targets blocked because destination slots full"
+    }
+  ],
+  "after_first_run": {
+    "feedback_degrees": [
+      86,
+      126,
+      0,
+      2,
+      90,
+      30
+    ],
+    "image": "artifacts/dofbot_main_resume_final_20261124.jpg",
+    "visual": "Cup no longer visible in central work area; bottle, partially obscured ball, and AA battery remain. AA now detected with high confidence.",
+    "physical_delivery": "Destination not visible in wrist-camera image; correct label and final placement not independently verified."
+  },
+  "outcome": {
+    "controller_ok_signals": {
+      "left": 2,
+      "right": 2
+    },
+    "empty_grasp_failures": 4,
+    "distinct_objects_correctly_delivered": null,
+    "remaining_visual": "Cup, defective bottle, AA battery and white ball visible in final image; controller ok signals do not prove all were physically sorted.",
+    "camera_image": "artifacts/dofbot_main_resume_end_20261124.jpg",
+    "final_feedback_degrees": [
+      85,
+      125,
+      0,
+      2,
+      90,
+      30
+    ],
+    "slot_counts_after": {
+      "left": 2,
+      "right": 8
+    },
+    "process": "completed; shell idle",
+    "settings_changed": false
+  },
+  "csv_snapshot": {
+    "repository_path": "grasp_integration/pick_attempts/main-sort-controller-log-20261124.csv",
+    "total_rows": 77,
+    "last_device_time": "08:12:32"
+  }
+}

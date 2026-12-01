@@ -1,0 +1,110 @@
+{
+  "name": "team-v2-six-markers-near-edge-100mm",
+  "source_pdf": "calib_sheet_v2.pdf",
+  "page_size_mm": [
+    297,
+    210
+  ],
+  "dictionary_label_in_pdf": "DICT_4X4_50",
+  "marker_black_side_mm": 30,
+  "near_edge_x_mm": 100,
+  "pdf_near_edge_x_mm": 110,
+  "world_x_offset_from_pdf_mm": -10,
+  "marker_world_centers_mm": {
+    "4": [
+      285,
+      40
+    ],
+    "5": [
+      285,
+      -40
+    ],
+    "6": [
+      240,
+      40
+    ],
+    "7": [
+      240,
+      -40
+    ],
+    "8": [
+      195,
+      40
+    ],
+    "9": [
+      195,
+      -40
+    ]
+  },
+  "check_points_mm": [
+    [
+      175,
+      0
+    ],
+    [
+      218,
+      0
+    ],
+    [
+      262,
+      0
+    ]
+  ],
+  "marker_bit_templates": {
+    "4": [
+      "000000",
+      "001010",
+      "001000",
+      "010010",
+      "011100",
+      "000000"
+    ],
+    "5": [
+      "000000",
+      "001110",
+      "010010",
+      "011000",
+      "011010",
+      "000000"
+    ],
+    "6": [
+      "000000",
+      "010010",
+      "011100",
+      "000100",
+      "011100",
+      "000000"
+    ],
+    "7": [
+      "000000",
+      "011000",
+      "001000",
+      "011110",
+      "000100",
+      "000000"
+    ],
+    "8": [
+      "000000",
+      "011110",
+      "011100",
+      "011010",
+      "010100",
+      "000000"
+    ],
+    "9": [
+      "000000",
+      "011000",
+      "011110",
+      "001010",
+      "001100",
+      "000000"
+    ]
+  },
+  "axes": {
+    "x": "robot forward",
+    "y": "robot left"
+  },
+  "user_confirmed_near_edge_mm": 100,
+  "user_confirmed_print_scale": true,
+  "physical_centering_and_rotation_independently_verified": false
+}
