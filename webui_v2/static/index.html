@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>VLA 제조 셀 관제</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script>
+    // 테마: 저장값 → 없으면 다크
+    try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+  </script>
+</head>
+<body>
+<div class="app">
+
+  <!-- 사이드바 (PC) / 하단 탭 (휴대폰) -->
+  <nav class="nav" id="nav">
+    <div class="nav-brand">
+      <div class="logo">V</div>
+      <div><b>VLA Cell</b><small>DOFBOT · Jetson Nano</small></div>
+    </div>
+    <a href="#/drive" data-page="drive"><i data-icon="drive"></i><span>운전</span></a>
+    <a href="#/log" data-page="log"><i data-icon="log"></i><span>로그</span></a>
+    <a href="#/metrics" data-page="metrics"><i data-icon="chart"></i><span>측정·평가</span></a>
+    <a href="#/scene" data-page="scene"><i data-icon="scan"></i><span>장면·보정</span></a>
+    <a href="#/settings" data-page="settings"><i data-icon="gear"></i><span>설정</span></a>
+    <div class="nav-foot">
+      <button class="icon-btn" id="themeBtn" title="테마 전환"><i data-icon="moon"></i></button>
+      <span class="badge-mock" id="mockBadge">MOCK</span>
+    </div>
+  </nav>
+
+  <div class="main">
+    <!-- 공통 상단 바 -->
+    <header class="topbar">
+      <h1 id="pageTitle">운전</h1>
+      <div class="status" id="status">
+        <span class="dot" data-key="jetson">Jetson</span>
+        <span class="dot" data-key="camera">카메라</span>
+        <span class="dot" data-key="llm">LLM</span>
+        <span class="dot" data-key="servo">서보</span>
+      </div>
+      <div class="spacer"></div>
+      <span class="chip" id="dryChip" title="설정에서 변경">모의 실행</span>
+      <div class="timer" id="timer" title="명령 경과 시간 (제한 3분)">00:00</div>
+      <button class="estop" id="estop"><i data-icon="stop"></i><span>긴급 정지</span></button>
+    </header>
+
+    <!-- ===== 운전 ===== -->
+    <section class="page" id="page-drive">
+      <div class="drive">
+        <div class="panel stream-panel">
+          <div class="panel-head">
+            <span>카메라</span>
+            <span class="muted small" id="streamInfo"></span>
+            <button class="icon-btn sm" id="streamRetry" title="다시 연결"><i data-icon="refresh"></i></button>
+          </div>
+          <div class="stream-wrap">
+            <img id="stream" alt="카메라 스트림">
+            <div class="stream-empty hidden" id="streamEmpty">
+              <b>카메라 스트림 연결 안 됨</b>
+              <small>Jetson에서 yolo_cam_web.py 실행 여부와 설정의 Jetson 주소를 확인하세요</small>
+            </div>
+          </div>
+          <div class="objects" id="objChips"></div>
+          <div class="mini-log" id="miniLog"></div>
+        </div>
+
+        <div class="panel chat-panel">
+          <div class="panel-head">
+            <div class="seg" id="seg">
+              <button class="active" data-pane="ai"><i data-icon="mic"></i>AI 명령</button>
+              <button data-pane="manual"><i data-icon="sliders"></i>수동 제어</button>
+            </div>
+            <span class="spacer"></span>
+            <span class="muted small" id="backend">계획기: mock</span>
+          </div>
+
+          <!-- 수동 제어 -->
+          <div class="pane hidden" id="pane-manual">
+            <div class="pane-scroll">
+              <div class="sub-head"><span>자세 · 그리퍼</span><span class="chip warn">로봇 미연결</span></div>
+              <div class="btn-grid">
+                <button data-act="home"><b>기본 자세</b><small>[72,89,90,91,81]</small></button>
+                <button data-act="look"><b>관측 자세</b><small>LOOK</small></button>
+                <button data-act="grip_open"><b>그리퍼 열기</b><small>open</small></button>
+                <button data-act="grip_close"><b>그리퍼 닫기</b><small>close</small></button>
+              </div>
+              <div class="sub-head"><span>서보 각도</span><span class="muted small">읽기 전용 · 미연결</span></div>
+              <div class="servos" id="servos"></div>
+            </div>
+          </div>
+
+          <!-- AI 명령 -->
+          <div class="pane" id="pane-ai">
+          <div class="chat" id="chat">
+            <div class="msg ai"><div class="bubble">물체를 박스로 옮기는 명령을 말하거나 입력해 주세요.
+              <div class="hint">예) 탁구공을 오른쪽 박스에 넣어줘</div></div></div>
+          </div>
+          <div class="voice-state hidden" id="voiceState"></div>
+          <form class="composer" id="composer">
+            <button type="button" class="icon-btn mic" id="mic" title="음성 입력"><i data-icon="mic"></i></button>
+            <input id="input" autocomplete="off" placeholder="명령을 입력하세요">
+            <button type="submit" class="icon-btn send" title="전송"><i data-icon="send"></i></button>
+          </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 로그 ===== -->
+    <section class="page hidden" id="page-log">
+      <div class="panel full">
+        <div class="toolbar">
+          <input id="logSearch" placeholder="검색">
+          <select id="logSrc"><option value="">전체 출처</option></select>
+          <select id="logLevel">
+            <option value="">전체 수준</option><option value="info">info</option>
+            <option value="ok">ok</option><option value="warn">warn</option><option value="error">error</option>
+          </select>
+          <label class="check"><input type="checkbox" id="logFollow" checked> 자동 스크롤</label>
+          <div class="spacer"></div>
+          <button id="logCsv"><i data-icon="download"></i>CSV 내보내기</button>
+        </div>
+        <div class="log-wrap" id="logWrap"><table class="tbl log-tbl"><thead><tr><th>시각</th><th>출처</th><th>내용</th></tr></thead><tbody id="logBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ===== 측정·평가 ===== -->
+    <section class="page hidden" id="page-metrics">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><span>명령 기록</span><button class="sm" id="metricsCsv"><i data-icon="download"></i>CSV</button></div>
+          <div class="scroll"><table class="tbl"><thead><tr><th>시각</th><th>명령</th><th>판단</th><th>지연</th><th>결과</th></tr></thead><tbody id="metricsBody"></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>시험 명령 세트</span><span class="chip">준비 중</span></div>
+          <div class="pad muted">
+            미리 정한 명령(L3·L4·거부·되묻기)을 한 번에 돌려 정답과 비교하는 기능이 들어갈 자리입니다.
+            실제 LLM을 연결한 뒤 계획 정확도·지연을 여기서 측정합니다.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 장면·보정 ===== -->
+    <section class="page hidden" id="page-scene">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><span>검출 물체</span><span class="chip" id="sceneMock">MOCK</span></div>
+          <div class="scroll"><table class="tbl"><thead><tr><th>id</th><th>물체</th><th>x (mm)</th><th>y (mm)</th><th>신뢰도</th></tr></thead><tbody id="sceneBody"></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><span>보정 상태</span><span class="chip">준비 중</span></div>
+          <div class="pad muted">호모그래피(H) 파일, 관측 자세, 터치 테스트 오차가 들어갈 자리입니다.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 설정 ===== -->
+    <section class="page hidden" id="page-settings">
+      <div class="panel narrow">
+        <div class="panel-head"><span>연결</span></div>
+        <form class="form pad" id="settingsForm">
+          <label>Jetson 스트리밍 주소
+            <div class="row"><input id="jetsonUrl" placeholder="165.229.126.92 또는 http://IP:5000"><button type="submit">저장</button></div>
+            <small class="muted">장소가 바뀌면 Jetson IP도 바뀝니다. Jetson에서 <code>hostname -I</code> 로 확인.</small>
+          </label>
+          <label class="check big"><input type="checkbox" id="dryRun" checked> 모의 실행 (로봇을 움직이지 않고 계획·경로만 확인)</label>
+          <div class="kv"><span>계획기(LLM)</span><b id="llmBackend">-</b></div>
+          <div class="kv"><span>음성 인식</span><b id="sttBackend">-</b></div>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+
+<template id="planTpl">
+  <div class="plan">
+    <div class="plan-title"></div>
+    <ol class="plan-steps"></ol>
+    <div class="plan-actions"><button class="primary run">실행</button><button class="cancel">취소</button></div>
+  </div>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
