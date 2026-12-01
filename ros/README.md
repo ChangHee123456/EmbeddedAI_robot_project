@@ -1,6 +1,6 @@
 # vla_ros — ROS1 노드 (보너스 "ROS 활용 +20")
 
-기존 코드(`jetson/ctrl`, `yolo_cam_web.py`)는 **수정하지 않고** 노드로 감쌌다. ROS 없이 `python3 sort_l2.py` 로 돌리는 기존 방식도 그대로 된다.
+기존 코드(`vlm_control_v3`, `yolo_cam_web.py`)는 **수정하지 않고** 노드로 감쌌다. ROS 없이 `python3 sort_l2.py` 로 돌리는 기존 방식도 그대로 된다.
 메시지는 전부 `std_msgs/String`(JSON) — Melodic(Jetson, Py3.6)·Noetic(PC, Py3.12) 공통, 빌드(catkin_make) 불필요.
 
 ```

@@ -24,7 +24,7 @@
 | Jetson | JetPack 4.6.1, Python 3.6, TensorRT 8.2, 접속 `ssh nano` (IP는 장소마다 다름) |
 | 스트리밍 서버 | Jetson `~/yolo_cam_web.py`, 포트 5000, 브라우저 `http://<젯슨IP>:5000` |
 | 비전 모델 (최신) | 저장소 `models/vision_v3.onnx` → Jetson `~/work/vla/v3/v3.engine` |
-| 제어 코드 | 저장소 `jetson/ctrl/` → Jetson `~/work/vla/ctrl/` |
+| 제어 코드 | 저장소 `vlm_control_v3/` → Jetson `~/work/vla/ctrl/` |
 | 클래스 (0~6) | `AA, ball, bita500, cup, defective, eraser, square` (모든 모델이 같은 순서) |
 
 ## 2. 절차
@@ -51,7 +51,7 @@ cd ~/work/vla/v3
 cp -r ~/work/vla/ctrl ~/work/vla/ctrl.bak_$(date +%Y%m%d)
 
 # PC -> Jetson: calib/ 폴더는 빼고 .py만 복사
-scp jetson/ctrl/*.py nano:~/work/vla/ctrl/
+scp vlm_control_v3/*.py nano:~/work/vla/ctrl/
 ```
 
 ### 2-3. 스트리밍 서버를 v3로 실행

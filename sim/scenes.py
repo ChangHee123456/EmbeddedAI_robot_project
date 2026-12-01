@@ -16,7 +16,7 @@ SHAPES = {
     "ball":      dict(kind="sphere", r=20.0, mass=2.7, rgba="0.98 0.55 0.10 1"),              # 탁구공
     "eraser":    dict(kind="box", size=(44, 22, 12), mass=20, rgba="0.25 0.45 0.85 1"),       # 강의 치수
     "cup":       dict(kind="cup", r=24.0, h=56, wall=1.5, mass=3, rgba="0.96 0.96 0.94 1"),   # 미니 종이컵 (강의 56 mm)
-    "bita500":   dict(kind="bottle", r=16.8, h=120, mass=150, rgba="0.42 0.22 0.08 1"),       # 가득 찬 병 (가정)
+    "bita500":   dict(kind="bottle", r=21.0, h=138, mass=150, rgba="0.42 0.22 0.08 1"),       # 2026-11-28 실측 높이 138, 지름 42 (무게는 가정)
 }
 
 # 장면: [(cls, x, y, yaw)]. 관측 자세 [86,126] 에서 화면에 들어오고 sort_l2 MAX_X(290) 안인 곳.
@@ -104,5 +104,7 @@ def build(scene, jitter=0.0, seed=None):
     return xml, items
 
 # 물체별 단독 시험: l2_basic 과 같은 자리에 하나만 (연쇄 실패와 진짜 잡기 실패를 나누기 위함). 예: --scene solo_AA
+# 공을 두 H(기존 큐브 H / v3 마커 H) 모두의 화면 안쪽에 둔 단독 시험 (l2_basic 의 (270,-90)은 v3 H 에서 화면 오른쪽 끝에 잘림)
+SCENES["solo_ball_in"] = [("ball", 260, -50, 0)]
 for _cls, _x, _y, _yaw in SCENES["l2_basic"]:
     SCENES["solo_" + _cls] = [(_cls, _x, _y, _yaw)]

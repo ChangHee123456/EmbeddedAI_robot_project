@@ -2,11 +2,11 @@
   "time": "2026-11-28T16:22:38.103846",
   "method": "team v2 ID4..9 six projective centers; median of raw frames",
   "look_pose": [
-    85,
-    127,
+    86,
+    126,
     0,
-    2,
-    89,
+    1,
+    90,
     30
   ],
   "H": [
@@ -412,9 +412,21 @@
   "max_side_error_mm": 1.7318577222774856,
   "max_center_jitter_px": 0.8452709502646306,
   "image_checks_passed": true,
-  "physical_print_scale_verified": false,
+  "physical_print_scale_verified": true,
   "physical_centering_and_rotation_verified": false,
   "independent_robot_xy_checks_passed": false,
   "validated": false,
-  "active_calibration_replaced": false
+  "active_calibration_replaced": true,
+  "look_pose_measured": [
+    85,
+    127,
+    0,
+    2,
+    89,
+    30
+  ],
+  "return_pose_repeatability_verified": false,
+  "must_recheck_visible_reference_markers_after_any_motion": true,
+  "activation_reason": "Observation return changed marker mapping by 3 to 5 mm; refresh same sheet and placement before cube test",
+  "previous_calibration_backup": "/home/nano/work/vla/calibration_team_v2_100mm_20261128/cube_pose_recheck_162229/previous_active"
 }

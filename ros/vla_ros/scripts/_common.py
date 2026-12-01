@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""노드 공통: 기존 제어 코드(jetson/ctrl) 경로, JSON 메시지, sim 보정값.
+"""노드 공통: 기존 제어 코드(vlm_control_v3) 경로, JSON 메시지, sim 보정값.
 
 기존 코드는 한 글자도 고치지 않는다. 노드가 import 해서 쓰고, sim 일 때만 메모리에서 부품을 바꿔 끼운다.
 Python 3.6 (Jetson) ~ 3.12 (PC) 모두에서 돌게 쓴다.
@@ -15,7 +15,7 @@ from std_msgs.msg import String
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-DEFAULT_CTRL = os.path.join(REPO, "jetson", "ctrl")
+DEFAULT_CTRL = os.path.join(REPO, "vlm_control_v3")
 SIM_DIR = os.path.join(REPO, "sim")
 
 try:
@@ -25,7 +25,7 @@ except Exception:
 
 
 def use_ctrl():
-    """~ctrl_dir 파라미터(기본: 저장소 jetson/ctrl) 를 import 경로에 넣는다."""
+    """~ctrl_dir 파라미터(기본: 저장소 vlm_control_v3) 를 import 경로에 넣는다."""
     d = rospy.get_param("~ctrl_dir", DEFAULT_CTRL)
     d = os.path.expanduser(d)
     if d not in sys.path:
