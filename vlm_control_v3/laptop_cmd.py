@@ -61,6 +61,21 @@ MOCK_COMP_OBJECTS = [
     {"id": 5, "cls": "defective", "real_cls": "square", "label_ko": "큐브", "condition_ko": "불량(오염/얼룩)", "defect": True, "defect_kinds": ["stain"], "inspect_reason": "빨간색 불량 큐브(오염/얼룩)", "inspected": True, "score": 0.94, "x": 230.0, "y": -50.0, "pos_hint": "오른쪽", "reachable": True, "unreachable_reason": None},
 ]
 
+# 전 품목 가상 장면 (정상품 6종 각 1개 + 불량품 5종 각 1개 = 총 11개, 건전지 1개)
+MOCK_ALL_OBJECTS = [
+    {"id": 0,  "cls": "AA",        "real_cls": "AA",      "label_ko": "건전지",  "condition_ko": "정상품",           "defect": False, "defect_kinds": ["none"],     "inspected": True, "score": 0.95, "x": 175.0, "y":  60.0, "pos_hint": "왼쪽",   "reachable": True, "unreachable_reason": None},
+    {"id": 1,  "cls": "square",    "real_cls": "square",  "label_ko": "큐브",    "condition_ko": "정상품",           "defect": False, "defect_kinds": ["none"],     "inspected": True, "score": 0.94, "x": 175.0, "y":  20.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
+    {"id": 2,  "cls": "eraser",    "real_cls": "eraser",  "label_ko": "지우개",  "condition_ko": "정상품",           "defect": False, "defect_kinds": ["none"],     "inspected": True, "score": 0.93, "x": 175.0, "y": -20.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
+    {"id": 3,  "cls": "bita500",   "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "정상품",           "defect": False, "defect_kinds": ["none"],     "has_cap": True,  "has_label": True,  "inspected": True, "score": 0.96, "x": 175.0, "y": -60.0, "pos_hint": "오른쪽", "reachable": True, "unreachable_reason": None},
+    {"id": 4,  "cls": "ball",      "real_cls": "ball",    "label_ko": "공",      "condition_ko": "정상품",           "defect": False, "defect_kinds": ["none"],     "inspected": True, "score": 0.95, "x": 205.0, "y":  50.0, "pos_hint": "왼쪽",   "reachable": True, "unreachable_reason": None},
+    {"id": 5,  "cls": "cup",       "real_cls": "cup",     "label_ko": "종이컵",  "condition_ko": "정상품",           "defect": False, "defect_kinds": ["none"],     "inspected": True, "score": 0.94, "x": 205.0, "y":   0.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
+    {"id": 6,  "cls": "defective", "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "불량(뚜껑 없음)",  "defect": True,  "defect_kinds": ["no_cap"],   "has_cap": False, "has_label": True,  "inspect_reason": "병 입구에 뚜껑이 없음", "inspected": True, "score": 0.92, "x": 205.0, "y": -50.0, "pos_hint": "오른쪽", "reachable": True, "unreachable_reason": None},
+    {"id": 7,  "cls": "defective", "real_cls": "bita500", "label_ko": "비타500", "condition_ko": "불량(라벨 없음)",  "defect": True,  "defect_kinds": ["no_label"], "has_cap": True,  "has_label": False, "inspect_reason": "몸통 라벨이 벗겨져 없음", "inspected": True, "score": 0.90, "x": 235.0, "y":  60.0, "pos_hint": "왼쪽",   "reachable": True, "unreachable_reason": None},
+    {"id": 8,  "cls": "defective", "real_cls": "ball",    "label_ko": "공",      "condition_ko": "불량(찌그러짐)",   "defect": True,  "defect_kinds": ["dent"],     "inspect_reason": "주황 탁구공 옆면이 움푹 찌그러짐", "inspected": True, "score": 0.91, "x": 235.0, "y":  20.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
+    {"id": 9,  "cls": "defective", "real_cls": "square",  "label_ko": "큐브",    "condition_ko": "불량(오염/얼룩)",  "defect": True,  "defect_kinds": ["stain"],    "inspect_reason": "빨간색 불량 큐브(오염/얼룩)", "inspected": True, "score": 0.93, "x": 235.0, "y": -20.0, "pos_hint": "가운데", "reachable": True, "unreachable_reason": None},
+    {"id": 10, "cls": "defective", "real_cls": "cup",     "label_ko": "종이컵",  "condition_ko": "불량(찌그러짐)",   "defect": True,  "defect_kinds": ["dent"],     "inspect_reason": "하얀 종이컵 옆면이 찌그러짐", "inspected": True, "score": 0.92, "x": 235.0, "y": -60.0, "pos_hint": "오른쪽", "reachable": True, "unreachable_reason": None},
+]
+
 TRACE_LOG_PATH = os.path.join(HERE, "logs", "trace.jsonl")
 
 
@@ -104,7 +119,9 @@ def _http_json(url, method="GET", payload=None, timeout=60):
         )
 
 
-def fetch_scene(jetson_url, mock=False, mock_defects=False, mock_comp=False, move_look=False, use_image=True):
+def fetch_scene(jetson_url, mock=False, mock_defects=False, mock_comp=False, mock_all=False, move_look=False, use_image=True):
+    if mock_all:
+        return [dict(o) for o in MOCK_ALL_OBJECTS], None
     if mock_comp:
         return [dict(o) for o in MOCK_COMP_OBJECTS], None
     if mock_defects:
@@ -132,13 +149,13 @@ def print_scene(objects, is_mock=False):
               % (o["id"], o["cls"], o.get("label_ko", ""), o.get("score", 0.0), pos, status, cond))
 
 
-def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False, mock_comp=False,
+def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False, mock_comp=False, mock_all=False,
              use_image=True, provider=None, model=None, retries=2, force_inspect=False):
     """명령 1회 처리. 되묻기(clarify) 상태면 'clarify'를 반환해 다음 입력과 이어 붙일 수 있게 한다."""
     t0 = time.time()
-    is_any_mock = bool(mock or mock_defects or mock_comp)
+    is_any_mock = bool(mock or mock_defects or mock_comp or mock_all)
     objects, image_b64 = fetch_scene(
-        jetson_url, mock=mock, mock_defects=mock_defects, mock_comp=mock_comp,
+        jetson_url, mock=mock, mock_defects=mock_defects, mock_comp=mock_comp, mock_all=mock_all,
         move_look=False, use_image=use_image
     )
     _trace(t0, "OBSERVE", command=command, count=len(objects), mock=is_any_mock)
@@ -298,6 +315,7 @@ def main():
     ap.add_argument("--mock", action="store_true", help="Jetson 연결 없이 가상 물체 6개로 계획기만 시험")
     ap.add_argument("--mock-defects", action="store_true", help="가상 불량 비타500(뚜껑없음/라벨없음/정상) 장면으로 L5 계획 시험")
     ap.add_argument("--mock-comp", action="store_true", help="경진대회 실전형 가상 장면(정상 3종 + 불량 3종 P1~P6)으로 R1~R6 시험")
+    ap.add_argument("--mock-all", action="store_true", help="전 품목 가상 장면(정상품 6종 각 1개 + 불량품 5종 각 1개 = 총 11개)으로 시험")
     ap.add_argument("--inspect", action="store_true", help="명령어와 무관하게 항상 L5 물체 확대 외관 검사를 수행")
     ap.add_argument("--no-image", action="store_true", help="카메라 이미지를 빼고 장면 JSON 텍스트만 전송")
     ap.add_argument("--provider", choices=["auto", "gemini", "openai", "claude", "ollama", "local"], default=None,
@@ -322,13 +340,13 @@ def main():
     use_image = not args.no_image
     execute = args.execute
     retries = max(0, int(args.retries))
-    is_mock_mode = bool(args.mock or args.mock_defects or args.mock_comp)
+    is_mock_mode = bool(args.mock or args.mock_defects or args.mock_comp or args.mock_all)
 
     if args.cmd:
         try:
             run_once(args.cmd, args.jetson, execute=execute, mock=args.mock,
-                     mock_defects=args.mock_defects, mock_comp=args.mock_comp, use_image=use_image,
-                     provider=args.provider, model=args.model,
+                     mock_defects=args.mock_defects, mock_comp=args.mock_comp, mock_all=args.mock_all,
+                     use_image=use_image, provider=args.provider, model=args.model,
                      retries=retries, force_inspect=args.inspect)
         except Exception as e:
             print("\n[오류] %s" % e)
@@ -369,7 +387,8 @@ def main():
             continue
         if line == "/inspect":
             if is_mock_mode:
-                objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects, mock_comp=args.mock_comp)
+                objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects,
+                                      mock_comp=args.mock_comp, mock_all=args.mock_all)
                 print_scene(objs, is_mock=True)
             else:
                 try:
@@ -423,7 +442,7 @@ def main():
         if line == "/obs":
             try:
                 objs, _ = fetch_scene(args.jetson, mock=args.mock, mock_defects=args.mock_defects,
-                                      mock_comp=args.mock_comp, move_look=False, use_image=False)
+                                      mock_comp=args.mock_comp, mock_all=args.mock_all, move_look=False, use_image=False)
                 print_scene(objs, is_mock=is_mock_mode)
             except Exception as e:
                 print("[오류] %s" % e)
@@ -454,8 +473,8 @@ def main():
         try:
             result = run_once(
                 full_cmd, args.jetson, execute=execute, mock=args.mock,
-                mock_defects=args.mock_defects, mock_comp=args.mock_comp, use_image=use_image,
-                provider=args.provider, model=args.model,
+                mock_defects=args.mock_defects, mock_comp=args.mock_comp, mock_all=args.mock_all,
+                use_image=use_image, provider=args.provider, model=args.model,
                 retries=retries, force_inspect=args.inspect
             )
             if result == "clarify":
