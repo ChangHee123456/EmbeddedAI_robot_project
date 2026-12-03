@@ -96,8 +96,7 @@ def _find_defect_kinds(text):
 
 
 def _parse_limit(text):
-    if any(w in text for w in ("전부", "모두", "다 ", "다.", "나머지")) or text.endswith("다"):
-        return None
+    # 명시적 개수(1개, 2개, 하나만 등)가 있으면 '모두/전부'보다 우선 적용
     if any(w in text for w in ("하나만", "1개만", "한 개만", "하나", "1개", "한 개")):
         return 1
     m = re.search(r"(\d+)\s*개", text)
@@ -107,6 +106,8 @@ def _parse_limit(text):
         return 2
     if "세 개" in text:
         return 3
+    if any(w in text for w in ("전부", "모두", "다 ", "다.", "나머지")) or text.endswith("다"):
+        return None
     return None
 
 
@@ -147,7 +148,7 @@ def _match_objects(text, objects, used_ids):
         for o in pool:
             if not _is_defective(o):
                 matched.append(o)
-    elif any(w in text for w in ("나머지", "전부", "모두", "다")):
+    elif any(w in text for w in ("나머지", "다른건", "다른 건", "다른 것", "다른것", "그 외", "전부", "모두", "다")):
         matched = list(pool)
 
     # 위치 힌트 필터 (예: "왼쪽 건전지")
@@ -168,34 +169,148 @@ def _match_objects(text, objects, used_ids):
 
 
 def _resolve_condition(command, objects):
-    """'~가 있으면 A, 없으면 B' 조건문을 현재 장면 기준으로 평가해 실행할 절만 반환한다."""
-    m = re.search(r"(.+?)(?:이|가)?\s*있으면\s*(.+?)(?:,|\s)+(?:없으면|아니면)\s*(.+)", command)
-    if not m:
-        return None
-    cond_part, then_part, else_part = m.group(1), m.group(2), m.group(3)
-    cond_objs = _match_objects(cond_part, objects, set())
-    if cond_objs:
-        # then_part에 대상 물체가 생략되어 있으면 cond_part의 물체를 이어 붙임
-        if not _find_classes(then_part) and not _find_defect_kinds(then_part):
-            return cond_part.strip() + " " + then_part.strip()
-        return then_part.strip()
-    return else_part.strip()
+    """'~가 있으면 A, 없으면 B' 및 '~가 없으면 A, 있으면 B' 조건문을 현재 장면 기준으로 치환한다."""
+    prefix_pat = r"^(.*(?:,|마지막에|그\s*다음(?:에)?|정리하고|넣고|옮기고|버리고|치우고)\s+)?"
+    # 패턴 1: X 있으면 A, 없으면 B
+    m1 = re.search(
+        prefix_pat + r"([^,]+?)(?:이|가)?\s*있으면\s*(.+?)(?:,|(?:\s*(?:옮기고|넣고|버리고|치우고|하고))|\s)+(?:없으면|아니면)\s*(.+)",
+        command,
+    )
+    if m1:
+        prefix = (m1.group(1) or "").strip()
+        cond_part, then_part, else_part = m1.group(2), m1.group(3), m1.group(4)
+        cond_objs = _match_objects(cond_part, objects, set())
+        chosen = then_part.strip() if cond_objs else else_part.strip()
+        if cond_objs and not _find_classes(chosen) and not _find_defect_kinds(chosen):
+            chosen = cond_part.strip() + " " + chosen
+        return (prefix + ", " + chosen) if prefix else chosen
+
+    # 패턴 2 (역순): X 없으면 A, 있으면 B
+    m2 = re.search(
+        prefix_pat + r"([^,]+?)(?:이|가)?\s*없으면\s*(.+?)(?:,|(?:\s*(?:옮기고|넣고|버리고|치우고|하고))|\s)+있으면\s*(.+)",
+        command,
+    )
+    if m2:
+        prefix = (m2.group(1) or "").strip()
+        cond_part, absent_part, present_part = m2.group(2), m2.group(3), m2.group(4)
+        cond_objs = _match_objects(cond_part, objects, set())
+        chosen = present_part.strip() if cond_objs else absent_part.strip()
+        if cond_objs and not _find_classes(chosen) and not _find_defect_kinds(chosen):
+            chosen = cond_part.strip() + " " + chosen
+        return (prefix + ", " + chosen) if prefix else chosen
+
+    # 패턴 3 (단일 조건문): X 있으면 Y  /  X 없으면 Y
+    m3 = re.search(prefix_pat + r"([^,]+?)(?:이|가)?\s*(있으면|없으면)\s*(.+)", command)
+    if m3:
+        prefix = (m3.group(1) or "").strip()
+        cond_part, cond_op, body_part = m3.group(2), m3.group(3), m3.group(4).strip()
+        cond_exists = bool(_match_objects(cond_part, objects, set()))
+        ok_cond = cond_exists if cond_op == "있으면" else (not cond_exists)
+        if ok_cond:
+            chosen = body_part
+            first_seg = re.split(r"(?:\.|,|그\s*다음)", chosen, maxsplit=1)[0]
+            if cond_exists and not _find_classes(first_seg) and not _find_defect_kinds(first_seg) and not re.search(r"(?:빼고|제외)", first_seg):
+                chosen = cond_part.strip() + " " + chosen
+            return (prefix + ", " + chosen) if prefix else chosen
+        return prefix if prefix else "__COND_FALSE__"
+
+    return None
 
 
 def _split_clauses(command):
     """복합 명령을 순서대로 실행할 절(clause) 리스트로 분리한다."""
-    # '그다음', '마지막에', '넣고', '옮기고', '버리고', '치우고', '모으고', ',' 기준 분리
-    parts = re.split(
-        r"(?:,\s*(?:그다음(?:에)?|그리고|마지막에)?|\s+그다음(?:에)?\s+|\s+마지막에\s+|(?:넣고|옮기고|버리고|치우고|모으고)\s+)",
+    # 쉼표 없이 '오른쪽 다른건...' 처럼 박스 뒤에 새 주어가 바로 이어지는 경우도 절로 분리
+    norm = re.sub(
+        r"((?:왼쪽|좌측|오른쪽|우측)(?:\s*(?:박스|상자))?(?:으로|로|에)?)\s+(?=(?:다른\s*건|다른\s*것|나머지|정상품|불량품|결함))",
+        r"\1, ",
         command,
     )
-    return [p.strip() for p in parts if p and p.strip()]
+    parts = re.split(
+        r"(?:\.\s+(?:그\s*다음(?:에)?\s+|그리고\s+)?|,\s*(?:그\s*다음(?:에)?|그리고)?|\s+그\s*다음(?:에)?\s+|(?:정리하고|모아두고|모으고|넣고|옮기고|버리고|치우고|놓고|두고)\s+)",
+        norm,
+    )
+    clauses = [p.strip() for p in parts if p and p.strip()]
+    # 도치법 병합: 앞절에 박스만 있고 물체명이 없는데, 바로 뒷절에 물체명만 있고 박스가 없으면 한 절로 합침
+    merged = []
+    for c in clauses:
+        if (
+            merged
+            and _find_box(merged[-1]) is not None
+            and not _find_classes(merged[-1])
+            and not _find_defect_kinds(merged[-1])
+            and not any(w in merged[-1] for w in DEFECT_GENERIC_WORDS + NORMAL_WORDS)
+            and _find_box(c) is None
+            and (_find_classes(c) or _find_defect_kinds(c) or any(w in c for w in DEFECT_GENERIC_WORDS + NORMAL_WORDS))
+        ):
+            merged[-1] = merged[-1] + " " + c
+        else:
+            merged.append(c)
+    clauses = merged
+    # '마지막에'가 포함된 절은 실제 실행 순서의 맨 뒤로 배치
+    normal_c = [c for c in clauses if "마지막에" not in c]
+    last_c = [c for c in clauses if "마지막에" in c]
+    return normal_c + last_c
+
+
+CONFIRM_WORDS = (
+    "응", "네", "예", "그래", "좋아", "상관없", "아무거나", "포함", "둘 다", "둘다",
+    "있는 것만", "있는것만", "1개만", "하나만", "한 개만", "그냥",
+    "옮겨", "치워", "버려", "넣어", "놓아", "정리", "모아", "알겠어",
+)
+
+
+def _apply_clarify_answer(cmd):
+    """되묻기 후 '(추가 지정: ...)' 답변이 붙어 오면 (정리된 명령, clarify_box, confirmed, clarify_state)를 반환한다."""
+    clarify_box = None
+    confirmed = False
+    clarify_state = None
+    base = cmd
+    while True:
+        m = re.search(r"\(추가 지정:\s*([^()]+?)\)\s*$", base)
+        if not m:
+            break
+        base = base[:m.start()].strip()
+        ans = m.group(1).strip()
+        if any(w in ans for w in CONFIRM_WORDS):
+            confirmed = True
+        has_ans_norm = any(w in ans for w in NORMAL_WORDS)
+        has_ans_def = any(w in ans for w in DEFECT_GENERIC_WORDS)
+        if has_ans_norm and has_ans_def:
+            confirmed = True
+        elif has_ans_norm:
+            confirmed = True
+            if clarify_state is None:
+                clarify_state = "normal"
+        elif has_ans_def:
+            confirmed = True
+            if clarify_state is None:
+                clarify_state = "defect"
+        ans_box = _find_box(ans)
+        ans_objs = _find_classes(ans) or _find_defect_kinds(ans)
+
+        if ans_box:
+            if clarify_box is None:
+                clarify_box = ans_box
+            for w in AMBIGUOUS_BOX_WORDS:
+                if w in base:
+                    base = base.replace(w, ans)
+        if ans_objs:
+            replaced = False
+            for w in AMBIGUOUS_OBJ_WORDS:
+                if w in base:
+                    base = base.replace(w, ans)
+                    replaced = True
+            if not replaced and not ans_box:
+                base = ans + " " + base
+        if not ans_box and not ans_objs and not confirmed:
+            base = base + " " + ans
+    return base, clarify_box, confirmed, clarify_state
 
 
 def make_local_plan(command, objects):
     """로컬 규칙 기반으로 (plan, meta)를 생성한다."""
     t0 = time.time()
-    cmd = (command or "").strip()
+    cmd, clarify_box, confirmed, clarify_state = _apply_clarify_answer((command or "").strip())
 
     def _ret(status, steps, msg):
         return (
@@ -218,59 +333,127 @@ def make_local_plan(command, objects):
         if pat in cmd:
             return _ret("refuse", [], "죄송합니다. 현재 로봇은 집어서 왼쪽·오른쪽 상자로 옮기는 작업만 할 수 있습니다.")
 
-    # 2. R6-2 모호한 표현 되묻기
-    has_ambig_box = any(w in cmd for w in AMBIGUOUS_BOX_WORDS) and (_find_box(cmd) is None)
-    if has_ambig_box:
-        return _ret("clarify", [], "어느 상자로 옮길까요? 왼쪽 또는 오른쪽을 지정해 주세요.")
+    # 2. R6-2 모호한 표현 되묻기 (부분적으로 모호한 표현이 섞여 있어도 되묻기)
+    if any(w in cmd for w in AMBIGUOUS_BOX_WORDS):
+        return _ret("clarify", [], "어느 상자로 옮길까요? 모호한 위치 대신 왼쪽 또는 오른쪽을 지정해 주세요.")
 
     has_ambig_obj = any(w in cmd for w in AMBIGUOUS_OBJ_WORDS) and not _find_classes(cmd) and not _find_defect_kinds(cmd)
     if has_ambig_obj:
         return _ret("clarify", [], "어떤 물체를 옮길까요? 물체 이름(예: 건전지, 지우개, 비타500 등)을 알려주세요.")
 
-    # 3. 조건문 (~가 있으면 ... 없으면 ...) 선평가
+    # 3. 조건문 (~가 있으면 ... 없으면 ... / 단일 조건문) 선평가
     cond_resolved = _resolve_condition(cmd, objects)
+    if cond_resolved == "__COND_FALSE__":
+        return _ret("refuse", [], "조건에 해당하지 않아 옮길 물체가 없습니다.")
     work_cmd = cond_resolved if cond_resolved else cmd
 
-    # 4. 제외문 (~만 빼고 나머지/전부 ...) 처리
-    excl_m = re.search(r"(.+?)(?:만)?\s*(?:빼고|제외하고|제외)\s*(.+)", work_cmd)
-    if excl_m:
-        excl_part, rest_part = excl_m.group(1), excl_m.group(2)
-        box = _find_box(rest_part) or _find_box(work_cmd)
-        if not box:
-            return _ret("clarify", [], "나머지 물체들을 왼쪽과 오른쪽 중 어느 상자에 넣을까요?")
-        excluded_objs = _match_objects(excl_part, objects, set())
-        excl_ids = {o["id"] for o in excluded_objs}
-        targets = [o for o in objects if o.get("reachable", True) and o["id"] not in excl_ids]
-        if not targets:
-            return _ret("refuse", [], "제외하고 옮길 수 있는 물체가 없습니다.")
-        steps = [{"object_id": o["id"], "box": box} for o in targets]
-        return _ret("ok", steps, "[로컬 규칙] 제외 조건을 적용해 %d개 물체를 %s 상자로 옮깁니다." % (len(steps), "왼쪽" if box == "left" else "오른쪽"))
-
-    # 5. 일반 단일/다단계/순서/불량 명령 처리
+    # 4. 일반 단일/다단계/순서/제외/불량 명령 처리 (절 단위로 처리)
     clauses = _split_clauses(work_cmd)
     default_box = _find_box(work_cmd)
     steps = []
     used_ids = set()
 
-    for clause in clauses:
-        # 한 절 안에 '과/와'로 묶인 서로 다른 세부 불량(예: "찌그러진 공과 얼룩 묻은 큐브를 왼쪽에") 처리
-        box = _find_box(clause) or default_box
-        sub_parts = re.split(r"(?:과|와|하고)\s+", clause)
+    def _with_state(txt):
+        if not clarify_state or _find_defect_kinds(txt) or any(w in txt for w in DEFECT_GENERIC_WORDS + NORMAL_WORDS):
+            return txt
+        return ("정상품 " if clarify_state == "normal" else "불량품 ") + txt
+
+    # 다른 절에 명시적으로 지정된 물체(예: '공은 마지막에 오른쪽 상자에')가 있으면,
+    # 앞선 불량/나머지 절에서 먼저 빼앗아 가지 않도록 예약 ID 파악
+    explicit_single_ids = set()
+    if len(clauses) > 1:
+        for c in clauses:
+            if not re.search(r"(?:빼고|제외하고|제외)", c) and _find_classes(c) and not any(w in c for w in ("나머지", "다른건", "다른 건", "전부", "모두")):
+                for o in _match_objects(_with_state(c), objects, set()):
+                    explicit_single_ids.add(o["id"])
+
+    for idx_c, clause in enumerate(clauses):
+        # 여러 절이 있을 때 박스가 빠진 절 처리:
+        # 단, '건전지 1개, 지우개 1개, 나무 블록 1개를 좌측 박스에'처럼 동사·박스 없이 쉼표로 나열된 앞 절은 뒤 절의 박스를 공유!
+        clause_box = _find_box(clause) or clarify_box
+        has_action_verb = bool(re.search(r"(?:넣|옮|버|치|놓|정리|모아|모으|두)", clause))
+        if clause_box is None and len(clauses) > 1 and not has_action_verb:
+            for nxt in clauses[idx_c + 1:]:
+                nb = _find_box(nxt)
+                if nb:
+                    clause_box = nb
+                    break
+        box = clause_box if len(clauses) > 1 else (clause_box or default_box)
+
+        excl_m = re.search(r"(.+?)(?:만)?\s*(?:빼고|제외하고|제외)\s*(.+)", clause)
         sub_matched = []
-        if len(sub_parts) > 1 and any(_find_defect_kinds(sp) for sp in sub_parts):
-            for sp in sub_parts:
-                for o in _match_objects(sp, objects, used_ids):
-                    if o["id"] not in used_ids:
-                        sub_matched.append(o)
-                        used_ids.add(o["id"])
-        else:
-            for o in _match_objects(clause, objects, used_ids):
+        if excl_m:
+            excl_part, rest_part = excl_m.group(1), excl_m.group(2)
+            excl_ids = {o["id"] for o in _match_objects(_with_state(excl_part), objects, set())}
+            # rest_part에 '불량품/정상품' 같은 범위 조건이 있으면 그 범위 안에서만 제외
+            cand_objs = _match_objects(rest_part, objects, used_ids | excl_ids)
+            if not cand_objs and not any(w in rest_part for w in DEFECT_GENERIC_WORDS + NORMAL_WORDS):
+                cand_objs = [o for o in objects if o.get("reachable", True) and o["id"] not in (used_ids | excl_ids)]
+            for o in cand_objs:
+                if len(clauses) > 1 and o["id"] in explicit_single_ids:
+                    continue
                 if o["id"] not in used_ids:
                     sub_matched.append(o)
                     used_ids.add(o["id"])
+        else:
+            eff_clause = _with_state(clause)
+            sub_parts = re.split(r"(?:과|와|하고)\s+", eff_clause)
+            if len(sub_parts) > 1 and any(_find_defect_kinds(sp) for sp in sub_parts):
+                for sp in sub_parts:
+                    for o in _match_objects(sp, objects, used_ids):
+                        if o["id"] not in used_ids:
+                            sub_matched.append(o)
+                            used_ids.add(o["id"])
+            else:
+                for o in _match_objects(eff_clause, objects, used_ids):
+                    if o["id"] not in used_ids:
+                        sub_matched.append(o)
+                        used_ids.add(o["id"])
+
+        # 같은 종류의 물체에 정상품과 불량품이 함께 있는데 정상/불량을 명시하지 않았고 '전부/모두'도 아니면 되묻기
+        if (
+            not confirmed
+            and not excl_m
+            and not _find_defect_kinds(clause)
+            and not any(w in clause for w in DEFECT_GENERIC_WORDS + NORMAL_WORDS + ("전부", "모두", "나머지", "다른건", "다른 건"))
+            and _find_classes(clause)
+        ):
+            for cname in _find_classes(clause):
+                same_cls_pool = [o for o in objects if o.get("reachable", True) and _obj_real_cls(o) == cname]
+                has_norm = any(not _is_defective(o) for o in same_cls_pool)
+                has_def = any(_is_defective(o) for o in same_cls_pool)
+                if has_norm and has_def:
+                    ko_name = same_cls_pool[0].get("label_ko") or cname
+                    return _ret(
+                        "clarify",
+                        [],
+                        "화면에 정상 %s와(과) 불량 %s이(가) 함께 있습니다. 정상품, 불량품 중 어떤 것을 옮길까요? (상관없으면 '포함' 또는 '응')"
+                        % (ko_name, ko_name),
+                    )
+
+        # 앞 단계에서 이미 다 써버려 뒷 단계 물체가 0개가 된 경우 되묻기
+        if not confirmed and not sub_matched and len(steps) > 0 and _find_classes(clause):
+            req_cls = _find_classes(clause)
+            if any(_obj_real_cls(o) in req_cls for o in objects if o.get("reachable", True)):
+                return _ret(
+                    "clarify",
+                    [],
+                    "'%s'에 필요한 물체가 이미 앞 단계에서 모두 사용되어 부족합니다. 앞 단계(%d개)만 옮길까요?"
+                    % (clause, len(steps)),
+                )
+
+        # 요청한 개수(예: 2개)보다 실제 장면에 있는 물체가 부족하면 임의로 옮기지 않고 되묻기
+        req_limit = _parse_limit(clause)
+        if not confirmed and req_limit is not None and 0 < len(sub_matched) < req_limit:
+            return _ret(
+                "clarify",
+                [],
+                "요청하신 물체는 %d개인데 현재 화면에는 %d개뿐입니다. 있는 %d개만 옮길까요?"
+                % (req_limit, len(sub_matched), len(sub_matched)),
+            )
 
         if sub_matched and not box:
-            return _ret("clarify", [], "어느 상자로 옮길까요? 왼쪽 또는 오른쪽을 지정해 주세요.")
+            return _ret("clarify", [], "'%s'의 물체는 왼쪽과 오른쪽 중 어느 상자로 옮길까요?" % clause)
         for o in sub_matched:
             steps.append({"object_id": o["id"], "box": box})
 
