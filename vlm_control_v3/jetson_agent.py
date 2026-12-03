@@ -39,6 +39,9 @@ DROP_ZONES = {
 SLOT_COUNTS = {"left": 0, "right": 0}
 MAX_MATCH_DIST_MM = 260.0   # R6-1 복구 시험 대응: 심판이 다른 칸(P1~P6)으로 물체를 옮겨도 매트 전체에서 다시 찾음
 MIN_OBS_SCORE = 0.40
+TOP_CHECK = True            # 2026-12-03: 위가 잘린 병은 손목을 올려 뚜껑을 보고 판정 (끄려면 False, 또는 /observe?topcheck=0)
+TOP_BOTTLE_ASPECT = 1.3     # 손목 올림 화면 박스가 높이 >= 폭 x 이 값이면 병 (12/3 실측: 병 480x173, 480x226)
+TOP_MATCH_PX = 140.0       # 두 화면에서 같은 병으로 보는 박스 좌우 중심 차이 (sort_l2.verify_clipped_class 와 같은 값)
 _ARM_LOCK = threading.Lock()
 
 
@@ -106,8 +109,55 @@ def _dedupe_overlapping_objects(raw_objs, iou_thres=0.45):
     return kept
 
 
-def observe_scene(move_to_look=False, include_image=True, include_crops=True):
-    """현재 카메라 장면을 관측하여 (objects, image_b64) 를 반환한다."""
+def _top_check(raw):
+    """(2026-12-03) 관측 자세에서 위가 잘린 병은 뚜껑이 안 보여 판정을 믿을 수 없다.
+    손목(4번 서보)만 한 번 올려 모든 대상 병을 다시 검출하고, 그 화면의 판정으로 cls/score 를 바꾼다.
+    바닥 좌표 x, y 는 관측 자세(H 가 맞는 자세) 값을 그대로 둔다. 끝나면 관측 자세로 돌아온다.
+    반환: 손목 올린 화면의 원본 사진 (crop 용, 실패 시 None)"""
+    targets = [o for o in raw if o.get("x") is not None and sort_l2.needs_top_check(o)]
+    if not targets:
+        return None
+    look_high = [arm.LOOK[0], arm.LOOK[1], arm.LOOK[2],
+                 min(175, arm.LOOK[3] + sort_l2.LOOK_HIGH_DS4), arm.LOOK[4]]
+    print("[뚜껑확인] 위가 잘린 병 %d개 -> 손목 +%d도 올려 재관측" % (len(targets), sort_l2.LOOK_HIGH_DS4))
+    high_img = None
+    try:
+        arm.move_pose(look_high)
+        high = detect_bridge.detect(settle=0.6, frames=4)
+        high_img, _ = detect_bridge.request_frame(timeout=1.5)
+    finally:
+        arm.move_pose(arm.LOOK)
+    cands = [h for h in high if h["cls"] in ("bita500", "defective") and h["score"] >= sort_l2.MIN_SCORE]
+    used = set()
+    for o in targets:
+        u0 = (o["box"][0] + o["box"][2]) / 2.0
+        near = [(abs((h["box"][0] + h["box"][2]) / 2.0 - u0), i) for i, h in enumerate(cands) if i not in used]
+        near = [d for d in near if d[0] <= TOP_MATCH_PX]
+        if not near:
+            print("[뚜껑확인] %s (%.0f, %.0f) 재검출 실패 -> 관측 자세 판정 유지" % (o["cls"], o["x"], o["y"]))
+            continue
+        i = min(near)[1]
+        used.add(i)
+        best = cands[i]
+        old = o["cls"]
+        hb = best["box"]
+        tall_high = (hb[3] - hb[1]) >= TOP_BOTTLE_ASPECT * max(1.0, hb[2] - hb[0])
+        # 손목 올림 화면에선 병 전체가 세로로 길게 보인다 -> 관측 자세 색 규칙이 공(주황 라벨)으로 잘못 본 뒷줄 병도 바로잡는다
+        was_bottle = old == "bita500" or o.get("shape") == "bita500" or tall_high
+        o["cls"], o["score"] = best["cls"], best["score"]
+        if best["cls"] == "bita500" or was_bottle:   # 위가 잘린 찌그러진 컵 등을 병으로 바꾸지 않도록
+            o["real_cls"] = "bita500"
+            o["shape"] = "bita500"
+        o.pop("also_defective_score", None)
+        o["top_checked"] = True
+        o["high_box"] = best["box"]
+        print("[뚜껑확인] %s -> %s (%.2f), 좌표 (%.0f, %.0f) 유지" % (old, o["cls"], o["score"], o["x"], o["y"]))
+    return high_img
+
+
+def observe_scene(move_to_look=False, include_image=True, include_crops=True, top_check=False):
+    """현재 카메라 장면을 관측하여 (objects, image_b64) 를 반환한다.
+    top_check=True 면 위가 잘린 병을 손목 올림 화면으로 다시 판정한다 (_top_check)."""
     if move_to_look:
         arm.move_pose(arm.LOOK)
 
@@ -115,6 +165,15 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
     raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
     raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
     raw.sort(key=lambda o: o["x"] if o.get("x") is not None else 1e9)
+
+    look_img, high_img = None, None
+    if top_check:
+        try:
+            import cv2
+            look_img = cv2.imread(detect_bridge.FRAME)   # 손목 올린 사진이 덮어쓰기 전에 관측 자세 사진 보관
+        except Exception:
+            look_img = None
+        high_img = _top_check(raw)
 
     objects = []
     for idx, o in enumerate(raw):
@@ -136,7 +195,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
         if os.path.exists(frame_path):
             try:
                 import cv2
-                raw_img = cv2.imread(frame_path)
+                raw_img = look_img if look_img is not None else cv2.imread(frame_path)
                 if raw_img is not None:
                     h, w = raw_img.shape[:2]
                     annot = raw_img.copy() if include_image else None
@@ -146,16 +205,21 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True):
                             continue
                         x1, y1, x2, y2 = [int(v) for v in box]
                         if include_crops:
-                            bw = max(1, x2 - x1)
-                            bh = max(1, y2 - y1)
+                            # 뚜껑 재확인한 병은 뚜껑이 보이는 손목 올림 사진에서 잘라 검사기(VLM)에 보낸다
+                            src, sb = raw_img, (x1, y1, x2, y2)
+                            if item.get("high_box") and high_img is not None:
+                                src, sb = high_img, tuple(int(v) for v in item["high_box"])
+                            sh_, sw_ = src.shape[:2]
+                            bw = max(1, sb[2] - sb[0])
+                            bh = max(1, sb[3] - sb[1])
                             pad_x = max(14, int(bw * 0.22))
                             pad_top = max(24, int(bh * 0.35))
                             pad_bot = max(12, int(bh * 0.15))
-                            cx1 = max(0, x1 - pad_x)
-                            cy1 = max(0, y1 - pad_top)
-                            cx2 = min(w, x2 + pad_x)
-                            cy2 = min(h, y2 + pad_bot)
-                            crop = raw_img[cy1:cy2, cx1:cx2]
+                            cx1 = max(0, sb[0] - pad_x)
+                            cy1 = max(0, sb[1] - pad_top)
+                            cx2 = min(sw_, sb[2] + pad_x)
+                            cy2 = min(sh_, sb[3] + pad_bot)
+                            crop = src[cy1:cy2, cx1:cx2]
                             if crop.size > 0:
                                 ok_c, cbuf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
                                 if ok_c:
@@ -289,7 +353,9 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         gx = gx + gx / r * sort_l2.BITA_FWD
         gy = gy + gy / r * sort_l2.BITA_FWD
 
-    if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=sort_l2.LIFT, round_obj=rnd, roll=roll):
+    if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=sort_l2.LIFT, round_obj=rnd, roll=roll,
+                    on_grasp=sort_l2.diag_grasp_photo(o_eff["cls"])):
+        sort_l2.diag_log(o_eff, box, z, grip, roll, rnd, False, "집기 이동 실패", src="agent")
         return False, "집기 이동 실패", None
 
     time.sleep(0.3)
@@ -297,7 +363,9 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     margin = sort_l2.EMPTY_MARGIN_CLS.get(o_eff["cls"], sort_l2.EMPTY_MARGIN)
     if g is not None and g >= grip - margin:
         arm.gripper(arm.GRIP_OPEN)
+        sort_l2.diag_log(o_eff, box, z, grip, roll, rnd, False, "빈손", g, src="agent")
         return False, "빈손 감지 (그리퍼 %d / 닫는 값 %d)" % (g, grip), None
+    sort_l2.diag_log(o_eff, box, z, grip, roll, rnd, True, "들어 올림", g, src="agent")
 
     slots = DROP_ZONES[box]
     slot_idx = SLOT_COUNTS[box] % len(slots)
@@ -369,10 +437,12 @@ class AgentHandler(BaseHTTPRequestHandler):
             move_look = qs.get("look", ["0"])[0] == "1"
             want_img = qs.get("image", ["1"])[0] != "0"
             want_crops = qs.get("crops", ["1"])[0] != "0"
+            want_top = TOP_CHECK and qs.get("topcheck", ["1"])[0] != "0"
             try:
                 with _ARM_LOCK:
                     objs, img_b64 = observe_scene(
-                        move_to_look=move_look, include_image=want_img, include_crops=want_crops
+                        move_to_look=move_look, include_image=want_img, include_crops=want_crops,
+                        top_check=want_top
                     )
                 self._send_json(200, {
                     "ok": True,

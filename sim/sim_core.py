@@ -19,9 +19,14 @@ import scenes
 HERE = os.path.dirname(os.path.abspath(__file__))
 IMG_W, IMG_H = 640, 480
 
-# 그리퍼 서보값 <-> 손가락 사이 폭 (mm). 실측 2026-11-21: 30 mm 큐브 131, AA(14) 164, 허공 178.
+# 그리퍼 서보값 <-> 손가락 사이 폭 (mm). 실측 2026-12-01 (docs/20261201_todo.md 정지 각도):
+#   비타500(42) 114~116, 큐브(30) 137, 건전지(14) 164~165, 빈손 168~169.
+#   (이전 11/21 값: 큐브 131, 건전지 164, 허공 178)
 # 30(열림) 에서의 폭 55 mm 는 가정 (실물 최대 벌림을 재서 고칠 것)
-GRIP_MAP = [(30, 55.0), (131, 30.0), (164, 14.0), (178, 0.0)]
+GRIP_MAP_OLD = [(30, 55.0), (131, 30.0), (164, 14.0), (178, 0.0)]
+GRIP_MAP = [(30, 55.0), (115, 42.0), (137, 30.0), (164.5, 14.0), (168.5, 0.0)]
+if os.environ.get("SIM_GRIP_OLD"):
+    GRIP_MAP = GRIP_MAP_OLD
 FINGER_OPEN = 27.5   # mm, 손가락 한쪽 안쪽 면의 최대 위치 (xml 과 같음)
 
 
@@ -49,10 +54,15 @@ def q_to_servo(q5):
 
 
 class Sim:
-    def __init__(self, scene="l2_basic", jitter=0.0, seed=None, look=(86, 126, 0, 1, 90), view=False, speed=1.0):
+    def __init__(self, scene="l2_basic", jitter=0.0, seed=None, look=(86, 126, 0, 1, 90), view=False, speed=1.0,
+                 servo_err=0.0):
         with open(os.path.join(HERE, "dofbot_sim.xml"), encoding="utf-8") as f:
             xml = f.read()
         obj_xml, self.items = scenes.build(scene, jitter, seed)
+        # 서보 오차 (도): 관절 1~5 마다 고정 치우침, 실제 각 = 명령 + 오차, 읽기 = 실제 각.
+        # 근거: 실물 관측 자세 명령 [86,126,0,1,90] -> 읽기 [85,127,0,2,89] (calib.json, 관절당 ±1)
+        rs = np.random.RandomState(None if seed is None else seed + 7919)
+        self.servo_err = [float(v) for v in rs.uniform(-servo_err, servo_err, 5)] if servo_err else [0.0] * 5
         self.m = mujoco.MjModel.from_xml_string(xml.replace("<!--OBJECTS-->", obj_xml))
         self.d = mujoco.MjData(self.m)
         self.dt = self.m.opt.timestep
@@ -61,7 +71,7 @@ class Sim:
         self.gadr = self.m.jnt_qposadr[mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, "finger_l")]
         # 시작 자세 = 관측 자세, 그리퍼 열림
         s6 = list(look) + [30]
-        c = self._servo_to_ctrl(s6)
+        c = self._servo_to_ctrl(self._apply_err(s6))
         for i in range(5):
             self.d.qpos[self.qadr[i]] = c[i]
         self.d.ctrl[:] = c
@@ -82,6 +92,9 @@ class Sim:
                 print("[sim 경고] 시작 배치에서 %s 가 %.0f mm 밀림 (다른 물체와 겹침?)" % (name, math.hypot(p[0] - x0, p[1] - y0)))
 
     # ---------------------------------------------------------------- 서보 <-> MuJoCo 명령
+    def _apply_err(self, s6):
+        return [v + e for v, e in zip(s6[:5], self.servo_err)] + list(s6[5:])
+
     @staticmethod
     def _servo_to_ctrl(s6):
         q = servo_to_q(s6[:5])
@@ -90,7 +103,7 @@ class Sim:
 
     def command(self, s6, t_ms):
         cur = self.d.ctrl.copy()
-        self.seg = (cur, np.array(self._servo_to_ctrl(s6)), self.d.time, max(t_ms, 1) / 1000.0)
+        self.seg = (cur, np.array(self._servo_to_ctrl(self._apply_err(s6))), self.d.time, max(t_ms, 1) / 1000.0)
 
     def read_servo(self, i):
         if i == 6:
@@ -163,8 +176,8 @@ class SimTime:
 
 
 # -------------------------------------------------------------------- 가짜 검출
-def _geom_points(m, d, gid):
-    """geom 표면의 대표점들 (월드, mm)."""
+def _geom_points(m, d, gid, rings=2):
+    """geom 표면의 대표점들 (월드, mm). rings: 원기둥 높이 방향 고리 수 (2 = 위·아래 끝만, 기존)."""
     t = m.geom_type[gid]
     sz = m.geom_size[gid]
     R = d.geom_xmat[gid].reshape(3, 3)
@@ -179,7 +192,7 @@ def _geom_points(m, d, gid):
     elif t == mujoco.mjtGeom.mjGEOM_CYLINDER:
         a = np.linspace(0, 2 * math.pi, 16, endpoint=False)
         ring = np.stack([sz[0] * np.cos(a), sz[0] * np.sin(a)], 1)
-        loc = np.concatenate([np.c_[ring, np.full(16, -sz[1])], np.c_[ring, np.full(16, sz[1])]])
+        loc = np.concatenate([np.c_[ring, np.full(16, zz)] for zz in np.linspace(-sz[1], sz[1], max(2, rings))])
     else:
         return np.zeros((0, 3))
     return (loc @ R.T + p) * 1000.0
@@ -199,8 +212,11 @@ class SimVision:
     """물체 3D 점 -> (높이 보정의 역) -> 바닥점 -> H 의 역 -> 픽셀. detect_bridge 가 쓰는 보정 모델의 정확한 역이다.
     즉 '완벽한 YOLO 상자'를 만든다. 남는 오차는 detect_bridge 의 위치 추정 방식(상자 가운데 + 높이 절반 보정 등) 자체의 것."""
 
-    def __init__(self, sim, H, cam, score=0.9, px_noise=0.0, seed=None):
+    def __init__(self, sim, H, cam, score=0.9, px_noise=0.0, seed=None, visible_only=False):
         self.sim, self.H, self.Hi, self.cam = sim, H, np.linalg.inv(H), np.array(cam, float)
+        # 2026-12-03: visible_only=True 면 화면 안에 보이는 점만으로 상자를 만든다 (실제 YOLO 처럼).
+        # 기존(False)은 화면 위로 잘린 부분까지 상자 폭에 넣어, 세운 병의 상자 가운데 오차를 실제와 다르게 만든다.
+        self.visible_only = visible_only
         self.score, self.px_noise = score, px_noise
         self.rng = np.random.default_rng(seed)
         self.view = [self._pix2floor(u, v) for u, v in ((0, 0), (IMG_W, 0), (IMG_W, IMG_H), (0, IMG_H))]
@@ -228,9 +244,12 @@ class SimVision:
             cx, cy = b.xpos[0] * 1000.0, b.xpos[1] * 1000.0
             if b.xpos[2] * 1000.0 > 150 or not _inside(self.view, cx, cy):
                 continue                               # 화면 밖, 또는 그리퍼에 들려 있음
-            pts = np.concatenate([_geom_points(m, d, g) for g in range(m.ngeom) if m.geom_bodyid[g] == b.id])
+            rings = 24 if self.visible_only else 2
+            pts = np.concatenate([_geom_points(m, d, g, rings) for g in range(m.ngeom) if m.geom_bodyid[g] == b.id])
             pix = [self._to_pix(P) for P in pts]
             pix = np.array([p for p in pix if p is not None])
+            if self.visible_only and len(pix):
+                pix = pix[(pix[:, 0] >= 0) & (pix[:, 0] <= IMG_W - 1) & (pix[:, 1] >= 0) & (pix[:, 1] <= IMG_H - 1)]
             if len(pix) == 0:
                 continue
             x1, y1 = pix.min(0)

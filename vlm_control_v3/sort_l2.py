@@ -30,6 +30,7 @@ GRASP = {            # cls: (z, grip)
 TALL_PX = 250                # 화면에서 상자 높이가 이보다 크면 키 큰 물체 -> 높게 잡는다
 TALL_Z = 55.0                # 2026-12-01: 40 -> 55 (+15mm 상향)
 TOP_CLIP_PX = 15             # 상단이 이 픽셀 이내로 잘린 키 큰 물체는 LOOK_HIGH 로 뚜껑 재확인
+TOP_CHECK_MIN_PX = 100       # 2026-12-03: 뚜껑 재확인 대상 최소 높이. 뒷줄 병(136~240px)도 포함 (파지용 TALL_PX 와 분리)
 LOOK_HIGH_DS4 = 18           # 뚜껑 확인 시 손목(4번 서보)만 위로 들어올리는 각도 (deg). H 재보정 불필요
 LIFT = 105.0                 # 잡은 뒤 들어 올리는 높이 (z_grasp + LIFT)
 BITA_FWD = -10.0             # 비타500 반경 보정 (mm). -20 은 얕게 잡힘 -> -10 으로 +1cm 전진 (2026-12-01)
@@ -146,7 +147,8 @@ def cup_grasp(o):
 def needs_top_check(o):
     """상단이 잘린 키 큰 물체(예: 세운 비타500)는 LOOK_HIGH 로 뚜껑 재확인이 필요하다."""
     x1, y1, x2, y2 = o["box"]
-    return y1 <= TOP_CLIP_PX and (y2 - y1) > TALL_PX and o["cls"] in ("defective", "bita500")
+    # 먼 쪽 병은 아래 절반만 보여 박스가 세로로 길지 않으므로 가로세로 비율은 보지 않는다 (12/3 실측)
+    return y1 <= TOP_CLIP_PX and (y2 - y1) > TOP_CHECK_MIN_PX and o["cls"] in ("defective", "bita500")
 
 
 def verify_clipped_class(o):
@@ -220,6 +222,52 @@ def log(row):
         w.writerow(row)
 
 
+DIAG = True                  # 2026-12-03: 집기마다 진단 기록 (logs/pick_diag_날짜.jsonl + 쥔 순간 사진 logs/diag/)
+DIAG_DIR = os.path.join(HERE, "logs")   # sim 은 sim/logs 로 바꿔 끼운다
+
+
+def diag_grasp_photo(tag):
+    """arm.pick(on_grasp=...) 용: 쥔 직후(들어 올리기 전) 손목 카메라 사진을 저장하고 경로를 LAST_PICK 에 남긴다."""
+    def _f():
+        if not DIAG:
+            return
+        import cv2
+        img, _ = detect_bridge.request_frame(timeout=1.0)
+        if img is None:
+            return
+        d = os.path.join(DIAG_DIR, "diag")
+        if not os.path.isdir(d):
+            os.makedirs(d)
+        p = os.path.join(d, "%s_%s.jpg" % (time.strftime("%Y%m%d_%H%M%S"), tag))
+        cv2.imwrite(p, img)
+        arm.LAST_PICK["photo"] = os.path.basename(p)
+    return _f
+
+
+def diag_log(o, side, z, grip, roll, rnd, ok, note, g_after=None, src="l2"):
+    """집기 1회의 진단 기록. 실패 원인 구분용: 쥔 직후(g_close) / 수직 상승 뒤(g_lift_v) / 크레인 뒤(g_after) 그리퍼 각도."""
+    if not DIAG:
+        return
+    try:
+        _diag_write(o, side, z, grip, roll, rnd, ok, note, g_after, src)
+    except Exception as e:            # 진단 기록 실패가 집기 동작을 막지 않게
+        print("[진단] 기록 실패:", e)
+
+
+def _diag_write(o, side, z, grip, roll, rnd, ok, note, g_after, src):
+    import io
+    import json
+    d = DIAG_DIR
+    if not os.path.isdir(d):
+        os.makedirs(d)
+    rec = dict(t=time.strftime("%H:%M:%S"), src=src, cls=o.get("cls"), eff=effective_cls(o),
+               score=o.get("score"), x=o.get("x"), y=o.get("y"), box=o.get("box"),
+               z=z, grip=grip, roll=roll, round=rnd, side=side, ok=ok, note=note,
+               g_after=g_after, **arm.LAST_PICK)
+    with io.open(os.path.join(d, "pick_diag_%s.jsonl" % datetime.date.today().strftime("%Y%m%d")), "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
 def pick_and_place(o, slot):
     z, grip, rnd = grasp_of(o)
     roll = roll_of(o)
@@ -235,14 +283,18 @@ def pick_and_place(o, slot):
         import math
         r = math.hypot(gx, gy) or 1.0
         gx, gy = gx + gx / r * BITA_FWD, gy + gy / r * BITA_FWD
-    if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=LIFT, round_obj=rnd, roll=roll):
+    side = side_of(o["cls"])
+    if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=LIFT, round_obj=rnd, roll=roll,
+                    on_grasp=diag_grasp_photo(o["cls"])):
+        diag_log(o, side, z, grip, roll, rnd, False, "집기 이동 실패")
         return False, "집기 이동 실패"
     time.sleep(0.3)
     g = arm.read_servos()[5]
     if g is not None and g >= grip - EMPTY_MARGIN_CLS.get(o["cls"], EMPTY_MARGIN):
         arm.gripper(arm.GRIP_OPEN)
+        diag_log(o, side, z, grip, roll, rnd, False, "빈손", g)
         return False, "빈손 (그리퍼 %d / 닫는 값 %d)" % (g, grip)
-    side = side_of(o["cls"])
+    diag_log(o, side, z, grip, roll, rnd, True, "들어 올림", g)
     dx, dy = DROP[side][slot % len(DROP[side])]
     drop_z = z + DROP_ABOVE
     drop_plan, _ = arm.plan_xyz(dx, dy, drop_z, roll)

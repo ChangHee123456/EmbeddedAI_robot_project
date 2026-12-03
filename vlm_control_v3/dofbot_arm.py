@@ -121,6 +121,33 @@ def move_vertical(x, y, z_from, z_to, pitch, steps=4, roll=0.0):
 
 
 FINAL_DROP = 30.0            # 마지막 이만큼은 손목 기울기를 고정하고 곧게 내려간다 (mm)
+LIFT_VERTICAL = False        # 2026-12-03: 쥔 뒤 FINAL_DROP 만큼 손목 기울기 고정 수직 상승 후 크레인 자세 (False = 기존 동작)
+LAST_PICK = {}               # 2026-12-03: 마지막 집기 진단값 (g_close=쥔 직후 그리퍼, g_lift_v=수직 상승 직후 그리퍼, pitch)
+
+
+def read_gripper():
+    """그리퍼(6번 서보) 각도만 빠르게 읽는다. PC(DRY-RUN)에서는 None."""
+    if _arm is None:
+        return None
+    for _ in range(5):
+        v = _arm.Arm_serial_servo_read(6)
+        time.sleep(0.03)
+        if v is not None:
+            return v
+    return None
+
+
+def _after_grasp(x, y, z_grasp, pitch, roll, on_grasp):
+    """쥔 직후 진단 기록 + (가능하면) 곧게 들어 올리기. 크레인 자세 이동은 호출한 쪽이 한다."""
+    LAST_PICK["g_close"] = read_gripper()
+    if on_grasp is not None:
+        try:
+            on_grasp()
+        except Exception as e:
+            print("[진단] on_grasp 오류:", e)
+    if LIFT_VERTICAL and pitch is not None:
+        if move_vertical(x, y, z_grasp, z_grasp + FINAL_DROP, pitch, steps=2, roll=roll):
+            LAST_PICK["g_lift_v"] = read_gripper()
 SIDE_BACK = 30.0             # 옆에서 접근할 때 물체 앞(로봇 쪽) 몇 mm 에서 내려가 밀고 들어갈지
 SIDE_MAX_PITCH = 140         # 둥근 물체: 그리퍼가 이보다 눕혀지면(멀리 있으면) 위에서 누르지 않고 옆에서 접근
 
@@ -139,7 +166,7 @@ def move_line(p_from, p_to, z, pitch, steps=3, roll=0.0):
     return True
 
 
-def pick_side(x, y, z_grasp, grip=GRIP_CLOSE, lift=60.0, roll=0.0):
+def pick_side(x, y, z_grasp, grip=GRIP_CLOSE, lift=60.0, roll=0.0, on_grasp=None):
     """둥근 물체용 옆 접근: 물체 앞 SIDE_BACK mm 지점에서 z_grasp 까지 곧게 내려간 뒤 수평으로 들어가 쥔다."""
     import math
     r = math.hypot(x, y) or 1.0
@@ -161,18 +188,22 @@ def pick_side(x, y, z_grasp, grip=GRIP_CLOSE, lift=60.0, roll=0.0):
     if not move_line((bx, by), (x, y), z_grasp, pitch, steps=3, roll=roll):
         return False
     gripper(grip)
+    LAST_PICK["pitch"] = pitch
+    _after_grasp(x, y, z_grasp, pitch, roll, on_grasp)
     # 3번(팔꿈치) 서보 토크 한계/과열 처짐 방지: s3=0(기구 끝단 스토퍼)에 기대고 어깨(s2=135)로 들어올리는 크레인 자세(Z≈252mm)
     _send([_last[0], 135, 0, 55, _last[4], _last[5]], 900)
     return True
 
 
-def pick(x, y, z_grasp=20.0, grip=GRIP_CLOSE, lift=60.0, round_obj=False, roll=0.0):
+def pick(x, y, z_grasp=20.0, grip=GRIP_CLOSE, lift=60.0, round_obj=False, roll=0.0, on_grasp=None):
     """round_obj=True 이고 그리퍼가 SIDE_MAX_PITCH 보다 눕혀지는 거리면 옆 접근(pick_side)을 쓴다.
-    roll: 손목 회전 (deg, 0 = 기본). 길쭉한 물체 방향 맞추기용"""
+    roll: 손목 회전 (deg, 0 = 기본). 길쭉한 물체 방향 맞추기용
+    on_grasp: 쥔 직후(들어 올리기 전) 부를 함수 (진단 사진 저장 등, 없으면 None)"""
+    LAST_PICK.clear()
     if round_obj:
         low = plan_xyz(x, y, z_grasp, roll)[0]
         if low is not None and low[1] < SIDE_MAX_PITCH:
-            res = pick_side(x, y, z_grasp, grip, lift, roll)
+            res = pick_side(x, y, z_grasp, grip, lift, roll, on_grasp)
             if res is not None:
                 return res
     # 잡는 높이와 그 위 FINAL_DROP 둘 다 같은 기울기로 풀리는 pitch (수직에 가까운 것부터)
@@ -192,6 +223,8 @@ def pick(x, y, z_grasp=20.0, grip=GRIP_CLOSE, lift=60.0, round_obj=False, roll=0
         if not move_vertical(x, y, z_grasp + FINAL_DROP, z_grasp, pitch, steps=3, roll=roll):
             return False
     gripper(grip)
+    LAST_PICK["pitch"] = pitch
+    _after_grasp(x, y, z_grasp, pitch, roll, on_grasp)
     # 3번(팔꿈치) 서보가 s3=60 에서 무게를 못 버티고 0도로 주저앉는 현상 원천 차단:
     # 처음부터 s3=0(기구 끝단 스토퍼)에 고정하고 어깨(s2=135)·손목(s4=55)으로 들어올린다 (Z≈252mm, 병 바닥 ~19cm 공중)
     _send([_last[0], 135, 0, 55, _last[4], _last[5]], 900)
