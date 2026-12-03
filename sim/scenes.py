@@ -24,6 +24,8 @@ SHAPES = {
 SCENES = {
     "cube": [("square", 220, -20, 0)],
     "bottle": [("bita500", 205, 0, 0)],
+    "bottle_side": [("bita500", 230, 35, 0)],        # 2026-12-03: 좌우로 비킨 병 (위치 오차 큰 곳)
+    "bottle_side_r": [("bita500", 250, -30, 0)],
     "battery_swap": [("AA", 185, -35, 0), ("AA", 210, 55, 20)],
     "l2_basic": [
         ("bita500", 205, 0, 0),

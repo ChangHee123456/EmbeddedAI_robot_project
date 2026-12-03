@@ -1,0 +1,530 @@
+{
+"train/train2_s101_pingpong_003": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s101_pingpong_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s101_pingpong_015": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s102_vita_a_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s104_cup_003": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s104_cup_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s104_cup_013": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s105_eraser_sleeve_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s107_cube_yellow_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s108_vita_a_nocap_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s111_pingpong_dented_003": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s111_pingpong_dented_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s112_cube_red_003": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s112_cube_red_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s112_cube_red_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s112_cube_red_013": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s112_cube_red_015": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s113_cup_crushed_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s113_cup_crushed_013": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x00_pingpong_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x01_pingpong_003": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x02_pingpong_006": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x02_pingpong_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x02_pingpong_008": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x02_pingpong_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x02_pingpong_013": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x03_cube_yellow_002": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x03_cube_yellow_003": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x03_cube_yellow_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x04_cube_yellow_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x04_cube_yellow_008": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x04_cube_yellow_013": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x04_cube_yellow_015": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x05_battery_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x05_battery_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x07_cup_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x07_cup_014": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_x08_vita_a_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_y00_cup_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_y00_cup_013": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_y00_cup_014": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_y01_cube_yellow_006": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_y01_cube_yellow_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"val/train2_s103_vita_b_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"val/train2_s109_vita_b_nocap_007": {
+"act": "del",
+"lines": [
+1
+]
+},
+"val/train2_x06_battery_002": {
+"act": "del",
+"lines": [
+1
+]
+},
+"val/train2_x06_battery_003": {
+"act": "del",
+"lines": [
+1
+]
+},
+"val/train2_x06_battery_011": {
+"act": "del",
+"lines": [
+1
+]
+},
+"val/train2_x06_battery_012": {
+"act": "del",
+"lines": [
+1
+]
+},
+"train/train2_s100_battery_003": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s100_battery_007": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s100_battery_008": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s100_battery_010": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s104_cup_007": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s104_cup_015": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s105_eraser_sleeve_003": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s107_cube_yellow_003": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s107_cube_yellow_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s107_cube_yellow_014": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s110_vita_label_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s110_vita_label_013": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s111_pingpong_dented_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s111_pingpong_dented_013": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s111_pingpong_dented_015": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s113_cup_crushed_003": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s113_cup_crushed_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_s113_cup_crushed_015": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x00_pingpong_003": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x00_pingpong_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x00_pingpong_015": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x01_pingpong_007": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x01_pingpong_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x01_pingpong_013": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x02_pingpong_011": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x03_cube_yellow_011": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x04_cube_yellow_006": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x05_battery_006": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x05_battery_011": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x05_battery_013": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x07_cup_003": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x07_cup_015": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x09_eraser_sleeve_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_x09_eraser_sleeve_013": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_y01_cube_yellow_013": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"train/train2_y01_cube_yellow_014": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"val/train2_s106_eraser_bare_012": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"val/train2_s106_eraser_bare_013": {
+"act": "mask",
+"lines": [
+1
+]
+},
+"val/train2_x06_battery_009": {
+"act": "mask",
+"lines": [
+1
+]
+}
+}

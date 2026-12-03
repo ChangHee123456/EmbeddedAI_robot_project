@@ -48,3 +48,8 @@ python3 sort_l2.py --execute --max 1
 # PC: MuJoCo 성공률 (로봇 불필요)
 .venv\Scripts\python.exe sim\run_sim.py --scene l2_basic --trials 8 --jitter 10 --roll-sign -1
 ```
+
+### 2026-12-03 추가 (자세한 내용: work log 5절 6-1)
+- **뚜껑 재확인**: `/observe` 때 위가 잘린 병이 있으면 손목을 +18° 올려 다시 판정합니다 (`jetson_agent.TOP_CHECK`, `/observe?topcheck=0` 으로 끔). 병 판정은 입구가 보이는 화면에서만 합니다.
+- **집기 진단 기록**: 집을 때마다 `logs/pick_diag_날짜.jsonl` + 쥔 순간 사진 `logs/diag/`. 요약은 `python3 diag_summary.py` (로봇 안 움직임). 끄기 `sort_l2.DIAG = False`
+- `dofbot_arm.LIFT_VERTICAL` (쥔 뒤 30mm 수직 상승)은 기본 꺼짐, 실물 진단에서 "빠짐"이 많으면 켜고 시험

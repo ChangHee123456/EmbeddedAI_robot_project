@@ -89,7 +89,8 @@ def run_once(args):
 
     with open(os.path.join(CTRL, "calib", "calib.json")) as f:
         look = json.load(f)["look_pose"][:5]
-    sim = sim_core.Sim(args.scene, args.jitter, args.seed, look=look, view=args.view, speed=args.speed)
+    sim = sim_core.Sim(args.scene, args.jitter, args.seed, look=look, view=args.view, speed=args.speed,
+                        servo_err=args.servo_err)
     st = sim_core.SimTime(sim)
 
     # 1) Arm_Lib 자리에 가상 장치. dofbot_arm 이 import 될 때 이걸 가져간다
@@ -105,7 +106,10 @@ def run_once(args):
     arm.CORR = {"zero": (0.0, 0.0, 0.0), "sim": SIM_CORR, "real": arm.CORR}[args.corr]
 
     # 2) 비전: 실물 보정(H, CAM)으로 만든 완벽한 검출 상자
-    vis = sim_core.SimVision(sim, detect_bridge.load_H(), detect_bridge.CAM, px_noise=args.px_noise, seed=args.seed)
+    vis = sim_core.SimVision(sim, detect_bridge.load_H(), detect_bridge.CAM, px_noise=args.px_noise, seed=args.seed,
+                             visible_only=args.visible_boxes)
+    if args.bottle_fit:                       # 2026-12-03: 세운 병 위치 맞추기 켜기 (detect_bridge.BOTTLE_FIT 이 있는 버전만)
+        detect_bridge.BOTTLE_FIT = True
     detect_bridge.time = st
     detect_bridge.read_dets = lambda after=0.0, timeout=3.0: vis.dets()
     detect_bridge.enrich = lambda objs, H=None: vis.enrich(objs)
@@ -158,6 +162,8 @@ def run_once(args):
                 w.writerow(["time", "cls", "score", "x", "y", "side", "result", "note", "scene", "seed"])
             w.writerow(list(row) + [args.scene, args.seed])
     sort_l2.log = log
+    if hasattr(sort_l2, "DIAG_DIR"):          # 2026-12-03: 집기 진단 기록(pick_diag_*.jsonl)도 sim/logs 로
+        sort_l2.DIAG_DIR = LOGS
     sort_l2.time = st
     # 놓는 자리 목록은 실물 CORR 기준으로 확인된 것 -> sim 팔이 닿지 않는 자리는 뺀다 (뺀 것은 출력)
     for side, slots in sort_l2.DROP.items():
@@ -196,7 +202,7 @@ def run_trials(args):
     for i in range(args.trials):
         cmd = [sys.executable, os.path.abspath(__file__), "--scene", args.scene, "--seed", str(args.seed + i),
                "--jitter", str(args.jitter), "--max", str(args.max), "--corr", args.corr,
-               "--px-noise", str(args.px_noise)] + (["--ctrl", args.ctrl] if args.ctrl else []) + (["--roll-sign", str(args.roll_sign)] if args.roll_sign else [])             + (["--topcut-foot"] if args.topcut_foot else [])             + (["--preshape", str(args.preshape)] if args.preshape is not None else [])             + (["--no-roll"] if args.no_roll else [])
+               "--px-noise", str(args.px_noise)] + (["--ctrl", args.ctrl] if args.ctrl else []) + (["--roll-sign", str(args.roll_sign)] if args.roll_sign else [])             + (["--topcut-foot"] if args.topcut_foot else [])             + (["--preshape", str(args.preshape)] if args.preshape is not None else [])             + (["--no-roll"] if args.no_roll else []) + (["--visible-boxes"] if args.visible_boxes else []) + (["--bottle-fit"] if args.bottle_fit else []) + (["--servo-err", str(args.servo_err)] if args.servo_err else [])
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
                            env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         line = [l for l in p.stdout.splitlines() if l.startswith("RESULT ")]
@@ -237,6 +243,9 @@ def main():
     ap.add_argument("--no-roll", action="store_true", help="개선안: 길쭉한 물체도 손목 회전 0")
     ap.add_argument("--ctrl", default=None, help="제어 코드 폴더 (저장소 기준 경로, 기본 vlm_control_v3)")
     ap.add_argument("--trials", type=int, default=0, help="반복 횟수 (각각 새 프로세스)")
+    ap.add_argument("--visible-boxes", action="store_true", help="화면 안에 보이는 부분만으로 상자 (실제 YOLO 처럼)")
+    ap.add_argument("--servo-err", type=float, default=0.0, help="서보 오차: 관절마다 ±이 값(도) 안에서 고정 치우침 (실물 ±1)")
+    ap.add_argument("--bottle-fit", action="store_true", help="개선안: 세운 병 위치를 병 모양 투영으로 맞춤")
     args = ap.parse_args()
     if args.command and args.trials:
         ap.error("--command는 단일 실행에서 사용할 수 있습니다.")
