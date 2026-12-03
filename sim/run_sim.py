@@ -28,6 +28,48 @@ LOGS = os.path.join(HERE, "logs")
 # sim 팔 터치 테스트 (2026-11-26, x 180~290 / y -80~80 / z 15~90 의 36점): 앞뒤 평균 -2.9, 높이 평균 -7.3 mm
 SIM_CORR = (3.0, 0.0, 7.0)
 
+
+def run_language(command, vision, detect_bridge, sort_l2, arm):
+    from planner import make_plan
+
+    def observe():
+        detections = detect_bridge.enrich(detect_bridge.detect())
+        return {vision.last[tuple(obj["box"])]: obj for obj, reason in sort_l2.plan(detections)[0]
+                if reason is None and tuple(obj["box"]) in vision.last}
+
+    arm.move_pose(arm.LOOK)
+    scene = observe()
+    names = list(scene)
+    objects = [dict(obj, id=index, reachable=True,
+                    pos_hint="왼쪽" if obj["y"] > 20 else "오른쪽" if obj["y"] < -20 else "가운데")
+               for index, obj in enumerate(scene.values())]
+    plan, errors, _ = make_plan(command, objects, provider="local")
+    print("[VLA 계획] " + json.dumps(plan, ensure_ascii=False))
+    if errors or plan["status"] != "ok":
+        if errors:
+            print("[검증 오류] " + "; ".join(errors))
+        return {}
+
+    targets = {names[step["object_id"]]: step["box"] for step in plan["steps"]}
+    slots = Counter()
+    original_side_of = sort_l2.side_of
+    try:
+        for name, box in targets.items():
+            obj = observe().get(name)
+            if obj is None or not sort_l2.DROP[box]:
+                print(f"[실행 중단] {name}: 대상 또는 배치 위치를 확인할 수 없음")
+                break
+            sort_l2.side_of = lambda _cls: box
+            ok, note = sort_l2.pick_and_place(obj, slots[box])
+            print(f"[VLA 실행] {name} → {box}: {note}")
+            arm.move_pose(arm.LOOK)
+            if not ok:
+                break
+            slots[box] += 1
+    finally:
+        sort_l2.side_of = original_side_of
+    return targets
+
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
@@ -133,11 +175,15 @@ def run_once(args):
         sort_l2.ROLL_SIGN = args.roll_sign   # 코드에도 '시험으로 확인할 것'으로 남은 값. sim(강의 모델)에서는 -1 이 맞음
 
     # 4) 실행: 실물과 같은 sort_l2.main (sim 이라 --execute 를 붙여도 실물 모터는 없다)
-    sys.argv = ["sort_l2.py", "--execute", "--max", str(args.max)] + (["--once"] if args.once else [])
-    sort_l2.main()
+    targets = None
+    if args.command:
+        targets = run_language(args.command, vis, detect_bridge, sort_l2, arm)
+    else:
+        sys.argv = ["sort_l2.py", "--execute", "--max", str(args.max)] + (["--once"] if args.once else [])
+        sort_l2.main()
     sim.step(1.0)                              # 놓은 물체가 멈출 때까지
 
-    rows = sim_core.judge(sim)
+    rows = sim_core.judge(sim, targets)
     ok = sum(r["result"] == "성공" for r in rows)
     print("\n[sim 판정] %d / %d 성공 (scene=%s, seed=%s, jitter=%s)" % (ok, len(rows), args.scene, args.seed, args.jitter))
     for r in rows:
@@ -183,6 +229,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scene", default="l2_basic")
     ap.add_argument("--view", action="store_true", help="3D 창으로 보기")
+    ap.add_argument("--command", help="로컬 VLA 계획을 가상 팔로 실행")
     ap.add_argument("--speed", type=float, default=2.0, help="3D 창 재생 배속")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jitter", type=float, default=0.0, help="물체 위치를 이 범위(mm)에서 흔듦")
@@ -200,6 +247,8 @@ def main():
     ap.add_argument("--servo-err", type=float, default=0.0, help="서보 오차: 관절마다 ±이 값(도) 안에서 고정 치우침 (실물 ±1)")
     ap.add_argument("--bottle-fit", action="store_true", help="개선안: 세운 병 위치를 병 모양 투영으로 맞춤")
     args = ap.parse_args()
+    if args.command and args.trials:
+        ap.error("--command는 단일 실행에서 사용할 수 있습니다.")
     if args.trials:
         run_trials(args)
     else:
