@@ -24,6 +24,7 @@ SHAPES = {
 SCENES = {
     "cube": [("square", 220, -20, 0)],
     "bottle": [("bita500", 205, 0, 0)],
+    "battery_swap": [("AA", 185, -35, 0), ("AA", 210, 55, 20)],
     "l2_basic": [
         ("bita500", 205, 0, 0),
         ("square", 200, -60, 10),

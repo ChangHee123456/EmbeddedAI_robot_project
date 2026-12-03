@@ -230,23 +230,20 @@ def _find_nearest_reachable(fresh_objs, target_cls, exp_x, exp_y, max_dist=MAX_M
     R6-1 복구 시험에서 심판이 물체를 다른 칸(P1~P6)으로 옮겨도 매트 전체에서 다시 찾도록
     단일 후보는 거리 제한 없이, 다수 후보는 max_dist(260mm) 내에서 가장 가까운 물체를 매칭한다.
     """
-    allowed = {target_cls}
-    if alt_cls:
-        allowed.add(alt_cls)
-    cands = [o for o in fresh_objs if (o["cls"] in allowed or o.get("real_cls") in allowed) and o.get("reachable")]
-    if not cands and target_cls != "defective":
-        cands = [o for o in fresh_objs if o["cls"] == "defective" and o.get("reachable")]
+    cands = [o for o in fresh_objs if o["cls"] == target_cls and o.get("reachable")
+             and (target_cls != "defective" or not alt_cls
+                  or (o.get("real_cls") or o.get("shape")) == alt_cls)]
     if not cands:
         return None
     if len(cands) == 1:
         return cands[0]
     if exp_x is None or exp_y is None:
-        return cands[0]
+        return None
     best = min(cands, key=lambda o: math.hypot(o["x"] - exp_x, o["y"] - exp_y))
     dist = math.hypot(best["x"] - exp_x, best["y"] - exp_y)
-    if dist <= max(float(max_dist), MAX_MATCH_DIST_MM):
+    if dist <= float(max_dist):
         return best
-    return cands[0]
+    return None
 
 
 def _log_execution(cls_name, score, x, y, box, ok, note):

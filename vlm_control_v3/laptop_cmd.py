@@ -139,7 +139,7 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
     is_any_mock = bool(mock or mock_defects or mock_comp)
     objects, image_b64 = fetch_scene(
         jetson_url, mock=mock, mock_defects=mock_defects, mock_comp=mock_comp,
-        move_look=(execute and not is_any_mock), use_image=use_image
+        move_look=False, use_image=use_image
     )
     _trace(t0, "OBSERVE", command=command, count=len(objects), mock=is_any_mock)
     print_scene(objects, is_mock=is_any_mock)
@@ -203,6 +203,7 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
           % (len(steps), max_attempts, time_limit_s))
     completed_records = []
     fail_count = 0
+    execution_error = None
     for i, st in enumerate(steps):
         if time.time() - t_start > time_limit_s:
             _trace(t0, "TIMEOUT", step=i + 1)
@@ -223,21 +224,27 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
                 i + 1, len(steps), o["cls"], o.get("label_ko", ""), box, try_tag
             ), flush=True)
             _trace(t0, "STEP_START", step=i + 1, attempt=attempt, cls=o["cls"], box=box)
-            res = _http_json(
-                "%s/execute_step" % jetson_url.rstrip("/"),
-                method="POST",
-                payload={
-                    "cls": o["cls"],
-                    "real_cls": o.get("real_cls"),
-                    "x": cur_x,
-                    "y": cur_y,
-                    "box": box,
-                    "reobserve": True,
-                    "z_offset": -2.0 if attempt > 1 else 0.0,
-                    "match_radius": 260.0,
-                },
-                timeout=90,
-            )
+            try:
+                res = _http_json(
+                    "%s/execute_step" % jetson_url.rstrip("/"),
+                    method="POST",
+                    payload={
+                        "cls": o["cls"],
+                        "real_cls": o.get("real_cls"),
+                        "x": cur_x,
+                        "y": cur_y,
+                        "box": box,
+                        "reobserve": True,
+                        "z_offset": -2.0 if attempt > 1 else 0.0,
+                        "match_radius": 260.0,
+                    },
+                    timeout=90,
+                )
+            except (RuntimeError, OSError, ValueError) as exc:
+                execution_error = str(exc)
+                _trace(t0, "STEP_UNCONFIRMED", step=i + 1, attempt=attempt, reason=execution_error)
+                print("  [실행 중단] Jetson 응답을 확인할 수 없습니다: %s" % execution_error)
+                break
             if res.get("matched_xy"):
                 cur_x, cur_y = res["matched_xy"]
             if res.get("ok"):
@@ -245,7 +252,7 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
                 print("  [확인: 잡음/놓임] %s" % res.get("note"))
                 step_ok = True
                 cond = ("(%s)" % o["condition_ko"]) if o.get("condition_ko") else ""
-                completed_records.append("%s%s -> %s" % (
+                completed_records.append("%s%s → %s" % (
                     o.get("label_ko") or o["cls"], cond, box_ko_map.get(box, box)
                 ))
                 break
@@ -260,11 +267,16 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
                       % (i + 1, max_attempts, reason), flush=True)
         if not step_ok:
             fail_count += 1
+        if execution_error is not None:
+            break
 
     elapsed = time.time() - t_start
     # R5 채점 항목(5점): 끝나면 무엇을 어디에 옮겼는지 화면에 한 문장으로 출력
-    if completed_records:
-        summary_line = ", ".join(completed_records) + "으로 옮겼습니다."
+    if execution_error is not None:
+        summary_line = ("확인된 이동은 " + ", ".join(completed_records) + "이며, 이후 결과는 확인하지 못했습니다."
+                        if completed_records else "확인된 이동 결과가 없습니다.")
+    elif completed_records:
+        summary_line = "이동을 완료했습니다 (" + ", ".join(completed_records) + ")."
     else:
         summary_line = "옮긴 물체가 없습니다."
     _trace(t0, "DONE", ok=len(completed_records), total=len(steps), elapsed_s=round(elapsed, 2), summary=summary_line)

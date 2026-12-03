@@ -32,6 +32,14 @@
     "expect_steps": [{"id": 5, "box": "left"}]
   },
   {
+    "id": "R2-3",
+    "level": "R2",
+    "scene": "normal6",
+    "command": "좌측 상자로 비타 500 치워",
+    "expect_status": "ok",
+    "expect_steps": [{"id": 3, "box": "left"}]
+  },
+  {
     "id": "R3-1",
     "level": "R3",
     "scene": "normal6",
@@ -46,6 +54,14 @@
     "command": "건전지 하나만 오른쪽에 넣고 지우개는 왼쪽에 넣어",
     "expect_status": "ok",
     "expect_count": {"AA": {"right": 1}, "eraser": {"left": 1}}
+  },
+  {
+    "id": "R3-3",
+    "level": "R3",
+    "scene": "normal6",
+    "command": "건전지 하나만 오른쪽에 넣고 나머지는 그대로 둬",
+    "expect_status": "ok",
+    "expect_count": {"AA": {"right": 1}}
   },
   {
     "id": "R4-1",
@@ -85,6 +101,27 @@
     "command": "종이컵이 있으면 오른쪽에 넣고, 없으면 건전지를 왼쪽에 넣어줘",
     "expect_status": "ok",
     "expect_steps": [{"id": 2, "box": "right"}]
+  },
+  {
+    "id": "R4-5",
+    "level": "R4",
+    "scene": "normal6",
+    "command": "먼저 오른쪽 건전지를 왼쪽에 넣고, 그다음 왼쪽 건전지를 오른쪽에 넣어",
+    "expect_status": "ok",
+    "ordered": true,
+    "expect_steps": [{"id": 0, "box": "left"}, {"id": 1, "box": "right"}]
+  },
+  {
+    "id": "R4-6",
+    "level": "R4",
+    "scene": "comp6",
+    "command": "컵과 병은 우측에, 그 밖의 것은 좌측에 넣어",
+    "expect_status": "ok",
+    "expect_steps": [
+      {"id": 2, "box": "right"}, {"id": 3, "box": "right"},
+      {"id": 0, "box": "left"}, {"id": 1, "box": "left"},
+      {"id": 4, "box": "left"}, {"id": 5, "box": "left"}
+    ]
   },
   {
     "id": "R5-1",

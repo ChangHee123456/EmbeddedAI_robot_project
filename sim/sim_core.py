@@ -277,13 +277,15 @@ class SimVision:
 
 
 # -------------------------------------------------------------------- 결과 판정
-def judge(sim):
+def judge(sim, targets=None):
     """각 물체가 맞는 쪽 놓는 구역(sort_l2 DROP 자리 근처)에 놓였는지. 정상 = 오른쪽(y<0), defective = 왼쪽(y>0).
     구역: x -30~160, |y| 110~250 (DROP 8자리를 모두 포함)"""
     rows = []
     for name, cls, x0, y0, _ in sim.items:
+        if targets is not None and name not in targets:
+            continue
         p = sim.body_pos(name)
-        want = "left" if cls == "defective" else "right"
+        want = targets[name] if targets is not None else ("left" if cls == "defective" else "right")
         moved = math.hypot(p[0] - x0, p[1] - y0) > 30
         zone = -30 < p[0] < 160 and 110 < abs(p[1]) < 250
         if math.hypot(p[0], p[1]) > 600:

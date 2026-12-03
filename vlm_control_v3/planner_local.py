@@ -34,6 +34,7 @@ DEFECT_KIND_KEYWORDS = {
 
 DEFECT_GENERIC_WORDS = ("불량품", "불량", "결함 있는", "결함", "문제 있는", "하자")
 NORMAL_WORDS = ("정상품", "정상", "멀쩡한", "멀쩡", "완전한", "이상 없는")
+_REMAINING = r"(?:나머지|그\s*밖의\s*것)"
 
 # 긴 별칭부터 매칭되도록 사전 정렬 (domain_config.py의 BOX_MAP/OBJECT_MAP 구조 파싱)
 _SORTED_BOX_ALIASES = sorted(
@@ -43,6 +44,10 @@ _SORTED_BOX_ALIASES = sorted(
 _SORTED_OBJ_ALIASES = sorted(
     [(alias, cls_name) for cls_name, info in OBJECT_MAP.items() if cls_name != "defective" for alias in info.get("aliases", [])],
     key=lambda kv: -len(kv[0]),
+)
+_SOURCE_POSITION = re.compile(
+    r"(?P<side>왼쪽|오른쪽|좌측|우측)(?:\s*에\s*있는\s*|\s+"
+    r"(?=것|" + "|".join(re.escape(alias) for alias, _ in _SORTED_OBJ_ALIASES) + r"))"
 )
 
 
@@ -57,6 +62,7 @@ def _is_defective(o):
 
 
 def _find_box(text):
+    text = _SOURCE_POSITION.sub("", text)
     for alias, box in _SORTED_BOX_ALIASES:
         if alias in text:
             return box
@@ -147,19 +153,13 @@ def _match_objects(text, objects, used_ids):
         for o in pool:
             if not _is_defective(o):
                 matched.append(o)
-    elif any(w in text for w in ("나머지", "전부", "모두", "다")):
+    elif re.match(_REMAINING, text) or any(w in text for w in ("나머지", "전부", "모두", "다")):
         matched = list(pool)
 
-    # 위치 힌트 필터 (예: "왼쪽 건전지")
-    if len(matched) > 1:
-        if "왼쪽에 있는" in text or "왼쪽 것" in text:
-            sub = [o for o in matched if o.get("pos_hint") == "왼쪽"]
-            if sub:
-                matched = sub
-        elif "오른쪽에 있는" in text or "오른쪽 것" in text:
-            sub = [o for o in matched if o.get("pos_hint") == "오른쪽"]
-            if sub:
-                matched = sub
+    source = _SOURCE_POSITION.search(text)
+    if source:
+        side = "왼쪽" if source["side"] in ("왼쪽", "좌측") else "오른쪽"
+        matched = [o for o in matched if o.get("pos_hint") == side]
 
     limit = _parse_limit(text)
     if limit is not None:
@@ -186,7 +186,7 @@ def _split_clauses(command):
     """복합 명령을 순서대로 실행할 절(clause) 리스트로 분리한다."""
     # '그다음', '마지막에', '넣고', '옮기고', '버리고', '치우고', '모으고', ',' 기준 분리
     parts = re.split(
-        r"(?:,\s*(?:그다음(?:에)?|그리고|마지막에)?|\s+그다음(?:에)?\s+|\s+마지막에\s+|(?:넣고|옮기고|버리고|치우고|모으고)\s+)",
+        r"(?:,\s*(?:그다음(?:에)?|그리고|마지막에)?|\s+그다음(?:에)?\s+|\s+마지막에\s+|(?:넣고|옮기고|놓고|버리고|치우고|모으고|정리하고)\s+)",
         command,
     )
     return [p.strip() for p in parts if p and p.strip()]
@@ -196,6 +196,16 @@ def make_local_plan(command, objects):
     """로컬 규칙 기반으로 (plan, meta)를 생성한다."""
     t0 = time.time()
     cmd = (command or "").strip()
+    original, separator, answer = cmd.rpartition(" (추가 지정: ")
+    if separator and answer.endswith(")"):
+        answer = answer[:-1]
+        if _find_classes(answer) or _find_defect_kinds(answer):
+            for word in AMBIGUOUS_OBJ_WORDS:
+                original = original.replace(word, "")
+        if _find_box(answer):
+            for word in AMBIGUOUS_BOX_WORDS:
+                original = original.replace(word, "")
+        cmd = f"{original} {answer}"
 
     def _ret(status, steps, msg):
         return (
@@ -253,6 +263,8 @@ def make_local_plan(command, objects):
     used_ids = set()
 
     for clause in clauses:
+        if re.match(_REMAINING + r".*?그대로\s*(?:둬|두)", clause):
+            continue
         # 한 절 안에 '과/와'로 묶인 서로 다른 세부 불량(예: "찌그러진 공과 얼룩 묻은 큐브를 왼쪽에") 처리
         box = _find_box(clause) or default_box
         sub_parts = re.split(r"(?:과|와|하고)\s+", clause)
