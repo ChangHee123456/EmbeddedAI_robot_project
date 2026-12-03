@@ -9,7 +9,7 @@
 
 BOXES = ("left", "right")
 STATUSES = ("ok", "clarify", "refuse")
-MAX_STEPS = 8
+MAX_STEPS = 12
 
 
 def _is_int(v):
