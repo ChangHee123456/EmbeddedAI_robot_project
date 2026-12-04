@@ -1,5 +1,7 @@
 # 팀원 공유용 완벽 가이드 & 전이 학습 / 성능 수치 / 트러블슈팅 노트
 
+> **최신 인수인계 (12/5, AI 포함 먼저 읽기)**: 전체 `docs/20261204_project_status.md` · 비전 `docs/20261205_vision_handoff.md` · 제어 `docs/20261201_control_v3_work_log.md`(6-3절) · 언어/웹 UI `docs/20261205_language_webui_handoff.md` · 웹 UI 실행 `webui_v2/start_webui.bat`
+
 이 문서는 우리 팀이 진행한 **DOFBOT 로봇 팔 프로젝트의 전체 구조(L1~L3)**부터 **왜 처음부터 안 만들고 전이 학습(Transfer Learning)을 썼는지**, **프로젝트 통과 기준(`mAP@0.5 >= 0.8`, `FPS >= 10`) 달성 성적표**, 그리고 **흰 배경 과적합 문제와 해결법**까지 팀원 누구나 쉽게 이해하고 발표/보고서에 바로 활용할 수 있도록 정리한 문서입니다.
 
 ---
