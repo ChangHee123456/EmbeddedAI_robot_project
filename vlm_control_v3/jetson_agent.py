@@ -42,7 +42,33 @@ MIN_OBS_SCORE = 0.40
 TOP_CHECK = True            # 2026-12-03: 위가 잘린 병은 손목을 올려 뚜껑을 보고 판정 (끄려면 False, 또는 /observe?topcheck=0)
 TOP_BOTTLE_ASPECT = 1.3     # 손목 올림 화면 박스가 높이 >= 폭 x 이 값이면 병 (12/3 실측: 병 480x173, 480x226)
 TOP_MATCH_PX = 140.0       # 두 화면에서 같은 병으로 보는 박스 좌우 중심 차이 (sort_l2.verify_clipped_class 와 같은 값)
+# 2026-12-04 옆 시선: 관측 화면 좌우 끝(P4, P6 쪽)에 걸리거나 밖에 있는 물체는 밑판만 돌려 다시 본다.
+# 밑판만 돌리면 카메라-바닥 관계가 그대로 돌아가므로 관측 H 결과를 같은 각도만큼 돌리면 된다 (12/4 실측: 큐브 1 mm 일치).
+SIDE_SCAN = True            # /observe 에서 좌우 옆 시선도 본다 (끄려면 False, 또는 /observe?side=0)
+SIDE_DEG = 17               # 옆 시선 밑판 회전 각도 (+ = 로봇 왼쪽)
+SIDE_EDGE_PX = 4            # 박스가 화면 좌우 끝에서 이 안쪽이면 '끝에 걸림'
+SIDE_SAME_MM = 25.0         # 두 시선의 물체가 이 거리 안이면 같은 물체 (병 지름 42 -> 나란한 병은 42 이상 떨어짐)
+SIDE_REOBS_DEG = 10.0       # 재관측 때 목표가 이 각도보다 옆이면 그쪽 옆 시선도 본다
+SIDE_ROT_CORR = float(os.environ.get("SIDE_ROT_CORR", "0"))  # 2026-12-04: 옆 시선 좌표를 이만큼 덜 돌림. 실물 P1/P3 밀림이 5~12mm 로 방향이 매번 달라 근거 부족 -> 0 (끔)
+# 2026-12-04 병 판정 (v4.3 실측: 뚜껑 없음 = 관측 bita500 / 손목올림 defective, 라벨 손상 = 관측 defective / 앞줄 손목올림 bita500)
+TOP_COMBINE = "or"          # "or" = 두 화면 중 하나라도 defective 면 불량, "high" = 예전처럼 손목 올림 화면으로 덮어쓰기
+JUDGE_MEMORY_MM = 30.0      # /observe 판정을 위치로 기억해 두고, 잡기 직전 재관측에서 이 거리 안 물체에 다시 씌운다
+_JUDGED = []                # [{x, y, cls, real_cls, score}] — 마지막 /observe 의 뚜껑 확인 판정
 _ARM_LOCK = threading.Lock()
+
+# (2026-12-05, 비전) 물체 번호 출석부. 켜면 /observe 의 id 가 '가까운 순서' 대신 위치로 고정된 번호가 된다.
+# 판정(cls·OR·판정 기억)과 집기 방식은 바꾸지 않는다. 설계: docs/object_id_plan.md 0절. 실물 시험 전까지 기본 끔
+ID_REGISTRY = False
+ID_TEMP_BASE = 100          # 좌표가 없는 물체(위아래 모두 잘림 등)에 주는 임시 번호 시작값 (출석부 번호와 겹치지 않게)
+try:
+    import object_registry
+    _REG = object_registry.ObjectRegistry()
+except Exception as _e:     # 모듈이 없거나 오류면 예전 번호 방식
+    print("[ID] object_registry 불러오기 실패 -> 예전 번호 방식:", _e)
+    _REG = None
+_SIDE_FRAMES = {}           # 옆 시선별 프레임 여러 장 (로봇 좌표로 돌린 것). ID_REGISTRY 일 때만 _side_scan 이 채움
+HOME_POSE = [72, 89, 90, 91, 81]   # 웹 UI '기본 자세' (DOFBOT 전원 켤 때 자세, 서보 1~5)
+_POSE_KNOWN = [False]              # 이 프로세스가 전체 자세(서보 1~5)를 한 번이라도 보냈는지 -> _last 를 믿을 수 있음
 
 
 def _pos_hint(y):
@@ -109,25 +135,158 @@ def _dedupe_overlapping_objects(raw_objs, iou_thres=0.45):
     return kept
 
 
+def _rot_obj(o, deg):
+    """옆 시선(밑판 deg 회전)에서 관측 H 로 구한 좌표를 로봇 좌표로 돌린다. axis_deg 는 반경 기준이라 그대로."""
+    a = math.radians(deg)
+    c, s = math.cos(a), math.sin(a)
+
+    def r(x, y):
+        return round(x * c - y * s, 1), round(x * s + y * c, 1)
+    if o.get("x") is not None and o.get("y") is not None:
+        o["x"], o["y"] = r(o["x"], o["y"])
+    if o.get("foot_xy"):
+        o["foot_xy"] = list(r(*o["foot_xy"]))
+    if o.get("cup") and o["cup"].get("rim_center"):
+        o["cup"]["rim_center"] = r(*o["cup"]["rim_center"])
+    o["view_deg"] = deg
+    return o
+
+
+def _side_scan(raw, sides=("L", "R")):
+    """(2026-12-04) 관측 화면 좌우 끝에 걸린 물체(좌표가 틀림)와 화면 밖 물체를 밑판만 돌린 시선으로 다시 본다.
+    - 관측 화면 그쪽 끝에 걸린 물체는 옆 시선에서 같은 클래스를 찾으면 옆 시선 결과로 바꾼다
+    - 옆 시선에서 관측 화면 쪽 끝에 걸린 물체는 버린다 (관측 화면에 이미 다 보임)
+    - 이미 있는 물체와 SIDE_SAME_MM 안이면 같은 물체로 보고 버린다
+    끝나면 관측 자세로 돌아온다. 반환: {deg: 옆 시선 원본 사진}"""
+    imgs = {}
+    W = 640
+    for side in sides:
+        deg = SIDE_DEG if side == "L" else -SIDE_DEG
+        # 사진 왼쪽 = 로봇 왼쪽(+y). 왼쪽 옆 시선에서 관측 화면 쪽 = 사진 오른쪽 끝
+        on_edge = (lambda b: b[0] <= SIDE_EDGE_PX) if side == "L" else (lambda b: b[2] >= W - 1 - SIDE_EDGE_PX)
+        inner = (lambda b: b[2] >= W - 1 - SIDE_EDGE_PX) if side == "L" else (lambda b: b[0] <= SIDE_EDGE_PX)
+        try:
+            arm.move_pose_checked([arm.LOOK[0] + deg] + list(arm.LOOK[1:]))
+            if ID_REGISTRY and _REG is not None and hasattr(detect_bridge, "detect_frames"):
+                best, side_frames = detect_bridge.detect_frames()
+                side_raw = detect_bridge.enrich(best)
+            else:
+                side_raw, side_frames = detect_bridge.enrich(detect_bridge.detect()), None
+            img, _ = detect_bridge.request_frame(timeout=1.5)
+            if img is not None:
+                imgs[deg] = img
+        finally:
+            arm.move_pose_checked(arm.LOOK)
+        side_raw = [o for o in side_raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+        side_raw = _dedupe_overlapping_objects(side_raw, iou_thres=0.45)
+        side_new = [_rot_obj(o, deg - math.copysign(SIDE_ROT_CORR, deg)) for o in side_raw
+                    if o.get("x") is not None and not inner(o["box"])]
+        if side_frames is not None:   # (12/5 ID) 같은 기준으로 거르고 돌린 프레임별 결과 -> _assign_ids 의 2프레임 확인
+            _SIDE_FRAMES[side] = [[_rot_obj(dict(o), deg - math.copysign(SIDE_ROT_CORR, deg)) for o in f
+                                   if o.get("score", 0.0) >= MIN_OBS_SCORE and o.get("x") is not None
+                                   and not inner(o["box"])] for f in side_frames]
+        edge = [o for o in raw if not o.get("view_deg") and o.get("box") and on_edge(o["box"])]
+        replaced = []
+        for e in edge:
+            same = [s for s in side_new if s["cls"] == e["cls"] and s not in replaced]
+            if not same:
+                continue
+            # 관측 화면 끝 물체는 옆 시선의 가장 가까운 같은 종류 물체로 '반드시' 바꾼다 (12/4 sim: 지운 뒤
+            # 옆 시선 물체가 근처 다른 병과 '같은 물체'로 버려져 병 하나가 사라졌음)
+            if e.get("x") is not None:
+                s = min(same, key=lambda q: math.hypot(q["x"] - e["x"], q["y"] - e["y"]))
+            else:
+                s = same[0]
+            replaced.append(s)
+            raw.remove(e)
+            raw.append(s)
+            print("[옆시선 %s] 관측 화면 끝 %s (%s, %s) -> 옆 시선 (%.0f, %.0f)" % (side, e["cls"], e.get("x"), e.get("y"), s["x"], s["y"]))
+        for s in side_new:
+            if s in replaced:
+                continue
+            if any(o.get("x") is not None and math.hypot(o["x"] - s["x"], o["y"] - s["y"]) < SIDE_SAME_MM for o in raw):
+                continue
+            raw.append(s)
+            print("[옆시선 %s] %s (%.0f, %.0f) 추가" % (side, s["cls"], s["x"], s["y"]))
+    return imgs
+
+
+def _sides_for(exp_x, exp_y):
+    """재관측 때 목표 예상 위치가 옆쪽이면 그쪽 옆 시선을 본다."""
+    if exp_x is None or exp_y is None:
+        return ()
+    ang = math.degrees(math.atan2(exp_y, exp_x))
+    if ang > SIDE_REOBS_DEG:
+        return ("L",)
+    if ang < -SIDE_REOBS_DEG:
+        return ("R",)
+    return ()
+
+
+def _remember_judged(objs):
+    """(2026-12-04) /observe 에서 뚜껑 확인한 병 판정을 위치로 기억한다."""
+    del _JUDGED[:]
+    for o in objs:
+        if o.get("top_checked") and o.get("x") is not None:
+            _JUDGED.append(dict(x=o["x"], y=o["y"], cls=o["cls"], real_cls=o.get("real_cls"), score=o.get("score")))
+
+
+def _apply_judged(objs):
+    """(2026-12-04) 재관측(뚜껑 확인 없음)에서 기억한 판정을 가까운 병에 다시 씌운다.
+    예: 뚜껑 없는 병은 관측 화면만 보면 bita500 이라 'defective' 목표를 못 찾았다."""
+    for o in objs:
+        if o.get("x") is None or o["cls"] not in ("bita500", "defective"):
+            continue
+        near = [(math.hypot(j["x"] - o["x"], j["y"] - o["y"]), k) for k, j in enumerate(_JUDGED)]
+        near = [d for d in near if d[0] <= JUDGE_MEMORY_MM]
+        if not near:
+            continue
+        j = _JUDGED[min(near)[1]]
+        if o["cls"] != j["cls"]:
+            print("[판정기억] (%.0f, %.0f) %s -> %s (관측 때 뚜껑 확인 판정)" % (o["x"], o["y"], o["cls"], j["cls"]))
+        o["cls"] = j["cls"]
+        if j.get("real_cls"):
+            o["real_cls"] = j["real_cls"]
+            o["shape"] = j["real_cls"]
+        o["judged_from_memory"] = True
+    return objs
+
+
+def _forget_judged(x, y):
+    """옮긴 물체의 기억은 지운다."""
+    for k in range(len(_JUDGED) - 1, -1, -1):
+        if math.hypot(_JUDGED[k]["x"] - x, _JUDGED[k]["y"] - y) <= JUDGE_MEMORY_MM:
+            del _JUDGED[k]
+
+
 def _top_check(raw):
     """(2026-12-03) 관측 자세에서 위가 잘린 병은 뚜껑이 안 보여 판정을 믿을 수 없다.
     손목(4번 서보)만 한 번 올려 모든 대상 병을 다시 검출하고, 그 화면의 판정으로 cls/score 를 바꾼다.
     바닥 좌표 x, y 는 관측 자세(H 가 맞는 자세) 값을 그대로 둔다. 끝나면 관측 자세로 돌아온다.
     반환: 손목 올린 화면의 원본 사진 (crop 용, 실패 시 None)"""
-    targets = [o for o in raw if o.get("x") is not None and sort_l2.needs_top_check(o)]
-    if not targets:
-        return None
-    look_high = [arm.LOOK[0], arm.LOOK[1], arm.LOOK[2],
+    high_imgs = {}
+    all_targets = [o for o in raw if o.get("x") is not None and sort_l2.needs_top_check(o)]
+    # 2026-12-04: 옆 시선 물체는 그 시선(밑판 각도)에서 손목을 올린다 -> 시선별로 묶어서 처리
+    for deg in sorted(set(o.get("view_deg", 0) for o in all_targets)):
+        targets = [o for o in all_targets if o.get("view_deg", 0) == deg]
+        high_imgs[deg] = _top_check_view(targets, deg)
+    return high_imgs
+
+
+def _top_check_view(targets, deg):
+    look_high = [arm.LOOK[0] + deg, arm.LOOK[1], arm.LOOK[2],
                  min(175, arm.LOOK[3] + sort_l2.LOOK_HIGH_DS4), arm.LOOK[4]]
-    print("[뚜껑확인] 위가 잘린 병 %d개 -> 손목 +%d도 올려 재관측" % (len(targets), sort_l2.LOOK_HIGH_DS4))
+    print("[뚜껑확인] 위가 잘린 병 %d개 (밑판 %+d도) -> 손목 +%d도 올려 재관측" % (len(targets), deg, sort_l2.LOOK_HIGH_DS4))
     high_img = None
     try:
-        arm.move_pose(look_high)
+        arm.move_pose_checked(look_high)
         high = detect_bridge.detect(settle=0.6, frames=4)
         high_img, _ = detect_bridge.request_frame(timeout=1.5)
     finally:
-        arm.move_pose(arm.LOOK)
+        arm.move_pose_checked(arm.LOOK)
     cands = [h for h in high if h["cls"] in ("bita500", "defective") and h["score"] >= sort_l2.MIN_SCORE]
+    # 같은 병에 bita500·defective 상자가 겹치면 점수 높은 것 하나만 (v4.3 정상 병에 defective 0.67 겹침 실측)
+    cands = _dedupe_overlapping_objects([dict(h) for h in cands], iou_thres=0.45)
     used = set()
     for o in targets:
         u0 = (o["box"][0] + o["box"][2]) / 2.0
@@ -144,42 +303,122 @@ def _top_check(raw):
         tall_high = (hb[3] - hb[1]) >= TOP_BOTTLE_ASPECT * max(1.0, hb[2] - hb[0])
         # 손목 올림 화면에선 병 전체가 세로로 길게 보인다 -> 관측 자세 색 규칙이 공(주황 라벨)으로 잘못 본 뒷줄 병도 바로잡는다
         was_bottle = old == "bita500" or o.get("shape") == "bita500" or tall_high
-        o["cls"], o["score"] = best["cls"], best["score"]
+        if TOP_COMBINE == "or" and old == "defective" and best["cls"] != "defective":
+            o["top_note"] = "관측 defective %.2f 유지 (손목올림 %s %.2f)" % (o["score"], best["cls"], best["score"])
+        else:
+            o["cls"], o["score"] = best["cls"], best["score"]
         if best["cls"] == "bita500" or was_bottle:   # 위가 잘린 찌그러진 컵 등을 병으로 바꾸지 않도록
             o["real_cls"] = "bita500"
             o["shape"] = "bita500"
         o.pop("also_defective_score", None)
         o["top_checked"] = True
         o["high_box"] = best["box"]
-        print("[뚜껑확인] %s -> %s (%.2f), 좌표 (%.0f, %.0f) 유지" % (old, o["cls"], o["score"], o["x"], o["y"]))
+        print("[뚜껑확인] 관측 %s / 손목올림 %s %.2f -> %s, 좌표 (%.0f, %.0f) 유지"
+              % (old, best["cls"], best["score"], o["cls"], o["x"], o["y"]))
     return high_img
 
 
-def observe_scene(move_to_look=False, include_image=True, include_crops=True, top_check=False):
+def _assign_ids(raw, look_frames):
+    """(2026-12-05, 비전) raw 순서대로 (번호 목록, 남길지 목록). ID_REGISTRY 가 꺼져 있거나 오류면 예전 방식(가까운 순서 0,1,2..).
+    - 관측 자세: 이번 관측의 프레임 여러 장을 출석부에 넣는다. 처음 보는 물체는 2프레임 이상 보여야 번호를 받고,
+      번호를 못 받은 관측 자세 물체(한 프레임짜리 오검출)는 목록에서 뺀다
+    - 옆 시선 물체(view_deg): 그 시선 결과로 출석부에 넣는다 (프레임 1장이라 2프레임 거르기는 안 함)
+    - 손목 올림으로 판정한 병(top_checked): 판정을 기록만 한다 (cls 는 제어 판정 그대로)
+    - 좌표가 없는 물체: ID_TEMP_BASE 부터 임시 번호"""
+    n = len(raw)
+    old_way = (list(range(n)), [True] * n)
+    if not ID_REGISTRY or _REG is None:
+        return old_way
+    try:
+        ids, keep = [None] * n, [True] * n
+        frames = look_frames or [[o for o in raw if not o.get("view_deg")]]
+        frames = [[o for o in f if o.get("score", 0.0) >= MIN_OBS_SCORE] for f in frames]
+        seen = _REG.update_frames(frames, source="look")
+        look_pos = [(r["id"], _REG.get(r["id"])) for r in seen]
+        used = set()
+        for i, o in enumerate(raw):
+            if o.get("view_deg") or o.get("x") is None:
+                continue
+            near = [(math.hypot(p["x"] - o["x"], p["y"] - o["y"]), oid) for oid, p in look_pos
+                    if p is not None and oid not in used]
+            near = [d for d in near if d[0] <= _REG.match_mm]
+            if near:
+                ids[i] = min(near)[1]
+                used.add(ids[i])
+            else:
+                keep[i] = False
+                print("[ID] 관측 자세 %s (%.0f, %.0f) 한 프레임에만 보임 -> 오검출로 보고 뺌" % (o["cls"], o["x"], o["y"]))
+        for key in ("L", "R"):
+            idx = [i for i, o in enumerate(raw) if o.get("view_deg") and (o["view_deg"] > 0) == (key == "L")
+                   and o.get("x") is not None]
+            frames_s = _SIDE_FRAMES.get(key) or ([[raw[i] for i in idx]] if idx else None)
+            if frames_s is None:
+                continue
+            seen_s = _REG.update_frames(frames_s, source="side_" + key)
+            pos_s = [(r["id"], _REG.get(r["id"])) for r in seen_s]
+            for i in idx:
+                o = raw[i]
+                near = [(math.hypot(p["x"] - o["x"], p["y"] - o["y"]), oid) for oid, p in pos_s
+                        if p is not None and oid not in used]
+                near = [d for d in near if d[0] <= _REG.match_mm]
+                if near:
+                    ids[i] = min(near)[1]
+                    used.add(ids[i])
+                else:
+                    keep[i] = False
+                    print("[ID] 옆 시선 %s %s (%.0f, %.0f) 한 프레임에만 보임 -> 오검출로 보고 뺌" % (key, o["cls"], o["x"], o["y"]))
+        for i, o in enumerate(raw):
+            if ids[i] is not None and o.get("top_checked"):
+                _REG.add_judgement(ids[i], "high", o["cls"], o.get("score", 0.0))
+        tmp = ID_TEMP_BASE
+        for i in range(n):
+            if keep[i] and ids[i] is None:
+                ids[i] = tmp
+                tmp += 1
+        return ids, keep
+    except Exception as e:
+        print("[ID] 번호 매기기 오류 -> 예전 방식:", e)
+        return old_way
+
+
+def observe_scene(move_to_look=False, include_image=True, include_crops=True, top_check=False, side_scan=()):
     """현재 카메라 장면을 관측하여 (objects, image_b64) 를 반환한다.
+    side_scan=("L","R") 이면 밑판만 돌린 옆 시선도 본다 (_side_scan).
     top_check=True 면 위가 잘린 병을 손목 올림 화면으로 다시 판정한다 (_top_check)."""
     if move_to_look:
-        arm.move_pose(arm.LOOK)
+        arm.move_pose_checked(arm.LOOK)
 
-    raw = detect_bridge.enrich(detect_bridge.detect())
+    look_frames = None
+    _SIDE_FRAMES.clear()
+    if ID_REGISTRY and _REG is not None and hasattr(detect_bridge, "detect_frames"):
+        best, look_frames = detect_bridge.detect_frames()
+        raw = detect_bridge.enrich(best)
+    else:
+        raw = detect_bridge.enrich(detect_bridge.detect())
     raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
     raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
-    raw.sort(key=lambda o: o["x"] if o.get("x") is not None else 1e9)
 
-    look_img, high_img = None, None
-    if top_check:
+    look_img, high_imgs, side_imgs = None, {}, {}
+    if top_check or side_scan:
         try:
             import cv2
-            look_img = cv2.imread(detect_bridge.FRAME)   # 손목 올린 사진이 덮어쓰기 전에 관측 자세 사진 보관
+            look_img = cv2.imread(detect_bridge.FRAME)   # 다른 시선 사진이 덮어쓰기 전에 관측 자세 사진 보관
         except Exception:
             look_img = None
-        high_img = _top_check(raw)
+    if side_scan:
+        side_imgs = _side_scan(raw, side_scan)
+    raw.sort(key=lambda o: o["x"] if o.get("x") is not None else 1e9)
+    if top_check:
+        high_imgs = _top_check(raw)
 
+    ids, keep = _assign_ids(raw, look_frames)
     objects = []
     for idx, o in enumerate(raw):
+        if not keep[idx]:
+            continue
         ok_reach, reason = _check_reachability(o)
         item = dict(o)
-        item["id"] = idx
+        item["id"] = ids[idx]
         eff_cls = item.get("real_cls") or item.get("shape") or o["cls"]
         item["label_ko"] = LABEL_KO.get(eff_cls, eff_cls)
         item["pos_hint"] = _pos_hint(o.get("y"))
@@ -206,9 +445,14 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True, to
                         x1, y1, x2, y2 = [int(v) for v in box]
                         if include_crops:
                             # 뚜껑 재확인한 병은 뚜껑이 보이는 손목 올림 사진에서 잘라 검사기(VLM)에 보낸다
+                            vdeg = item.get("view_deg", 0)
                             src, sb = raw_img, (x1, y1, x2, y2)
-                            if item.get("high_box") and high_img is not None:
-                                src, sb = high_img, tuple(int(v) for v in item["high_box"])
+                            if vdeg:
+                                src = side_imgs.get(vdeg)
+                            if item.get("high_box") and high_imgs.get(vdeg) is not None:
+                                src, sb = high_imgs[vdeg], tuple(int(v) for v in item["high_box"])
+                            if src is None:
+                                src = raw_img
                             sh_, sw_ = src.shape[:2]
                             bw = max(1, sb[2] - sb[0])
                             bh = max(1, sb[3] - sb[1])
@@ -224,7 +468,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True, to
                                 ok_c, cbuf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
                                 if ok_c:
                                     item["crop_b64"] = base64.b64encode(cbuf.tobytes()).decode("ascii")
-                        if annot is not None:
+                        if annot is not None and not item.get("view_deg"):   # 옆 시선 물체 박스는 다른 사진 기준이라 안 그림
                             cv2.rectangle(annot, (x1, y1), (x2, y2), (0, 255, 255), 1)
                             tag = "id=%d" % item["id"]
                             (tw, th), _ = cv2.getTextSize(tag, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
@@ -323,6 +567,66 @@ def _log_execution(cls_name, score, x, y, box, ok, note):
         w.writerow([time.strftime("%H:%M:%S"), cls_name, score, x, y, box, "ok" if ok else "fail", note])
 
 
+SLIP_DEG = 8          # 2026-12-05: 쥔 직후보다 그리퍼가 이만큼 더 닫히면 '미끄러짐' (실물 P4 병 118 -> 134)
+SLIP_RAISE = 40.0     # 미끄러지면 물체가 그만큼 아래로 처져 있으므로 놓고 내려놓는 높이를 올린다 (mm)
+
+
+def _put_back(gx, gy, z, roll, slipped=False, from_here=False):
+    """(2026-12-04) 쥔 물체를 놓을 곳이 없을 때 집은 자리에 도로 내려놓는다 (아무 데나 떨어뜨리지 않기).
+    (2026-12-05) 위에서 한 번에 내리면 처진 병이 바닥을 먼저 세게 치고 밀려 쓰러짐 (실물 시험) ->
+    바닥 30mm 위까지 온 뒤 천천히 3번에 나눠 내리고, 미끄러진 물체는 SLIP_RAISE 만큼 위에서 놓는다."""
+    low = z + (SLIP_RAISE if slipped else 3.0)
+    print("[놓기] (%.0f, %.0f) 에 도로 내려놓음 (놓는 높이 %.0f%s)" % (gx, gy, low, ", 미끄러짐" if slipped else ""))
+    if not from_here:            # from_here: 어깨가 못 올라간 채(들기 높이) -> 더 들지 말고 그 자리에서 내림
+        arm.move_xyz(gx, gy, z + sort_l2.LIFT, roll)
+    arm.move_xyz(gx, gy, low + 30.0, roll)
+    plan = arm.plan_xyz(gx, gy, low + 30.0, roll)[0]
+    if plan is None or not arm.move_vertical(gx, gy, low + 30.0, low, plan[1], steps=3, roll=roll):
+        arm.move_xyz(gx, gy, low, roll)
+    arm.gripper(arm.GRIP_OPEN)
+    time.sleep(1.0)
+    arm.move_xyz(gx, gy, z + sort_l2.LIFT, roll)
+
+
+class _ServoTrace(object):
+    """(2026-12-05) 서보 2·3·4·6 을 약 25번/초 읽어 logs/trace/날짜_시각_종류.json 에 저장 (I2C 잠금을 지키므로 명령과 안 겹침).
+    arm._send 도 감싸 보낸 명령과 시각을 함께 남긴다."""
+    def __init__(self, cls):
+        self.t0 = time.time(); self.rows = []; self.cmds = []; self.cls = cls; self.stop_ = False
+        self._orig = arm._send
+        def _send(s6, t_ms=None):
+            self.cmds.append((round(time.time() - self.t0, 2), [int(round(v)) for v in s6], t_ms))
+            return self._orig(s6, t_ms)
+        arm._send = _send
+        self.th = None
+        if arm._arm is not None and arm.fcntl is not None:     # 실물(Jetson)만. sim 은 여러 스레드로 읽으면 멈춤
+            self.th = threading.Thread(target=self._run); self.th.daemon = True; self.th.start()
+
+    def _run(self):
+        while not self.stop_:
+            v = []
+            for i in (2, 3, 4, 6):
+                with arm._bus():
+                    v.append(arm._arm.Arm_serial_servo_read(i))
+            self.rows.append((round(time.time() - self.t0, 2), v))
+            time.sleep(0.02)
+
+    def stop(self):
+        self.stop_ = True
+        arm._send = self._orig
+        if self.th is not None:
+            self.th.join(1.0)
+            try:
+                d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "trace")
+                if not os.path.isdir(d):
+                    os.makedirs(d)
+                f = os.path.join(d, "%s_%s.json" % (time.strftime("%Y%m%d_%H%M%S"), self.cls))
+                json.dump(dict(cmds=self.cmds, rows=self.rows), open(f, "w"))
+                print("[기록] 서보 각도 %d개 -> %s" % (len(self.rows), f))
+            except Exception as e:
+                print("[기록] 저장 실패:", e)
+
+
 def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     """sort_l2.pick_and_place 로직을 left/center/right 3개 구역으로 확장 실행."""
     if box not in DROP_ZONES:
@@ -350,8 +654,19 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         gx = gx + gx / r * sort_l2.BITA_FWD
         gy = gy + gy / r * sort_l2.BITA_FWD
 
-    if not arm.pick(gx, gy, z_grasp=z, grip=grip, lift=sort_l2.LIFT, round_obj=rnd, roll=roll,
-                    on_grasp=sort_l2.diag_grasp_photo(o_eff["cls"])):
+    open0 = arm.GRIP_OPEN
+    pre = sort_l2.preshape_open(o_eff, roll)
+    if pre is not None:
+        arm.GRIP_OPEN = pre       # 기울어진 그리퍼로 손목을 돌릴 때 손가락 높이차를 줄이려고 덜 벌림
+        print("[미리벌림] %s 손목 %.0f도 -> 그리퍼 %d 까지만 벌림" % (o_eff["cls"], roll, pre))
+    tr = _ServoTrace(o_eff["cls"])          # 2026-12-05: 잡기~운반 동안 서보 각도 기록 (내려침 원인 찾기용, 동작은 그대로)
+    try:
+        picked = arm.pick(gx, gy, z_grasp=z, grip=grip, lift=sort_l2.LIFT, round_obj=rnd, roll=roll,
+                          on_grasp=sort_l2.diag_grasp_photo(o_eff["cls"]))
+    finally:
+        arm.GRIP_OPEN = open0
+        tr.stop()
+    if not picked:
         sort_l2.diag_log(o_eff, box, z, grip, roll, rnd, False, "집기 이동 실패", src="agent")
         return False, "집기 이동 실패", None
 
@@ -363,24 +678,69 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         sort_l2.diag_log(o_eff, box, z, grip, roll, rnd, False, "빈손", g, src="agent")
         return False, "빈손 감지 (그리퍼 %d / 닫는 값 %d)" % (g, grip), None
     sort_l2.diag_log(o_eff, box, z, grip, roll, rnd, True, "들어 올림", g, src="agent")
+    g0 = arm.LAST_PICK.get("g_close")
+    slipped = g is not None and g0 is not None and g - g0 >= SLIP_DEG
+    if slipped:
+        print("[미끄러짐] 쥔 직후 그리퍼 %d -> 들어 올린 뒤 %d : 물체가 집게 안에서 처짐 -> 놓는 높이 +%.0f mm"
+              % (g0, g, SLIP_RAISE))
 
+    # 2026-12-04: 놓을 자리에 팔이 안 닿으면 (예: 병을 세 번째 자리 25,-215 에) 쥔 채로 실패를 돌려줘
+    # 관측 자세로 가는 길에 아무 데나 떨어뜨렸다 (sim). -> 다음 자리, 조금 높게 순서로 닿는 자리를 찾고,
+    # 그래도 없으면 집은 자리에 도로 내려놓는다.
     slots = DROP_ZONES[box]
-    slot_idx = SLOT_COUNTS[box] % len(slots)
-    dx, dy = slots[slot_idx]
-    drop_z = z + sort_l2.DROP_ABOVE
-    drop_plan, _ = arm.plan_xyz(dx, dy, drop_z, roll)
-    if drop_plan is None:
-        return False, "놓을 자리(%s: %d,%d) IK 실패" % (box, dx, dy), [dx, dy]
+    start = SLOT_COUNTS[box] % len(slots)
+    drop_z0 = z + sort_l2.DROP_ABOVE + (SLIP_RAISE if slipped else 0.0)
+    # 2026-12-04: 컵은 로봇 쪽 벽을 잡으므로 컵 가운데가 잡은 점보다 윗반지름만큼 바깥에 있다 (sim: 35mm 바깥에 떨어짐)
+    # -> 놓는 점을 그만큼 로봇 쪽으로 당겨 컵 가운데가 자리에 오게 한다
+    cup_r = float(o_eff["cup"].get("r_top", 0.0)) if cg and o_eff.get("cup") else 0.0
+
+    def _slot_xy(i):
+        sx, sy = slots[i]
+        if cup_r:
+            rr = math.hypot(sx, sy) or 1.0
+            sx, sy = sx - sx / rr * cup_r, sy - sy / rr * cup_r
+        return sx, sy
+    chosen = None
+    for dz in (0.0, 15.0, 30.0):
+        for k in range(len(slots)):
+            idx = (start + k) % len(slots)
+            sx, sy = _slot_xy(idx)
+            plan, _ = arm.plan_xyz(sx, sy, drop_z0 + dz, roll)
+            if plan is not None:
+                chosen = (idx, k, sx, sy, drop_z0 + dz, plan)
+                break
+        if chosen:
+            break
+    if chosen is None:
+        _put_back(gx, gy, z, roll, slipped)
+        return False, "놓을 자리(%s) 모두 팔이 닿지 않음 -> 집은 자리에 도로 놓음" % box, None
+    slot_idx, skipped, dx, dy, drop_z, drop_plan = chosen
+    if skipped or drop_z != drop_z0:
+        print("[놓기] %s 슬롯#%d 대신 #%d, 높이 +%.0f mm" % (box, start, slot_idx, drop_z - drop_z0))
+    SLOT_COUNTS[box] += skipped          # 건너뛴 자리만큼 번호를 넘긴다 (성공하면 호출한 쪽에서 +1)
     drop_s1 = drop_plan[0][0]
     cur_s1 = arm._last[0]
-    arm.move_pose([cur_s1, 135, 0, 55, 90])
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
+    if arm.LAST_PICK.get("carry_ok") is False:         # 2026-12-05: 어깨가 운반 높이로 못 올라감 -> 그 자리에서 내려놓기
+        _put_back(gx, gy, z, roll, slipped, from_here=True)
+        arm.move_pose_checked(arm.LOOK, 1500)
+        return False, "운반 자세로 못 올라감 (어깨 힘 부족) -> 제자리에 내려놓음", None
+    arm.move_pose([cur_s1, arm.CARRY_S2, 0, 55, 90])
+    if not arm.ensure_pose([cur_s1, arm.CARRY_S2, 0, 55, 90]):     # 2026-12-04: 안 올라간 채 밑판을 돌리면 물체를 끌고 감
+        _put_back(gx, gy, z, roll, slipped)
+        arm.move_pose_checked(arm.LOOK, 1500)
+        return False, "운반 자세로 못 올라감 (서보 도착 확인 실패) -> 제자리에 내려놓음", None
+    arm.move_pose([drop_s1, arm.CARRY_S2, 0, 55, 90])
     if not arm.move_xyz(dx, dy, drop_z, roll):
-        return False, "놓을 자리(%s: %d,%d) 이동 실패" % (box, dx, dy), [dx, dy]
+        _put_back(gx, gy, z, roll, slipped)
+        return False, "놓을 자리(%s: %d,%d) 이동 실패 -> 집은 자리에 도로 놓음" % (box, dx, dy), [dx, dy]
 
     arm.gripper(arm.GRIP_OPEN)
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
-    return True, "%s 슬롯#%d (%d, %d) 완료 (그리퍼 %s)" % (box, slot_idx, dx, dy, g), [dx, dy]
+    # 2026-12-04: 놓은 뒤 바로 크레인 자세로 가면 손가락이 병을 쓸고 지나감 -> 대기(1.2초), 곧게 들기, 천천히 복귀
+    time.sleep(1.2)   # 0.4 초는 손가락이 덜 열린 채 들어 올려 병을 끌고 감 (sim 라벨 병 0/3 -> 1.2 초 2/3)
+    if not arm.move_vertical(dx, dy, drop_z, drop_z + 50, drop_plan[1], steps=3, roll=roll):
+        arm.move_xyz(dx, dy, drop_z + 50, roll)     # 같은 기울기로 못 들면 기울기 자유로 위로
+    arm.move_pose([drop_s1, arm.CARRY_S2, 0, 55, 90], 1500)
+    return True,"%s 슬롯#%d (%d, %d) 완료 (그리퍼 %s)" % (box, slot_idx, dx, dy, g), [dx, dy]
 
 
 class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
@@ -435,12 +795,17 @@ class AgentHandler(BaseHTTPRequestHandler):
             want_img = qs.get("image", ["1"])[0] != "0"
             want_crops = qs.get("crops", ["1"])[0] != "0"
             want_top = TOP_CHECK and qs.get("topcheck", ["1"])[0] != "0"
+            want_side = ("L", "R") if (SIDE_SCAN and qs.get("side", ["1"])[0] != "0") else ()
             try:
                 with _ARM_LOCK:
                     objs, img_b64 = observe_scene(
                         move_to_look=move_look, include_image=want_img, include_crops=want_crops,
-                        top_check=want_top
+                        top_check=want_top, side_scan=want_side
                     )
+                    if want_top:
+                        _remember_judged(objs)
+                    if move_look:
+                        _POSE_KNOWN[0] = True
                 self._send_json(200, {
                     "ok": True,
                     "objects": objs,
@@ -451,7 +816,52 @@ class AgentHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": str(e)})
             return
 
+        if parsed.path == "/servos":
+            # 웹 UI 수동 제어용 서보 각도 읽기. 팔이 움직이는 중이면 I2C 충돌을 피해 마지막 명령값만 돌려준다.
+            if not _ARM_LOCK.acquire(timeout=0.3):
+                self._send_json(200, {"ok": True, "busy": True, "angles": None, "commanded": list(arm._last)})
+                return
+            try:
+                angles = arm.read_servos() if arm._arm is not None else None
+            finally:
+                _ARM_LOCK.release()
+            self._send_json(200, {"ok": True, "busy": False, "angles": angles, "commanded": list(arm._last),
+                                  "pose_known": _POSE_KNOWN[0],
+                                  "min": list(arm.K.SERVO_MIN), "max": list(arm.K.SERVO_MAX),
+                                  "look": list(arm.LOOK), "home": list(HOME_POSE),
+                                  "grip_open": arm.GRIP_OPEN, "grip_close": arm.GRIP_CLOSE})
+            return
+
         self._send_json(404, {"ok": False, "error": "Not found: %s" % parsed.path})
+
+    def _manual(self, fn, partial=False):
+        """웹 UI 수동 제어 공통: 팔 잠금(다른 동작 중이면 거부) -> 실행 -> 현재 명령 각도 반환.
+        partial=True(관절 하나·그리퍼): 나머지 관절은 _last 값을 그대로 다시 보내므로, 먼저 실제 각도로 맞춘다.
+        실제 각도를 못 읽은 관절이 있고 아직 전체 자세를 보낸 적이 없으면 거부한다
+        (예: 시작 직후 3번 서보 None -> _last 기본값 90 으로 가정 -> 갑자기 0->90 으로 튀는 사고 방지)."""
+        if not _ARM_LOCK.acquire(timeout=0.5):
+            self._send_json(409, {"ok": False, "error": "로봇이 다른 동작 중입니다"})
+            return
+        try:
+            if partial and arm._arm is not None:
+                now = arm.read_servos()
+                unknown = []
+                for i in range(5):
+                    if now[i] is not None:
+                        arm._last[i] = now[i]
+                    elif not _POSE_KNOWN[0]:
+                        unknown.append(i + 1)
+                if unknown:
+                    raise ValueError("서보 %s 각도를 읽을 수 없어 위험합니다. 먼저 '관측 자세'나 '기본 자세' 버튼으로 전체 자세를 정해 주세요"
+                                     % ",".join(str(u) for u in unknown))
+            fn()
+            self._send_json(200, {"ok": True, "commanded": list(arm._last)})
+        except ValueError as e:
+            self._send_json(400, {"ok": False, "error": str(e)})
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+        finally:
+            _ARM_LOCK.release()
 
     def do_POST(self):
         parsed = urlparse(self.path)
@@ -461,10 +871,45 @@ class AgentHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "잘못된 JSON 요청: %s" % e})
             return
 
+        # ---- 웹 UI 수동 제어 (2026-12-04 추가) ----
+        if parsed.path == "/servo":
+            # {"id": 1~6, "angle": deg} : 관절 하나만 이동 (나머지는 마지막 명령값 유지, dofbot_arm._send 의 범위 검사 사용)
+            def _do():
+                sid = int(req.get("id", 0))
+                ang = float(req.get("angle"))
+                if not 1 <= sid <= 6:
+                    raise ValueError("서보 번호는 1~6")
+                s6 = list(arm._last)
+                s6[sid - 1] = ang
+                arm._send(s6, 600 if sid == 6 else None)
+            self._manual(_do, partial=True)
+            return
+        if parsed.path == "/gripper":
+            # {"state": "open" | "close"}
+            def _do():
+                st = req.get("state")
+                if st not in ("open", "close"):
+                    raise ValueError("state 는 open 또는 close")
+                arm.gripper(arm.GRIP_OPEN if st == "open" else arm.GRIP_CLOSE)
+            self._manual(_do, partial=True)
+            return
+        if parsed.path == "/pose":
+            # {"name": "look" | "home"}
+            def _do():
+                name = req.get("name")
+                if name not in ("look", "home"):
+                    raise ValueError("name 은 look 또는 home")
+                arm.move_pose(arm.LOOK if name == "look" else HOME_POSE)
+                _POSE_KNOWN[0] = True
+            self._manual(_do)
+            return
+
         if parsed.path == "/reset_slots":
             with _ARM_LOCK:
                 for k in SLOT_COUNTS:
                     SLOT_COUNTS[k] = 0
+                if _REG is not None:
+                    _REG.reset()
             self._send_json(200, {"ok": True, "slot_counts": dict(SLOT_COUNTS)})
             return
 
@@ -484,15 +929,20 @@ class AgentHandler(BaseHTTPRequestHandler):
 
             try:
                 with _ARM_LOCK:
-                    arm.move_pose(arm.LOOK)
+                    arm.move_pose_checked(arm.LOOK)
+                    _POSE_KNOWN[0] = True
                     if reobserve:
-                        fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False)
+                        fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False,
+                                                      side_scan=_sides_for(exp_x, exp_y) if SIDE_SCAN else ())
+                        _apply_judged(fresh_objs)
                         target = _find_nearest_reachable(
                             fresh_objs, target_cls, exp_x, exp_y, max_dist=match_radius, alt_cls=real_cls
                         )
                         if target is None:
                             time.sleep(0.4)
-                            fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False)
+                            fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False,
+                                                          side_scan=("L", "R") if SIDE_SCAN else ())   # 못 찾으면 좌우 모두
+                            _apply_judged(fresh_objs)
                             target = _find_nearest_reachable(
                                 fresh_objs, target_cls, exp_x, exp_y, max_dist=match_radius, alt_cls=real_cls
                             )
@@ -510,10 +960,18 @@ class AgentHandler(BaseHTTPRequestHandler):
                             return
 
                     ok, note, drop_xy = pick_and_place_to_box(target, box, z_offset=z_offset, real_cls=real_cls)
-                    arm.move_pose(arm.LOOK)
+                    arm.move_pose_checked(arm.LOOK, 1500)
                     _log_execution(target["cls"], target.get("score", 0.0), target["x"], target["y"], box, ok, note)
                     if ok:
                         SLOT_COUNTS[box] += 1
+                        _forget_judged(target["x"], target["y"])
+                        if ID_REGISTRY and _REG is not None:
+                            try:
+                                oid = _REG.find_near(target["x"], target["y"])
+                                if oid is not None:
+                                    _REG.mark_moved(oid)
+                            except Exception as e:
+                                print("[ID] 옮김 기록 오류:", e)
 
                     self._send_json(200, {
                         "ok": ok,
@@ -525,7 +983,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                     })
             except Exception as e:
                 try:
-                    arm.move_pose(arm.LOOK)
+                    arm.move_pose_checked(arm.LOOK)
                 except Exception:
                     pass
                 self._send_json(500, {"ok": False, "error": str(e)})

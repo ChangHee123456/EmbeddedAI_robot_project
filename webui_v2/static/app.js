@@ -14,7 +14,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const BOX_KO = { left: "왼쪽", center: "가운데", right: "오른쪽" };
 const STATUS_KO = { ok: "실행 계획", clarify: "되묻기", refuse: "거부" };
 const SRC_KO = { system: "시스템", user: "사용자", planner: "계획기", validator: "검증기", executor: "실행기",
-  robot: "로봇", safety: "안전", control: "수동", voice: "음성", ui: "화면", settings: "설정" };
+  robot: "로봇", safety: "안전", control: "수동", voice: "음성", ui: "화면", settings: "설정",
+  jetson: "Jetson", collect: "수집" };
 
 // ---------- 아이콘 (Lucide 모양을 직접 넣음: 인터넷 없이 동작) ----------
 const ICONS = {
@@ -31,6 +32,7 @@ const ICONS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
 };
 function paintIcons(root = document) {
   $$("i[data-icon]", root).forEach((i) => {
@@ -50,7 +52,7 @@ $("#themeBtn").addEventListener("click", () =>
   setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
 // ---------- 페이지 이동 (#/drive 등) ----------
-const TITLES = { drive: "운전", log: "로그", metrics: "측정·평가", scene: "장면·보정", settings: "설정" };
+const TITLES = { drive: "운전", log: "로그", metrics: "측정·평가", scene: "장면·보정", collect: "데이터 수집", settings: "설정" };
 
 // 운전 화면 오른쪽: AI 명령 ↔ 수동 제어
 function setPane(p) {
@@ -58,7 +60,11 @@ function setPane(p) {
   $("#pane-ai").classList.toggle("hidden", p !== "ai");
   $("#pane-manual").classList.toggle("hidden", p !== "manual");
   try { localStorage.setItem("pane", p); } catch {}
+  curPane = p; syncServoPolling();
 }
+// 수동 제어 화면이 보일 때만 서보 각도를 읽음 (var: 시작 시 setPane 이 먼저 불려도 안전)
+var curPage = null, curPane = null, servoTimer = null;
+function syncServoPolling() { if (typeof pollServos === "function") servoPolling(curPage === "drive" && curPane === "manual"); }
 $$("#seg button").forEach((b) => b.addEventListener("click", () => setPane(b.dataset.pane)));
 try { setPane(localStorage.getItem("pane") || "ai"); } catch { setPane("ai"); }
 function route() {
@@ -71,6 +77,8 @@ function route() {
   if (p === "scene") loadScene();
   if (p === "settings") loadSettings();
   if (p === "log") renderLog(true);
+  collectPage(p === "collect");
+  curPage = p; syncServoPolling();
 }
 window.addEventListener("hashchange", route);
 
@@ -181,15 +189,18 @@ $("#logCsv").addEventListener("click", () =>
 // ---------- 장면 ----------
 let scene = [];
 async function loadScene() {
-  try {
-    const s = await api("/api/scene");
+  try { renderScene(await api("/api/scene")); } catch {}
+}
+// 장면 표·검출 칩 그리기 (/api/scene, [관측 + 검출] 결과 공용)
+function renderScene(s) {
+  {
     scene = s.objects;
     $("#sceneMock").classList.toggle("hidden", !s.mock);
     $("#sceneBody").innerHTML = scene.map((o) =>
       `<tr><td>#${o.id}</td><td>${esc(o.ko)} <span class="muted small">${esc(o.name)}</span></td><td>${o.x}</td><td>${o.y}</td><td>${o.conf.toFixed(2)}</td></tr>`).join("");
     $("#objChips").innerHTML = '<span class="muted small" style="align-self:center">검출 ' + scene.length + "개</span>" +
       scene.map((o) => `<span class="obj ${o.name === "defective" ? "defect" : ""}"><b>#${o.id}</b>${esc(o.ko)}</span>`).join("");
-  } catch {}
+  }
 }
 
 // ---------- 측정 ----------
@@ -210,29 +221,154 @@ $("#metricsCsv").addEventListener("click", () =>
     METRICS.map((x) => [x.t, x.command, x.status, x.latency_s, x.result, x.backend])));
 
 // ---------- 수동 제어 ----------
-$$("[data-act]").forEach((b) => b.addEventListener("click", async () => {
-  try { await api(`/api/control/${b.dataset.act}`, { method: "POST" }); } catch (e) { alert(e.message); }
-  pollLog();
+const JOINT_KO = ["1 베이스 회전", "2 어깨", "3 팔꿈치", "4 손목 굽힘", "5 손목 회전", "6 그리퍼"];
+let manualBusy = false;          // 버튼·막대 명령 처리 중
+const dragging = new Set();      // 사용자가 잡고 있는 막대 (실제 각도로 덮어쓰지 않음)
+$("#servos").innerHTML = JOINT_KO.map((name, i) => `
+  <div class="servo" data-sid="${i + 1}">
+    <span class="sname">${name}</span>
+    <input type="range" min="0" max="${i === 4 ? 270 : 180}" step="1" value="90" disabled>
+    <span class="sval"><b>–</b><small>실제 –</small></span>
+  </div>`).join("");
+// 관절 막대는 기본 읽기 모드 (12/5). [편집]을 눌러야 움직일 수 있고,
+// 편집 모드로 바꿀 때 확인 창. 탭·메뉴 이동, AI 실행 시작 때 자동으로 읽기 모드로 돌아간다.
+// (12/5 사용자 결정: 1분 무조작 자동 해제는 없앰)
+var robotOk = false, editMode = false;   // var: 시작 시 setPane 이 먼저 불려도 안전
+function setManualEnabled(on) {
+  robotOk = on;
+  $$("#pane-manual [data-act]").forEach((el) => (el.disabled = !on || manualBusy));
+  $$("#servos input").forEach((el) => (el.disabled = !on || manualBusy || !editMode));
+}
+async function setServoMode(m) {
+  const edit = m === "edit";
+  if (edit && !editMode) {
+    if (!confirm("편집 모드로 바꿀까요?\n막대를 움직였다 놓으면 로봇 관절이 바로 그 각도로 움직입니다.")) return;
+    await pollServos();                 // 막대를 실제 각도에 맞춘 뒤에 푼다 (옛 값으로 튀지 않게)
+    if (!robotOk) { alert("로봇에 연결되지 않았거나 동작 중이라 편집 모드를 켤 수 없습니다."); return; }
+  }
+  editMode = edit;
+  $$("#servoMode button").forEach((b) => b.classList.toggle("active", b.dataset.mode === (edit ? "edit" : "read")));
+  $("#servos").classList.toggle("editing", edit);
+  $("#servoHint").textContent = edit
+    ? "편집 모드: 막대를 놓으면 그 각도로 이동합니다."
+    : "읽기 모드: 각도만 표시합니다. 움직이려면 [편집]을 누르세요.";
+  setManualEnabled(robotOk);
+}
+$$("#servoMode button").forEach((b) => b.addEventListener("click", () => setServoMode(b.dataset.mode)));
+
+async function manualCall(fn) {
+  if (manualBusy) return;
+  manualBusy = true; setManualEnabled(false);
+  $("#manualChip").textContent = "이동 중…"; $("#manualChip").className = "chip on";
+  try { await fn(); } catch (e) { alert(e.message); }
+  manualBusy = false;
+
+  pollLog(); pollServos();
+}
+const ACT_CONFIRM = {
+  reset: "새 판으로 초기화할까요?\n물체 ID 목록, 박스에 놓은 개수, 되묻기 중이던 명령이 초기화됩니다.\n(팔은 움직이지 않습니다)",
+};
+$$("#pane-manual [data-act]").forEach((b) => b.addEventListener("click", () => {
+  const act = b.dataset.act;
+  if (ACT_CONFIRM[act] && !confirm(ACT_CONFIRM[act])) return;
+  manualCall(async () => {
+    const r = await api(`/api/control/${act}`, { method: "POST" });
+    if (r && r.scene) renderScene(r.scene);      // [관측 + 검출]: 검출 칩·장면 표 갱신
+  });
 }));
-$("#servos").innerHTML = [1, 2, 3, 4, 5, 6].map((i) =>
-  `<div class="servo"><span class="muted">서보 ${i}</span><div class="bar"><div style="width:0%"></div></div><span class="muted">–</span></div>`).join("");
+$$("#servos .servo").forEach((row) => {
+  const sid = +row.dataset.sid, inp = $("input", row), out = $(".sval b", row);
+  inp.addEventListener("input", () => { dragging.add(sid); out.textContent = inp.value + "°"; });
+  inp.addEventListener("change", () => {
+    dragging.delete(sid);
+    if (!editMode) return;
+    manualCall(() => api("/api/servo", { method: "POST", body: JSON.stringify({ id: sid, angle: +inp.value }) }));
+  });
+});
+async function pollServos() {
+  try {
+    const s = await api("/api/servos");
+    if (s.look) $("#lookVal").textContent = `[${s.look.join(", ")}]`;   // 에이전트가 쓰는 실제 관측 자세 각도
+    if (s.grip_open != null) { $("#gripOpenVal").textContent = s.grip_open + "°"; $("#gripCloseVal").textContent = s.grip_close + "°"; }
+    $$("#servos .servo").forEach((row, i) => {
+      const inp = $("input", row), real = s.angles ? s.angles[i] : null, cmd = s.commanded ? s.commanded[i] : null;
+      if (s.min) { inp.min = s.min[i]; inp.max = s.max[i]; }
+      $(".sval small", row).textContent = "실제 " + (real == null ? (s.busy ? "(동작 중)" : "읽기 실패") : real + "°");
+      if (!dragging.has(i + 1) && !manualBusy) {
+        // 실제 각도를 못 읽었고 전체 자세도 아직 안 보냈으면 명령값(가정값)을 믿을 수 없음 -> "?"
+        const v = real != null ? real : (s.pose_known ? cmd : null);
+        if (v != null) { inp.value = v; $(".sval b", row).textContent = Math.round(v) + "°"; }
+        else $(".sval b", row).textContent = "?";
+      }
+    });
+    if (!manualBusy) { $("#manualChip").textContent = s.busy ? "로봇 동작 중" : "연결됨"; $("#manualChip").className = "chip " + (s.busy ? "warn" : "on"); }
+    setManualEnabled(!s.busy && !estop);
+  } catch (e) {
+    if (!manualBusy) { $("#manualChip").textContent = "로봇 미연결"; $("#manualChip").className = "chip warn"; }
+    setManualEnabled(false);
+  }
+}
+// 서보 각도는 주기적으로 읽지 않는다 (12/4). 서보 읽기(I2C)가 다른 프로그램의 이동 명령 사이에 끼면
+// 보드가 명령을 버리므로, 수동 제어 탭을 열 때·버튼/막대 동작이 끝났을 때·[다시 읽기]를 누를 때만 읽는다.
+function servoPolling(on) {
+  clearInterval(servoTimer); servoTimer = null;
+  if (on) pollServos();
+  else if (typeof editMode !== "undefined" && editMode) setServoMode("read");   // 탭·메뉴를 떠나면 편집 모드 해제
+}
+$("#servoRefresh").addEventListener("click", () => { if (!manualBusy) pollServos(); });
 
 // ---------- 설정 ----------
 async function loadSettings() {
   const s = await api("/api/settings");
   $("#jetsonUrl").value = s.jetson_url;
+  if (s.default_jetson_url) { DEFAULT_JETSON = s.default_jetson_url; $("#jetsonDefault").title = "기본 주소로 되돌리고 저장: " + DEFAULT_JETSON; }
   $("#dryRun").checked = s.dry_run;
   $("#llmBackend").textContent = s.llm_backend;
   $("#sttBackend").textContent = s.stt_backend;
 }
+var DEFAULT_JETSON = "http://192.168.0.27:5000";   // 서버가 알려 주는 값으로 덮어씀 (server.py DEFAULT_JETSON_URL)
+// [기본 주소]: 입력칸을 기본 주소로 바꾸고 바로 저장
+$("#jetsonDefault").addEventListener("click", () => {
+  $("#jetsonUrl").value = DEFAULT_JETSON;
+  $("#settingsForm").requestSubmit();
+});
 $("#settingsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = await api("/api/settings", { method: "POST", body: JSON.stringify({ jetson_url: $("#jetsonUrl").value }) });
   $("#jetsonUrl").value = r.jetson_url;
   connectStream(); pollStatus(); pollLog();
 });
-$("#dryRun").addEventListener("change", (e) =>
-  api("/api/dry_run", { method: "POST", body: JSON.stringify({ on: e.target.checked }) }).then(pollStatus));
+// 기본은 실제 실행. 모의 실행을 켤 때만 확인 창 (사용자 결정 12/4)
+$("#dryRun").addEventListener("change", (e) => {
+  if (e.target.checked && !confirm("모의 실행을 켤까요?\n켜면 [실행]을 눌러도 로봇이 움직이지 않고 계획·경로만 확인합니다.")) {
+    e.target.checked = false;
+    return;
+  }
+  api("/api/dry_run", { method: "POST", body: JSON.stringify({ on: e.target.checked }) }).then(pollStatus);
+});
+
+// ---------- Jetson 연결 (상단 상태 표시 클릭) ----------
+let connecting = false;
+$("#status").addEventListener("click", async () => {
+  if (connecting) return;
+  connecting = true;
+  $("#status").classList.add("busy");
+  $("#connectState").textContent = "Jetson 연결 중…";
+  try {
+    const r = await api("/api/jetson/connect", { method: "POST" });
+    $("#connectState").textContent = r.ok ? (r.already ? "이미 연결됨" : "연결 완료")
+      : `일부만 연결 (카메라 ${r.camera ? "OK" : "X"}, 제어 ${r.agent ? "OK" : "X"})`;
+    connectStream();
+  } catch (err) {
+    $("#connectState").textContent = "연결 실패";
+    alert(err.message);
+  } finally {
+    connecting = false;
+    $("#status").classList.remove("busy");
+    pollStatus(); pollLog();
+    setTimeout(() => { if (!connecting) $("#connectState").textContent = ""; }, 6000);
+  }
+});
 
 // ---------- 채팅 ----------
 function addMsg(who, content) {
@@ -257,6 +393,7 @@ function planCard(plan) {
   }
   $(".run", node).addEventListener("click", async () => {
     $$("button", node).forEach((b) => (b.disabled = true));
+    if (editMode) setServoMode("read");          // AI 실행이 시작되면 관절 편집 모드 해제
     try {
       const res = await api("/api/execute", { method: "POST", body: JSON.stringify({ plan }) });
       node.classList.add("done");
@@ -357,6 +494,78 @@ $("#mic").addEventListener("click", async () => {
     micOn(true);
     voiceMsg("녹음 중… 🎤를 다시 누르면 끝납니다");
   } catch (e) { voiceMsg("마이크를 쓸 수 없습니다: " + e.message); }
+});
+
+// ---------- 데이터 수집 (Jetson ~/datasets/raw 에 원본 사진 저장) ----------
+let colTimer = null;
+function collectPage(on) {
+  clearInterval(colTimer); colTimer = null;
+  if (!on) { $("#colStream").removeAttribute("src"); return; }   // 다른 페이지에선 영상 끊기
+  colConnect(); colPoll(); colSessions();
+  colTimer = setInterval(colPoll, 1000);
+}
+function colConnect() {
+  $("#colEmpty").classList.add("hidden");
+  $("#colStream").classList.remove("hidden");
+  $("#colStream").src = "/stream?t=" + Date.now();
+}
+$("#colStream").addEventListener("error", () => {
+  if (!$("#colStream").getAttribute("src")) return;
+  $("#colStream").classList.add("hidden");
+  $("#colEmpty").classList.remove("hidden");
+});
+$("#colRetry").addEventListener("click", colConnect);
+let colWasActive = false;
+async function colPoll() {
+  try {
+    const s = await api("/api/collect");
+    $("#colChip").textContent = s.active ? "촬영 중" : (s.error ? "오류" : "대기");
+    $("#colChip").className = "chip " + (s.active ? "on" : (s.error ? "warn" : ""));
+    $("#colCount").textContent = s.folder ? `${s.count} / ${s.limit}장` : "–";
+    $("#colFolder").textContent = s.folder || "–";
+    $("#colCam").textContent = s.camera_ready ? "정상" : "없음 (카메라 확인)";
+    $("#colBar").style.width = s.limit ? Math.min(100, (100 * s.count) / s.limit) + "%" : "0%";
+    $("#colStart").disabled = s.active;
+    $("#colStop").disabled = !s.active;
+    $("#colInterval").disabled = $("#colLimit").disabled = s.active;
+    $("#colError").classList.toggle("hidden", !s.error);
+    $("#colError").textContent = s.error ? "오류: " + s.error : "";
+    if (colWasActive && !s.active) colSessions();   // 끝나면 폴더 목록 갱신
+    colWasActive = s.active;
+  } catch (err) {
+    $("#colChip").textContent = "연결 안 됨"; $("#colChip").className = "chip warn";
+    $("#colCam").textContent = err.message;
+    $("#colStart").disabled = true; $("#colStop").disabled = true;
+  }
+}
+async function colSessions() {
+  const tb = $("#colSessions");
+  try {
+    const r = await api("/api/collect/sessions");
+    tb.innerHTML = r.sessions.length ? r.sessions.map((s) =>
+      `<tr><td class="mono">${esc(s.name)}</td><td>${s.count}</td></tr>`).join("")
+      : '<tr><td colspan="2" class="muted">수집 폴더 없음</td></tr>';
+  } catch (err) {
+    tb.innerHTML = `<tr><td colspan="2" class="muted">${esc(err.message)}</td></tr>`;
+  }
+  try {
+    const s = await api("/api/settings");
+    const host = s.jetson_url.replace(/^https?:\/\//, "").split(":")[0];
+    $("#colScp").textContent = `scp -o HostName=${host} -r nano:~/datasets/raw/폴더명 data/collect/`;
+  } catch {}
+}
+$("#colSessRefresh").addEventListener("click", colSessions);
+$("#colForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/collect/start", { method: "POST", body: JSON.stringify({
+      interval: parseFloat($("#colInterval").value), limit: parseInt($("#colLimit").value, 10) }) });
+  } catch (err) { alert(err.message); }
+  colPoll(); pollLog();
+});
+$("#colStop").addEventListener("click", async () => {
+  try { await api("/api/collect/stop", { method: "POST" }); } catch (err) { alert(err.message); }
+  colPoll(); pollLog();
 });
 
 // ---------- 시작 ----------

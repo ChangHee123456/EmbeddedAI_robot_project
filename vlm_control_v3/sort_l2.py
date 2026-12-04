@@ -9,6 +9,7 @@
 import argparse
 import csv
 import datetime
+import math
 import os
 import time
 
@@ -24,7 +25,7 @@ GRASP = {            # cls: (z, grip)
     "eraser": (12, 170),
     "ball": (18, 170),
     "cup": (25, 120),        # 정상 컵은 cup_grasp(CUP_GRIP=178) 사용
-    "bita500": (60, 135),    # 2026-12-01: 실측 115도 정지 -> 135 로 미끄러짐 방지 + 과스톨 방지
+    "bita500": (60, 145),    # 2026-12-01: 실측 115도 정지 -> 135. 12/5: 135 는 들 때 병이 미끄러짐(118->134) -> 145 (실물 112~115 유지)
     "defective": (15, 170),  # 결함품은 infer_defective_shape 로 형상별 분기, 미분류 시 기본값
 }
 TALL_PX = 250                # 화면에서 상자 높이가 이보다 크면 키 큰 물체 -> 높게 잡는다
@@ -97,6 +98,25 @@ def grasp_of(o):
 ELONG_CLS = ("AA", "eraser", "defective", "bita500")
 ELONG_RATIO = 1.5
 FINGER_CLOSE = "lateral"
+SQUARE_ROLL = os.environ.get("SQUARE_ROLL", "1") == "1"   # 2026-12-04: 정육면체 손목을 면 방향에 맞춤 (0 이면 예전처럼 회전 0)
+
+# 2026-12-04: 미리 벌림. 그리퍼가 수직에서 20~40도 기울어 손목을 돌리면 두 손가락 높이가 달라진다 (차이 ~ 벌린 폭).
+# 손목을 돌리는 정육면체/건전지/지우개만 '물체 폭 + 여유' 까지만 벌린다. 0 이면 끔.
+PRESHAPE_MARGIN = float(os.environ.get("PRESHAPE_MARGIN", "0"))   # sim: 50mm 로 벌리면 P1 정육면체 6/6 -> 1/6 (빈손) -> 기본 끔
+PRESHAPE_W = {"square": 30.0, "AA": 14.0, "eraser": 22.0}
+GRIP_MAP = [(30, 63.0), (115, 42.0), (137, 30.0), (164.5, 14.0), (168.5, 0.0)]   # 서보 -> 손가락 사이 mm (실측 큐브 137·병 115)
+
+
+def preshape_open(o, roll):
+    """미리 벌릴 그리퍼 서보 값. 해당 없으면 None (기존처럼 최대로 벌림)."""
+    w = PRESHAPE_W.get(effective_cls(o))
+    if PRESHAPE_MARGIN <= 0 or w is None or abs(roll) < 5.0 or is_round(o):
+        return None
+    target = w + PRESHAPE_MARGIN
+    for (s0, w0), (s1, w1) in zip(GRIP_MAP, GRIP_MAP[1:]):
+        if w1 <= target <= w0:
+            return int(round(s0 + (w0 - target) / (w0 - w1) * (s1 - s0)))
+    return None
 ROLL_SIGN = 1.0
 AXIS_ELONG = 1.4
 
@@ -108,6 +128,14 @@ def _norm90(a):
 
 def roll_of(o):
     """길쭉한 물체의 긴 방향에 맞춰 손목 회전 (deg). 손가락이 짧은 쪽(두께)을 쥐게 한다."""
+    if SQUARE_ROLL and effective_cls(o) == "square" and o.get("x") is not None:
+        # 2026-12-04: 정면이 아닌 칸(P1/P3/P4/P6)에서 정육면체를 비스듬히 물어 밀리던 문제.
+        # 면 방향(로봇->물체 기준, 90도마다 같음)에 손목을 맞춘다. 방향을 못 재면 시트와 나란히 놓였다고 본다.
+        th = o.get("axis_deg")
+        if th is None:
+            th = -math.degrees(math.atan2(o["y"], o["x"]))
+        r = (th + 45.0) % 90.0 - 45.0
+        return round(ROLL_SIGN * r, 1)
     if o["cls"] not in ELONG_CLS or is_round(o) or o["box"][3] - o["box"][1] > TALL_PX:
         return 0.0
     if o.get("axis_deg") is not None and (o.get("elong") or 0) >= AXIS_ELONG:
@@ -303,12 +331,12 @@ def pick_and_place(o, slot):
     drop_s1 = drop_plan[0][0]
     # 3번 서보(팔꿈치) 처짐 원천 차단 크레인 이동 자세: s2=135, s3=0(스토퍼 고정), s4=55 -> Z≈252mm (병 바닥 ~19cm 공중)
     cur_s1 = arm._last[0]
-    arm.move_pose([cur_s1, 135, 0, 55, 90])
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
+    arm.move_pose([cur_s1, arm.CARRY_S2, 0, 55, 90])
+    arm.move_pose([drop_s1, arm.CARRY_S2, 0, 55, 90])
     if not arm.move_xyz(dx, dy, drop_z, roll):
         return False, "놓을 자리 이동 실패"
     arm.gripper(arm.GRIP_OPEN)
-    arm.move_pose([drop_s1, 135, 0, 55, 90])
+    arm.move_pose([drop_s1, arm.CARRY_S2, 0, 55, 90])
     return True, "%s (%d,%d), 그리퍼 %s" % (side, dx, dy, g)
 
 

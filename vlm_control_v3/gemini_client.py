@@ -428,6 +428,15 @@ def is_ollama_alive(timeout=1.0):
         return False
 
 
+def _strip_json_fences(text):
+    """LLM 답에 붙은 ```json ... ``` 표시를 떼고 글자만 돌려준다 (JSON 변환은 planner.py 가 함)."""
+    s = (text or "").strip()
+    if s.startswith("```"):
+        s = s.split("\n", 1)[1] if "\n" in s else ""
+        s = s.rsplit("```", 1)[0]
+    return s.strip()
+
+
 def _ask_ollama_impl(user_text, system_prompt, schema, image_b64, model, temperature, timeout, extra_parts=None):
     base = (os.environ.get("OLLAMA_URL") or "http://127.0.0.1:11434").rstrip("/")
     model_name = (model or os.environ.get("OLLAMA_MODEL") or DEFAULT_MODELS["ollama"]).strip()

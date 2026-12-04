@@ -4,7 +4,7 @@
 - 장면(/api/scene): Jetson 에이전트(:5001/observe) 실시간 검출 (미연결 시 경진대회 가상 장면 자동 폴백)
 - 계획(/api/chat): vlm_control_v3/planner.py (Gemini + L5 외관검사 + 검증기 + 1회 재계획 + Ollama/로컬 자동 폴백)
 - 실행(/api/execute): Jetson 에이전트(:5001/execute_step) 실물 구동 (빈손 재시도 + R6-1 260mm 복구 + R5 결과 보고)
-- 수동 제어(/api/control/*): 관측 자세(:5001/move_look), 슬롯 초기화(:5001/reset_slots), 긴급 정지(E-STOP)
+- 수동 제어(/api/control/*, /api/servo, /api/servos): Jetson :5001 /pose·/gripper·/servo·/servos (12/4 추가), 긴급 정지(E-STOP)
 
 실행:  python webui_v2\\server.py --jetson http://<나노IP>:5000
 접속:  https://localhost:8443  (또는 --http 옵션으로 http://localhost:8443)
@@ -14,8 +14,10 @@ import asyncio
 import datetime as dt
 import ipaddress
 import json
+import logging
 import os
 import socket
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -47,16 +49,21 @@ LOG_DIR = ROOT / "logs"
 app = FastAPI(title="VLA Web UI v2 (Connected)")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
+DEFAULT_JETSON_URL = "http://192.168.0.27:5000"   # 설정의 [기본 주소] 버튼이 되돌리는 주소 (사용자 지정 12/5)
+
 STATE = {
-    "jetson_url": "http://192.168.0.20:5000",   # 카메라 스트림 (:5000)
+    "jetson_url": DEFAULT_JETSON_URL,           # 카메라 스트림 (:5000)
     "agent_port": 5001,                         # jetson_agent.py 제어 포트 (:5001)
-    "dry_run": True,
+    "dry_run": False,                           # 기본 = 실제 실행 (사용자 결정 12/4)
     "estop": False,
     "provider": None,                           # None=auto (Gemini -> Ollama -> Local)
     "retries": 2,
     "pending_cmd": None,                        # clarify(되묻기) 이어 붙이기용
     "last_objects": [],                         # 직전 관측 원본 물체 목록 (execute에서 사용)
     "last_mock": True,
+    "plan_scenes": {},                          # 계획 번호 -> 그 계획을 세울 때의 물체 목록 (실행은 이걸로, 12/4)
+    "plan_seq": 0,
+    "busy": None,                               # 실물 실행 중이면 "실행" (그동안 수동 명령·팔 움직이는 관측 거부, 12/4)
     "log": [],
     "metrics": [],
 }
@@ -137,22 +144,39 @@ def _to_ui_scene(objects):
     return ui_list
 
 
-async def fetch_live_scene(move_look=False, include_image=False, include_crops=False):
-    """Jetson 에이전트(:5001/observe)에서 실시간 장면을 가져온다. 실패 시 실전형 가상 장면으로 폴백."""
+class SceneError(Exception):
+    """Jetson 에이전트에 연결은 됐는데 관측이 실패하거나 너무 오래 걸림 (가상 장면으로 바꾸면 안 되는 경우)."""
+
+
+async def fetch_live_scene(move_look=False, include_image=False, include_crops=False, quiet=False, timeout=15.0):
+    """Jetson 에이전트(:5001/observe)에서 실시간 장면을 가져온다.
+    quiet=True: 팔을 움직이지 않는 관측 (좌우 옆 시선·뚜껑 확인 끔) — 페이지 열기·장면 새로 고침용.
+    에이전트에 연결 자체가 안 될 때만 경진대회 가상 장면으로 폴백하고, 연결은 됐는데 실패·시간 초과면 SceneError.
+    (12/4: 예전엔 15초 넘으면 몰래 가상 장면으로 바꿔 계획했다)"""
     q = f"look={1 if move_look else 0}&image={1 if include_image else 0}&crops={1 if include_crops else 0}"
+    if quiet:
+        q += "&side=0&topcheck=0"
     url = f"{agent_base_url()}/observe?{q}"
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             r = await client.get(url)
-            r.raise_for_status()
+    except (httpx.ConnectError, httpx.ConnectTimeout):
+        r = None
+    except httpx.TimeoutException:
+        raise SceneError(f"Jetson 관측이 {timeout:.0f}초 안에 끝나지 않았습니다")
+    except Exception as e:
+        raise SceneError(f"Jetson 관측 실패: {e}")
+    if r is not None:
+        try:
             data = r.json()
-            if data.get("ok"):
-                objs = data.get("objects") or []
-                STATE["last_objects"] = objs
-                STATE["last_mock"] = False
-                return objs, data.get("image_b64"), False
-    except Exception:
-        pass
+        except Exception:
+            data = {}
+        if r.status_code >= 400 or not data.get("ok"):
+            raise SceneError(f"Jetson 관측 실패: {data.get('error') or r.status_code}")
+        objs = data.get("objects") or []
+        STATE["last_objects"] = objs
+        STATE["last_mock"] = False
+        return objs, data.get("image_b64"), False
     objs = [dict(o) for o in MOCK_COMP_OBJECTS]
     STATE["last_objects"] = objs
     STATE["last_mock"] = True
@@ -206,6 +230,7 @@ def get_settings():
     prov = STATE["provider"] or os.environ.get("VLM_PROVIDER") or "auto (Gemini -> Ollama -> Local)"
     return {
         "jetson_url": STATE["jetson_url"],
+        "default_jetson_url": DEFAULT_JETSON_URL,
         "dry_run": STATE["dry_run"],
         "llm_backend": f"vlm_control_v3 ({prov})",
         "stt_backend": "브라우저 음성 인식 / 녹음 업로드",
@@ -227,6 +252,149 @@ async def set_settings(req: Request):
     return {"jetson_url": STATE["jetson_url"]}
 
 
+_CONNECT_LOCK = asyncio.Lock()
+
+# Jetson 에서 실행할 시작 스크립트: 이미 켜져 있으면 건드리지 않고, 꺼진 것만 켠다.
+# (jetson_agent.py 는 켜질 때 로봇을 움직이지 않음)
+JETSON_START_SH = r"""
+if pgrep -f '[y]olo_cam_web' >/dev/null; then echo CAM_RUNNING; else
+  if [ -x ~/start_srv.sh ] || [ -f ~/start_srv.sh ]; then (nohup bash ~/start_srv.sh >/tmp/start_srv_ui.log 2>&1 &); echo CAM_STARTED; else echo CAM_NO_SCRIPT; fi
+fi
+sleep 2
+if pgrep -f '[j]etson_agent.py' >/dev/null; then echo AGENT_RUNNING; else
+  if [ -f ~/work/vla/ctrl/jetson_agent.py ]; then cd ~/work/vla/ctrl && (nohup python3 jetson_agent.py --port 5001 >/tmp/jetson_agent.log 2>&1 &); echo AGENT_STARTED; else echo AGENT_NO_FILE; fi
+fi
+"""
+
+
+async def _port_open(host, port, timeout=0.8):
+    try:
+        _, w = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout)
+        w.close()
+        return True
+    except Exception:
+        return False
+
+
+@app.post("/api/jetson/connect")
+async def jetson_connect():
+    """SSH 로 Jetson 에 접속해 카메라 서버(:5000)와 제어 에이전트(:5001)를 켠다."""
+    if _CONNECT_LOCK.locked():
+        return JSONResponse({"error": "이미 연결 중입니다."}, status_code=409)
+    async with _CONNECT_LOCK:
+        host = httpx.URL(STATE["jetson_url"]).host
+        cam_port = httpx.URL(STATE["jetson_url"]).port or 5000
+        log(f"Jetson 연결 시도: ssh nano@{host}", src="jetson")
+        if await _port_open(host, cam_port) and await _port_open(host, STATE["agent_port"]):
+            log("카메라 서버·제어 에이전트가 이미 켜져 있음", level="ok", src="jetson")
+            return {"ok": True, "camera": True, "agent": True, "already": True}
+        try:
+            proc = await asyncio.to_thread(
+                subprocess.run,
+                ["ssh", "-o", f"HostName={host}", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
+                 "-o", "StrictHostKeyChecking=accept-new", "nano", "bash -s"],
+                input=JETSON_START_SH.replace("\r\n", "\n").encode(), capture_output=True, timeout=25,
+            )
+            out, err = proc.stdout, proc.stderr
+        except FileNotFoundError:
+            log("PC에 ssh 명령이 없습니다", level="error", src="jetson")
+            return JSONResponse({"error": "PC에 ssh 명령이 없습니다."}, status_code=500)
+        except subprocess.TimeoutExpired:
+            log("SSH 응답 시간 초과", level="error", src="jetson")
+            return JSONResponse({"error": "SSH 응답 시간 초과 (Jetson 전원·IP 확인)"}, status_code=504)
+        if proc.returncode != 0:
+            msg = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["알 수 없는 오류"]
+            log(f"SSH 접속 실패: {msg[0]}", level="error", src="jetson")
+            return JSONResponse({"error": f"SSH 접속 실패: {msg[0]} (Jetson 전원·IP 확인)"}, status_code=502)
+
+        marks = out.decode("utf-8", "replace").split()
+        ko = {"CAM_RUNNING": "카메라 서버 이미 실행 중", "CAM_STARTED": "카메라 서버 시작",
+              "CAM_NO_SCRIPT": "~/start_srv.sh 없음 (카메라 서버 못 켬)",
+              "AGENT_RUNNING": "제어 에이전트 이미 실행 중", "AGENT_STARTED": "제어 에이전트 시작",
+              "AGENT_NO_FILE": "~/work/vla/ctrl/jetson_agent.py 없음 (에이전트 못 켬)"}
+        for m in marks:
+            if m in ko:
+                log(ko[m], level="warn" if "NO_" in m else "info", src="jetson")
+
+        # 켜질 때까지 최대 30초 대기 (카메라 서버는 TensorRT 엔진 로딩에 시간이 걸림)
+        cam_ok = agent_ok = False
+        for _ in range(30):
+            cam_ok = await _port_open(host, cam_port)
+            agent_ok = await _port_open(host, STATE["agent_port"])
+            if cam_ok and agent_ok:
+                break
+            await asyncio.sleep(1)
+        log(f"연결 결과: 카메라 {'OK' if cam_ok else '안 켜짐'}, 제어 에이전트 {'OK' if agent_ok else '안 켜짐'}",
+            level="ok" if cam_ok and agent_ok else "warn", src="jetson")
+        if not cam_ok:
+            log("카메라 로그: Jetson /tmp/start_srv_ui.log", src="jetson")
+        if not agent_ok:
+            log("에이전트 로그: Jetson /tmp/jetson_agent.log", src="jetson")
+        return {"ok": cam_ok and agent_ok, "camera": cam_ok, "agent": agent_ok}
+
+
+# ---------------- 데이터 수집 (Jetson yolo_cam_web.py 의 /api/collection 중계) ----------------
+async def _collection_call(method, path, payload=None):
+    url = f"{STATE['jetson_url']}{path}"
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            r = await (client.get(url) if method == "GET" else client.post(url, json=payload or {}))
+        data = r.json()
+    except Exception as e:
+        return JSONResponse({"error": f"Jetson 카메라 서버(:5000) 연결 실패: {e}"}, status_code=503)
+    if r.status_code >= 400:
+        return JSONResponse({"error": data.get("error", r.text)}, status_code=r.status_code)
+    return data
+
+
+@app.get("/api/collect")
+async def collect_status():
+    return await _collection_call("GET", "/api/collection")
+
+
+@app.post("/api/collect/start")
+async def collect_start(req: Request):
+    body = await req.json()
+    res = await _collection_call("POST", "/api/collection/start",
+                                 {"interval": body.get("interval"), "limit": body.get("limit")})
+    if isinstance(res, dict):
+        log(f"사진 수집 시작: {body.get('interval')}초 간격, 최대 {body.get('limit')}장 → Jetson {res.get('folder')}",
+            src="collect")
+    return res
+
+
+@app.post("/api/collect/stop")
+async def collect_stop():
+    res = await _collection_call("POST", "/api/collection/stop")
+    if isinstance(res, dict):
+        log(f"사진 수집 정지: {res.get('count')}장 저장 ({res.get('folder')})", level="ok", src="collect")
+    return res
+
+
+@app.get("/api/collect/sessions")
+async def collect_sessions():
+    """Jetson ~/datasets/raw 아래 수집 폴더 목록과 장수 (SSH, 읽기 전용)."""
+    host = httpx.URL(STATE["jetson_url"]).host
+    sh = "cd ~/datasets/raw 2>/dev/null && for d in $(ls -1t | head -20); do [ -d \"$d\" ] && echo \"$d $(ls -1 \"$d\" | wc -l)\"; done"
+    try:
+        proc = await asyncio.to_thread(
+            subprocess.run,
+            ["ssh", "-o", f"HostName={host}", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "nano", sh],
+            capture_output=True, timeout=15,
+        )
+    except Exception as e:
+        return JSONResponse({"error": f"SSH 실패: {e}"}, status_code=503)
+    if proc.returncode != 0:
+        return JSONResponse({"error": "SSH 실패: " + proc.stderr.decode("utf-8", "replace").strip()[-200:]},
+                            status_code=503)
+    rows = []
+    for line in proc.stdout.decode("utf-8", "replace").splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].isdigit():
+            rows.append({"name": parts[0], "count": int(parts[1])})
+    return {"root": "~/datasets/raw", "sessions": rows}
+
+
 @app.post("/api/dry_run")
 async def set_dry_run(req: Request):
     body = await req.json()
@@ -245,7 +413,13 @@ def get_log(since: int = 0):
 
 @app.get("/api/scene")
 async def scene():
-    objs, _, is_mock = await fetch_live_scene(move_look=False, include_image=False, include_crops=False)
+    # 페이지 열기·장면 메뉴용: 팔을 움직이지 않는 관측. 실물 실행 중이면 Jetson 에 묻지 않고 직전 목록을 준다.
+    if STATE["busy"]:
+        return {"mock": STATE["last_mock"], "objects": _to_ui_scene(STATE["last_objects"]), "busy": True}
+    try:
+        objs, _, is_mock = await fetch_live_scene(quiet=True)
+    except SceneError as e:
+        return JSONResponse({"error": str(e)}, status_code=503)
     return {"mock": is_mock, "objects": _to_ui_scene(objs)}
 
 
@@ -262,11 +436,18 @@ async def chat(req: Request):
     via = body.get("via", "text")
     if not text:
         return JSONResponse({"error": "빈 명령"}, status_code=400)
+    if STATE["busy"]:
+        return JSONResponse({"error": "로봇이 실행 중입니다. 끝난 뒤에 명령하세요."}, status_code=409)
 
     full_cmd = text if not STATE["pending_cmd"] else f"{STATE['pending_cmd']} (추가 지정: {text})"
     log(f"명령 수신({'음성' if via == 'voice' else '텍스트'}): {text}", src="user")
 
-    objs, image_b64, is_mock = await fetch_live_scene(move_look=False, include_image=True, include_crops=True)
+    try:
+        # 명령 관측은 옆 시선·뚜껑 확인까지 하므로 오래 걸릴 수 있다 (15초 -> 60초)
+        objs, image_b64, is_mock = await fetch_live_scene(include_image=True, include_crops=True, timeout=60.0)
+    except SceneError as e:
+        log(f"장면 관측 실패 -> 계획 안 함: {e}", level="error", src="system")
+        return JSONResponse({"error": f"{e}. 다시 시도하세요."}, status_code=503)
     if is_mock:
         log("Jetson 에이전트(:5001) 미연결 -> 경진대회 가상 장면(P1~P6)으로 계획 생성", level="warn", src="system")
 
@@ -296,6 +477,13 @@ async def chat(req: Request):
         if status_val == "ok":
             log(f"검증 통과: {len(plan.get('steps', []))}단계", level="ok", src="validator")
 
+    # 이 계획을 세울 때의 물체 목록을 번호와 함께 보관 -> 실행은 이 목록으로 (그 사이 장면이 새로 고쳐져도 번호가 안 바뀜)
+    STATE["plan_seq"] += 1
+    plan = dict(plan, scene_id=STATE["plan_seq"])
+    STATE["plan_scenes"][STATE["plan_seq"]] = {"objects": objs, "mock": is_mock}
+    for k in [k for k in STATE["plan_scenes"] if k <= STATE["plan_seq"] - 20]:
+        del STATE["plan_scenes"][k]
+
     STATE["metrics"].append({
         "t": dt.datetime.now().strftime("%H:%M:%S"),
         "command": text,
@@ -321,10 +509,15 @@ async def execute(req: Request):
         log("긴급 정지 상태라 실행하지 않음", level="warn", src="safety")
         return JSONResponse({"error": "긴급 정지 상태입니다. 해제 후 다시 시도하세요."}, status_code=409)
 
-    by_id = {o["id"]: o for o in STATE["last_objects"]}
+    if STATE["busy"]:
+        return JSONResponse({"error": "이미 실행 중입니다."}, status_code=409)
+    snap = STATE["plan_scenes"].get(plan.get("scene_id"))
+    if snap is None:
+        return JSONResponse({"error": "이 계획의 장면 정보가 없습니다 (서버 재시작 등). 명령을 다시 보내 주세요."}, status_code=409)
+    by_id = {o["id"]: o for o in snap["objects"]}
 
-    # 모의 실행이 켜져 있거나 Jetson 미연결이면 안전하게 시뮬레이션만 수행
-    if STATE["dry_run"] or STATE["last_mock"]:
+    # 모의 실행이 켜져 있거나 계획이 가상 장면(Jetson 미연결)으로 세워졌으면 시뮬레이션만 수행
+    if STATE["dry_run"] or snap["mock"]:
         mode = "모의 실행" if STATE["dry_run"] else "실행(Jetson 미연결로 모의 처리)"
         log(f"{mode} 시작: {len(steps)}단계", src="executor")
         records = []
@@ -350,6 +543,14 @@ async def execute(req: Request):
     t_start = time.time()
     log(f"실제 로봇 구동 시작: {len(steps)}단계 (단계당 최대 {max_attempts}회)", level="warn", src="executor")
 
+    STATE["busy"] = "실행"
+    try:
+        return await _execute_real(steps, by_id, max_attempts, time_limit_s, t_start)
+    finally:
+        STATE["busy"] = None
+
+
+async def _execute_real(steps, by_id, max_attempts, time_limit_s, t_start):
     completed = []
     fail_count = 0
     async with httpx.AsyncClient(timeout=95.0) as client:
@@ -427,8 +628,9 @@ async def execute(req: Request):
 @app.post("/api/control/{action}")
 async def control(action: str):
     names = {
-        "home": "기본 자세 + 슬롯 초기화",
+        "scan": "관측 + 검출",
         "look": "관측 자세",
+        "reset": "새 판으로 초기화",
         "grip_open": "그리퍼 열기",
         "grip_close": "그리퍼 닫기",
     }
@@ -445,24 +647,105 @@ async def control(action: str):
     if STATE["estop"]:
         log(f"{names[action]}: 긴급 정지 상태라 무시", level="warn", src="safety")
         return {"ok": False, "estop": True}
+    if STATE["busy"]:
+        return JSONResponse({"error": "로봇이 명령을 실행 중입니다. 끝난 뒤에 누르세요."}, status_code=409)
 
+    if action == "scan":
+        return await _control_scan()
+    if action == "reset":
+        return await _control_reset()
+
+    # jetson_agent.py 12/4 추가 엔드포인트: /pose {name}, /gripper {state}, /servo {id, angle}
+    # (12/5 기본 자세 버튼 삭제 — 사용자 결정. 에이전트의 home 자세는 남아 있음)
+    calls = {
+        "look": ("/pose", {"name": "look"}),
+        "grip_open": ("/gripper", {"state": "open"}),
+        "grip_close": ("/gripper", {"state": "close"}),
+    }
+    path, payload = calls[action]
+    return await _agent_post(path, payload, names[action])
+
+
+async def _control_scan():
+    """[관측 + 검출] (12/5): 관측 자세로 가서 AI 명령 때와 같은 관측(좌우 옆 시선·뚜껑 확인 포함)을 하고 검출 목록을 돌려준다.
+    물체 ID 는 지우지 않는다 (에이전트 ID_REGISTRY 가 켜져 있으면 번호 목록이 갱신됨)."""
+    log("관측 + 검출 시작 (관측 자세 이동 -> 좌우·뚜껑 확인)", src="control")
+    STATE["busy"] = "관측"
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            if action == "look":
-                r = await client.post(f"{agent_base_url()}/move_look", json={})
-                r.raise_for_status()
-                log("관측 자세(LOOK) 이동 완료", level="ok", src="control")
-            elif action == "home":
-                await client.post(f"{agent_base_url()}/reset_slots", json={})
-                await client.post(f"{agent_base_url()}/move_look", json={})
-                log("슬롯 카운터 초기화 + 관측 자세 이동 완료", level="ok", src="control")
-            else:
-                log(f"{names[action]}: 현재 jetson_agent.py에는 개별 그리퍼 엔드포인트 없음", level="warn", src="control")
+        objs, _, is_mock = await fetch_live_scene(move_look=True, timeout=60.0)
+    except SceneError as e:
+        log(f"관측 + 검출 실패: {e}", level="error", src="control")
+        return JSONResponse({"error": str(e)}, status_code=503)
+    finally:
+        STATE["busy"] = None
+    if is_mock:
+        log("관측 + 검출 실패: Jetson 제어 에이전트(:5001) 연결 안 됨", level="error", src="control")
+        return JSONResponse({"error": "Jetson 제어 에이전트(:5001)에 연결되지 않았습니다"}, status_code=503)
+    ui = _to_ui_scene(objs)
+    desc = ", ".join(f"#{o['id']} {o['ko']}" for o in ui) or "없음"
+    log(f"관측 + 검출 완료: {len(ui)}개 ({desc})", level="ok", src="control")
+    return {"ok": True, "scene": {"mock": False, "objects": ui}}
+
+
+async def _control_reset():
+    """[새 판으로 초기화] (12/5): 에이전트 /reset_slots(박스 개수 + ID 목록) + 웹 서버의 되묻기·계획 기록. 팔은 안 움직인다."""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            r = await client.post(f"{agent_base_url()}/reset_slots", json={})
+        data = r.json()
+        if r.status_code >= 400 or not data.get("ok"):
+            raise RuntimeError(data.get("error") or r.status_code)
     except Exception as e:
-        log(f"{names[action]} 실패 (Jetson :5001 연결 확인): {e}", level="error", src="control")
+        log(f"새 판으로 초기화 실패 (Jetson :5001): {e}", level="error", src="control")
+        return JSONResponse({"error": f"Jetson 제어 에이전트 초기화 실패: {e}"}, status_code=503)
+    STATE["pending_cmd"] = None
+    STATE["plan_scenes"].clear()
+    log(f"새 판으로 초기화: ID 목록·박스 개수 {data.get('slot_counts')}·되묻기·계획 기록 초기화", level="ok", src="control")
+    return {"ok": True, "slot_counts": data.get("slot_counts")}
+
+
+async def _agent_post(path, payload, label):
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.post(f"{agent_base_url()}{path}", json=payload)
+        data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    except Exception as e:
+        log(f"{label} 실패 (Jetson :5001 연결 확인): {e}", level="error", src="control")
+        return JSONResponse({"error": f"Jetson 제어 에이전트 연결 실패: {e}"}, status_code=503)
+    if r.status_code == 404:
+        log(f"{label} 실패: Jetson 에이전트가 이 기능이 없는 옛 버전", level="error", src="control")
+        return JSONResponse({"error": "Jetson 제어 에이전트가 옛 버전입니다 (수동 제어 기능 없음). 새 jetson_agent.py 배포 필요"},
+                            status_code=502)
+    if r.status_code >= 400 or not data.get("ok", False):
+        err = data.get("error") or r.text
+        log(f"{label} 실패: {err}", level="error", src="control")
+        return JSONResponse({"error": f"{label} 실패: {err}"}, status_code=r.status_code if r.status_code >= 400 else 500)
+    log(f"{label} 완료 → 명령 각도 {data.get('commanded')}", level="ok", src="control")
+    return {"ok": True, "commanded": data.get("commanded"), "estop": STATE["estop"]}
+
+
+@app.get("/api/servos")
+async def servos():
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            r = await client.get(f"{agent_base_url()}/servos")
+        if r.status_code == 404:
+            return JSONResponse({"error": "Jetson 제어 에이전트가 옛 버전입니다 (서보 읽기 기능 없음)"}, status_code=502)
+        return r.json()
+    except Exception as e:
         return JSONResponse({"error": f"Jetson 제어 에이전트 연결 실패: {e}"}, status_code=503)
 
-    return {"ok": True, "estop": STATE["estop"]}
+
+@app.post("/api/servo")
+async def servo(req: Request):
+    body = await req.json()
+    sid, ang = body.get("id"), body.get("angle")
+    if STATE["estop"]:
+        log(f"서보 {sid}: 긴급 정지 상태라 무시", level="warn", src="safety")
+        return JSONResponse({"error": "긴급 정지 상태입니다"}, status_code=409)
+    if STATE["busy"]:
+        return JSONResponse({"error": "로봇이 명령을 실행 중입니다. 끝난 뒤에 움직이세요."}, status_code=409)
+    return await _agent_post("/servo", {"id": sid, "angle": ang}, f"서보 {sid} → {ang}°")
 
 
 @app.post("/api/audio")
@@ -552,6 +835,32 @@ def ensure_cert():
     return cert_p, key_p, ips
 
 
+# 화면이 1~3초마다 같은 내용을 묻는 요청(서보 각도·로그·상태·촬영 진행)은
+# 성공하면 서버 창에 안 찍는다. 실패(4xx·5xx)와 버튼 동작(POST)은 그대로 찍힌다.
+_QUIET_GET = ("/api/servos", "/api/log", "/api/status", "/api/collect")
+
+
+class _QuietPollFilter(logging.Filter):
+    def filter(self, record):
+        try:
+            _, method, path, _, status = record.args
+            if method == "GET" and int(status) < 400 and path.split("?")[0] in _QUIET_GET:
+                return False
+        except Exception:
+            pass
+        return True
+
+
+def _log_config():
+    """uvicorn 은 시작할 때 로그 설정을 새로 깔아서, 필터를 설정 안에 넣어 준다."""
+    import copy
+    from uvicorn.config import LOGGING_CONFIG
+    cfg = copy.deepcopy(LOGGING_CONFIG)
+    cfg.setdefault("filters", {})["quiet_poll"] = {"()": _QuietPollFilter}
+    cfg["handlers"]["access"].setdefault("filters", []).append("quiet_poll")
+    return cfg
+
+
 def main():
     ap = argparse.ArgumentParser(description="VLA Web UI v2 (vlm_control_v3 + Jetson :5001)")
     ap.add_argument("--port", type=int, default=8443)
@@ -570,14 +879,14 @@ def main():
     log(f"서버 v2 시작 (카메라: {STATE['jetson_url']} | 제어: {agent_base_url()} | 엔진: vlm_control_v3)")
     if a.http:
         print(f"\n접속 주소: http://localhost:{a.port}\n", flush=True)
-        uvicorn.run(app, host="0.0.0.0", port=a.port)
+        uvicorn.run(app, host="0.0.0.0", port=a.port, log_config=_log_config())
         return
     cert, key, ips = ensure_cert()
     print("\n접속 주소:")
     for ip in ips:
         print(f"  https://{'localhost' if ip == '127.0.0.1' else ip}:{a.port}")
     print("첫 접속 시 '안전하지 않음' 경고 → 고급 → 계속 진행\n", flush=True)
-    uvicorn.run(app, host="0.0.0.0", port=a.port, ssl_certfile=str(cert), ssl_keyfile=str(key))
+    uvicorn.run(app, host="0.0.0.0", port=a.port, ssl_certfile=str(cert), ssl_keyfile=str(key), log_config=_log_config())
 
 
 if __name__ == "__main__":

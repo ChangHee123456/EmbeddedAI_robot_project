@@ -25,6 +25,7 @@
     <a href="#/log" data-page="log"><i data-icon="log"></i><span>로그</span></a>
     <a href="#/metrics" data-page="metrics"><i data-icon="chart"></i><span>측정·평가</span></a>
     <a href="#/scene" data-page="scene"><i data-icon="scan"></i><span>장면·보정</span></a>
+    <a href="#/collect" data-page="collect"><i data-icon="camera"></i><span>데이터 수집</span></a>
     <a href="#/settings" data-page="settings"><i data-icon="gear"></i><span>설정</span></a>
     <div class="nav-foot">
       <button class="icon-btn" id="themeBtn" title="테마 전환"><i data-icon="moon"></i></button>
@@ -36,12 +37,13 @@
     <!-- 공통 상단 바 -->
     <header class="topbar">
       <h1 id="pageTitle">운전</h1>
-      <div class="status" id="status">
+      <button type="button" class="status" id="status" title="눌러서 Jetson 연결 (SSH로 카메라 서버·제어 에이전트 시작)">
         <span class="dot" data-key="jetson">Jetson</span>
         <span class="dot" data-key="camera">카메라</span>
         <span class="dot" data-key="llm">LLM</span>
         <span class="dot" data-key="servo">서보</span>
-      </div>
+      </button>
+      <span class="muted small" id="connectState"></span>
       <div class="spacer"></div>
       <span class="chip" id="dryChip" title="설정에서 변경">모의 실행</span>
       <div class="timer" id="timer" title="명령 경과 시간 (제한 3분)">00:00</div>
@@ -81,14 +83,23 @@
           <!-- 수동 제어 -->
           <div class="pane hidden" id="pane-manual">
             <div class="pane-scroll">
-              <div class="sub-head"><span>자세 · 그리퍼</span><span class="chip warn">로봇 미연결</span></div>
+              <div class="sub-head"><span>관측 · 자세</span><span class="chip warn" id="manualChip">로봇 미연결</span></div>
               <div class="btn-grid">
-                <button data-act="home"><b>기본 자세</b><small>[72,89,90,91,81]</small></button>
-                <button data-act="look"><b>관측 자세</b><small>LOOK</small></button>
-                <button data-act="grip_open"><b>그리퍼 열기</b><small>open</small></button>
-                <button data-act="grip_close"><b>그리퍼 닫기</b><small>close</small></button>
+                <button data-act="scan"><b>관측 + 검출</b><small>물체를 다시 찾아 목록 갱신</small></button>
+                <button data-act="look" id="lookBtn"><b>관측 자세</b><small>팔만 관측 자세로 이동</small><small class="pose-val" id="lookVal">[86, 118, 0, 1, 90]</small></button>
               </div>
-              <div class="sub-head"><span>서보 각도</span><span class="muted small">읽기 전용 · 미연결</span></div>
+              <button class="reset-btn" data-act="reset"><b>새 판으로 초기화</b><small>ID 목록과 박스 개수를 비웁니다</small></button>
+              <div class="grip-row"><span class="muted small">그리퍼</span>
+                <button class="sm" data-act="grip_open" title="그리퍼 열기">열기 <small id="gripOpenVal"></small></button>
+                <button class="sm" data-act="grip_close" title="그리퍼 닫기">닫기 <small id="gripCloseVal"></small></button>
+              </div>
+              <div class="sub-head"><span>관절 각도</span>
+                <span class="servo-tools">
+                  <span class="mode-seg" id="servoMode"><button type="button" class="sm active" data-mode="read">읽기</button><button type="button" class="sm" data-mode="edit">편집</button></span>
+                  <button type="button" class="sm" id="servoRefresh">다시 읽기</button>
+                </span>
+              </div>
+              <p class="muted small servo-hint" id="servoHint">읽기 모드: 각도만 표시합니다. 움직이려면 [편집]을 누르세요.</p>
               <div class="servos" id="servos"></div>
             </div>
           </div>
@@ -160,16 +171,63 @@
       </div>
     </section>
 
+    <!-- ===== 데이터 수집 (비전 학습용 사진) ===== -->
+    <section class="page hidden" id="page-collect">
+      <div class="collect">
+        <div class="panel stream-panel">
+          <div class="panel-head">
+            <span>카메라</span>
+            <span class="muted small">저장되는 사진은 박스가 그려지지 않은 원본입니다</span>
+            <button class="icon-btn sm" id="colRetry" title="다시 연결"><i data-icon="refresh"></i></button>
+          </div>
+          <div class="stream-wrap">
+            <img id="colStream" alt="카메라 스트림">
+            <div class="stream-empty hidden" id="colEmpty">
+              <b>카메라 스트림 연결 안 됨</b>
+              <small>상단 상태 표시를 눌러 Jetson에 연결하세요</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-side">
+          <div class="panel">
+            <div class="panel-head"><span>연속 촬영</span><span class="chip" id="colChip">대기</span></div>
+            <form class="form pad" id="colForm">
+              <div class="row2">
+                <label>촬영 간격 (초)<input id="colInterval" type="number" min="0.5" max="3600" step="0.5" value="1.5"></label>
+                <label>최대 장수<input id="colLimit" type="number" min="1" max="10000" step="1" value="100"></label>
+              </div>
+              <div class="row2">
+                <button type="submit" class="primary" id="colStart">촬영 시작</button>
+                <button type="button" id="colStop" disabled>정지</button>
+              </div>
+              <div class="col-progress"><div id="colBar"></div></div>
+              <div class="kv"><span>저장 장수</span><b id="colCount">–</b></div>
+              <div class="kv"><span>저장 폴더 (Jetson)</span><b id="colFolder" class="mono">–</b></div>
+              <div class="kv"><span>카메라 프레임</span><b id="colCam">–</b></div>
+              <div class="col-error hidden" id="colError"></div>
+            </form>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span>수집 폴더 <span class="muted small">~/datasets/raw</span></span>
+              <button class="icon-btn sm" id="colSessRefresh" title="새로고침"><i data-icon="refresh"></i></button></div>
+            <div class="scroll"><table class="tbl"><thead><tr><th>폴더</th><th>장수</th></tr></thead><tbody id="colSessions"></tbody></table></div>
+            <div class="pad muted small">PC로 가져오기 (저장소 폴더에서): <code id="colScp">scp -r nano:~/datasets/raw/폴더명 data/collect/</code></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== 설정 ===== -->
     <section class="page hidden" id="page-settings">
       <div class="panel narrow">
         <div class="panel-head"><span>연결</span></div>
         <form class="form pad" id="settingsForm">
           <label>Jetson 스트리밍 주소
-            <div class="row"><input id="jetsonUrl" placeholder="165.229.126.92 또는 http://IP:5000"><button type="submit">저장</button></div>
+            <div class="row"><input id="jetsonUrl" placeholder="165.229.126.92 또는 http://IP:5000"><button type="submit">저장</button><button type="button" id="jetsonDefault" title="기본 주소로 되돌리고 저장">기본 주소</button></div>
             <small class="muted">장소가 바뀌면 Jetson IP도 바뀝니다. Jetson에서 <code>hostname -I</code> 로 확인.</small>
           </label>
-          <label class="check big"><input type="checkbox" id="dryRun" checked> 모의 실행 (로봇을 움직이지 않고 계획·경로만 확인)</label>
+          <label class="check big"><input type="checkbox" id="dryRun"> 모의 실행 (로봇을 움직이지 않고 계획·경로만 확인)</label>
           <div class="kv"><span>계획기(LLM)</span><b id="llmBackend">-</b></div>
           <div class="kv"><span>음성 인식</span><b id="sttBackend">-</b></div>
         </form>

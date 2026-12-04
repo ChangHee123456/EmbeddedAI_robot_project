@@ -22,12 +22,12 @@ IMG_W, IMG_H = 640, 480
 # 그리퍼 서보값 <-> 손가락 사이 폭 (mm). 실측 2026-12-01 (docs/20261201_todo.md 정지 각도):
 #   비타500(42) 114~116, 큐브(30) 137, 건전지(14) 164~165, 빈손 168~169.
 #   (이전 11/21 값: 큐브 131, 건전지 164, 허공 178)
-# 30(열림) 에서의 폭 55 mm 는 가정 (실물 최대 벌림을 재서 고칠 것)
+# 30(열림) 에서의 폭 63 mm = 실측 2026-12-04 (코드가 여는 30 부근, 읽기 27). 그 전 가정값 55
 GRIP_MAP_OLD = [(30, 55.0), (131, 30.0), (164, 14.0), (178, 0.0)]
-GRIP_MAP = [(30, 55.0), (115, 42.0), (137, 30.0), (164.5, 14.0), (168.5, 0.0)]
+GRIP_MAP = [(30, 63.0), (115, 42.0), (137, 30.0), (164.5, 14.0), (168.5, 0.0)]
 if os.environ.get("SIM_GRIP_OLD"):
     GRIP_MAP = GRIP_MAP_OLD
-FINGER_OPEN = 27.5   # mm, 손가락 한쪽 안쪽 면의 최대 위치 (xml 과 같음)
+FINGER_OPEN = 31.5   # mm, 손가락 한쪽 안쪽 면의 최대 위치 (xml 과 같음, 최대 벌림 63/2)
 
 
 def grip_servo_to_width(s):
@@ -221,6 +221,18 @@ class SimVision:
         self.rng = np.random.default_rng(seed)
         self.view = [self._pix2floor(u, v) for u, v in ((0, 0), (IMG_W, 0), (IMG_W, IMG_H), (0, IMG_H))]
         self.last = {}            # tuple(box) -> body 이름 (enrich 에서 진짜 물체 찾기)
+        self.look_s1 = 86.0       # 2026-12-04: H 를 잰 관측 자세의 밑판 각도. 밑판이 돌면 장면을 반대로 돌려 본다 (옆 시선)
+        self.delta = 0.0
+
+    def _base_delta(self):
+        q = [math.degrees(self.sim.d.qpos[a]) for a in self.sim.qadr]
+        return q_to_servo(q)[0] - self.look_s1
+
+    def _local(self, P):
+        """로봇 좌표 -> 밑판이 delta 만큼 돈 카메라 기준(관측 자세 틀) 좌표"""
+        a = math.radians(-self.delta)
+        c, s = math.cos(a), math.sin(a)
+        return np.array([P[0] * c - P[1] * s, P[0] * s + P[1] * c] + list(P[2:]))
 
     def _pix2floor(self, u, v):
         p = self.H.dot([u, v, 1.0])
@@ -239,14 +251,15 @@ class SimVision:
     def dets(self):
         m, d = self.sim.m, self.sim.d
         out, self.last = [], {}
+        self.delta = self._base_delta()
         for name, cls, _, _, _ in self.sim.items:
             b = d.body(name)
-            cx, cy = b.xpos[0] * 1000.0, b.xpos[1] * 1000.0
+            cx, cy = self._local([b.xpos[0] * 1000.0, b.xpos[1] * 1000.0])
             if b.xpos[2] * 1000.0 > 150 or not _inside(self.view, cx, cy):
                 continue                               # 화면 밖, 또는 그리퍼에 들려 있음
             rings = 24 if self.visible_only else 2
             pts = np.concatenate([_geom_points(m, d, g, rings) for g in range(m.ngeom) if m.geom_bodyid[g] == b.id])
-            pix = [self._to_pix(P) for P in pts]
+            pix = [self._to_pix(self._local(P)) for P in pts]
             pix = np.array([p for p in pix if p is not None])
             if self.visible_only and len(pix):
                 pix = pix[(pix[:, 0] >= 0) & (pix[:, 0] <= IMG_W - 1) & (pix[:, 1] >= 0) & (pix[:, 1] <= IMG_H - 1)]
@@ -277,7 +290,8 @@ class SimVision:
             sh = scenes.SHAPES[cls]
             p = self.sim.body_pos(name)
             if sh["kind"] == "cup":
-                o["cup"] = dict(h=float(sh["h"]), r_top=float(sh["r"]), rim_center=(round(p[0], 1), round(p[1], 1)))
+                pl = self._local(p)
+                o["cup"] = dict(h=float(sh["h"]), r_top=float(sh["r"]), rim_center=(round(pl[0], 1), round(pl[1], 1)))
                 continue
             if sh["kind"] == "box":
                 a, bb, _ = sh["size"]
@@ -286,7 +300,7 @@ class SimVision:
                 long_local, elong = 0.0, sh["length"] / (2 * sh["r"])
             else:
                 long_local, elong = 0.0, 1.0
-            phi = self.sim.body_yaw(name) + long_local
+            phi = self.sim.body_yaw(name) + long_local - self.delta
             psi = math.degrees(math.atan2(o["y"], o["x"]))
             th = (phi - psi) % 180.0
             if th > 90.0:
