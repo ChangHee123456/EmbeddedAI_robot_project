@@ -137,7 +137,7 @@ def run_once(args):
 
         def pick_and_place_pre(o, slot):
             w = grip_w.get(o["cls"], 40) + args.preshape
-            arm.GRIP_OPEN = int(round(sim_core.grip_width_to_servo(min(w, 55.0))))
+            arm.GRIP_OPEN = int(round(sim_core.grip_width_to_servo(min(w, 2 * sim_core.FINGER_OPEN))))
             try:
                 return _pp(o, slot)
             finally:

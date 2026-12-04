@@ -76,14 +76,14 @@
               <body name="link5" pos="0 0 0.07385">
                 <joint name="joint5" axis="0 0 1" range="-90 180"/>
                 <geom type="box" size="0.018 0.036 0.008" pos="0 0 0.010" material="black"/>
-                <!-- 손가락: 로봇에서 본 좌우(링크 y)로 닫힘. 안쪽 면이 y=+-27.5 mm 에서 0 까지 -->
-                <body name="finger_l" pos="0 0.0325 0.018">
-                  <joint name="finger_l" type="slide" axis="0 -1 0" range="0 0.0275" damping="2"/>
+                <!-- 손가락: 로봇에서 본 좌우(링크 y)로 닫힘. 안쪽 면이 y=+-31.5 mm(실측 최대 벌림 63) 에서 0 까지 -->
+                <body name="finger_l" pos="0 0.0365 0.018">
+                  <joint name="finger_l" type="slide" axis="0 -1 0" range="0 0.0315" damping="2"/>
                   <geom type="box" size="0.008 0.003 0.025" pos="0 0.001 0.025" material="black"/>
                   <geom name="pad_l" type="box" size="0.009 0.004 0.012" pos="0 -0.001 0.056" rgba="0.2 0.2 0.22 1" friction="2 0.05 0.001" condim="4"/>
                 </body>
-                <body name="finger_r" pos="0 -0.0325 0.018">
-                  <joint name="finger_r" type="slide" axis="0 1 0" range="0 0.0275" damping="2"/>
+                <body name="finger_r" pos="0 -0.0365 0.018">
+                  <joint name="finger_r" type="slide" axis="0 1 0" range="0 0.0315" damping="2"/>
                   <geom type="box" size="0.008 0.003 0.025" pos="0 -0.001 0.025" material="black"/>
                   <geom name="pad_r" type="box" size="0.009 0.004 0.012" pos="0 0.001 0.056" rgba="0.2 0.2 0.22 1" friction="2 0.05 0.001" condim="4"/>
                 </body>

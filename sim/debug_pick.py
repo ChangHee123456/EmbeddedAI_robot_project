@@ -73,7 +73,7 @@ def _send(s6, t_ms=None):
 
 arm._send = _send
 if "--open" in sys.argv:                                # 미리 벌림 폭 (mm). 기본은 GRIP_OPEN(30) = 최대
-    arm.GRIP_OPEN = int(round(sim_core.grip_width_to_servo(_opt("--open", 55.0))))
+    arm.GRIP_OPEN = int(round(sim_core.grip_width_to_servo(_opt("--open", 2 * sim_core.FINGER_OPEN))))
 zg = z if z is not None else sort_l2.GRASP.get(cls, (15, 170))[0]
 print("물체 %s (%.0f, %.0f), 잡는 높이 %.0f, CORR %s" % (cls, x, y, zg, arm.CORR))
 ok = arm.pick(x, y, z_grasp=zg, grip=grip, lift=65, roll=roll)

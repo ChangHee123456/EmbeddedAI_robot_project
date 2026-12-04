@@ -36,6 +36,72 @@ def _cam_from_look():
 
 CAM = _cam_from_look()
 
+# 2026-12-04: 세운 병 위치를 원기둥 모양 투영으로 맞춘다 (기본 꺼짐 — 실물 정답 위치로 확인한 뒤 켤 것).
+# 키 큰 병은 원근으로 위쪽이 바깥으로 기울어 보여 상자 좌우 가운데 != 바닥 가운데 (sim: y=±30 에서 13~23 mm 차이).
+BOTTLE_FIT = os.environ.get("BOTTLE_FIT", "0") == "1"
+BOTTLE_R, BOTTLE_H = 21.0, 140.0
+BOTTLE_FIT_MAX_MM = 40.0     # 처음 추정에서 이보다 멀리 가면 맞춤 실패로 보고 버림
+
+
+def _bottle_box(Hi, X, Y, img_w=640, img_h=480):
+    """바닥 가운데 (X, Y) 의 세운 병이 사진에 보이는 상자 (화면 밖 부분은 잘림, YOLO 처럼). 없으면 None"""
+    Zc = CAM[2]
+    hs = np.linspace(0.0, BOTTLE_H, 15)
+    th = np.linspace(0.0, 2 * np.pi, 24, endpoint=False)
+    px = X + BOTTLE_R * np.cos(th)[None, :] + 0 * hs[:, None]
+    py = Y + BOTTLE_R * np.sin(th)[None, :] + 0 * hs[:, None]
+    k = Zc / (Zc - np.minimum(hs, Zc - 5.0))[:, None]
+    fx = CAM[0] + (px - CAM[0]) * k
+    fy = CAM[1] + (py - CAM[1]) * k
+    q = np.tensordot(Hi, np.stack([fx, fy, np.ones_like(fx)]), axes=1)
+    u, v = (q[0] / q[2]).ravel(), (q[1] / q[2]).ravel()
+    m = (u >= 0) & (u <= img_w - 1) & (v >= 0) & (v <= img_h - 1) & (q[2].ravel() > 0)
+    if m.sum() < 4:
+        return None
+    return u[m].min(), v[m].min(), u[m].max(), v[m].max()
+
+
+def bottle_fit(H, box, x0, y0, img_w=640, img_h=480):
+    """상자 (x1, y1, x2, y2) 에 맞는 병 바닥 가운데를 (x0, y0) 에서 시작해 찾는다. 실패하면 None.
+    위가 잘린 상자(y1 <= 8)는 y1 을 쓰지 않는다."""
+    Hi = np.linalg.inv(H)
+    x1, y1, x2, y2 = [float(v) for v in box]
+    use_top = y1 > 8
+
+    def res(p):
+        b = _bottle_box(Hi, p[0], p[1], img_w, img_h)
+        if b is None:
+            return None
+        r = [b[0] - x1, b[2] - x2, b[3] - y2]
+        if use_top:
+            r.append(b[1] - y1)
+        return np.array(r)
+    p = np.array([x0, y0], float)
+    for _ in range(12):
+        f = res(p)
+        if f is None:
+            return None
+        J = np.zeros((len(f), 2))
+        for j in range(2):
+            d = np.zeros(2)
+            d[j] = 0.5
+            fj = res(p + d)
+            if fj is None:
+                return None
+            J[:, j] = (fj - f) / 0.5
+        step = np.linalg.lstsq(J, -f, rcond=None)[0]
+        step = np.clip(step, -15, 15)
+        p = p + step
+        if np.abs(step).max() < 0.1:
+            break
+    if np.hypot(p[0] - x0, p[1] - y0) > BOTTLE_FIT_MAX_MM:
+        return None
+    f = res(p)
+    if f is None or np.abs(f).max() > 25.0:     # 상자와 25px 넘게 안 맞으면 버림
+        return None
+    return float(p[0]), float(p[1])
+
+
 RADIUS = {"AA": 7, "ball": 20, "bita500": 21, "cup": 25, "defective": 20, "eraser": 10, "square": 15}
 
 
@@ -74,6 +140,28 @@ def detect(H=None, settle=0.5, frames=3):
         t = d["t"]
         if best is None or len(d["dets"]) > len(best["dets"]):
             best = d
+    return _to_floor(H, best)
+
+
+def detect_frames(H=None, settle=0.5, frames=3):
+    """(2026-12-05, 비전 ID) detect() 와 같이 프레임을 읽되, 프레임별 결과도 돌려준다.
+    반환: (detect() 와 같은 결과, [프레임별 _to_floor 결과, ...]). 물체 번호 출석부(object_registry)의
+    '2프레임 이상 보여야 새 번호' 거르기에 쓴다. 기존 detect() 동작은 바꾸지 않는다."""
+    H = load_H() if H is None else H
+    t = time.time() + settle
+    time.sleep(settle)
+    best, got = None, []
+    for _ in range(frames):
+        d = read_dets(after=t)
+        t = d["t"]
+        got.append(d)
+        if best is None or len(d["dets"]) > len(best["dets"]):
+            best = d
+    return _to_floor(H, best), [_to_floor(H, d) for d in got]
+
+
+def _to_floor(H, best):
+    """검출 결과 1프레임({t, h, dets}) -> [{cls, score, box, x, y, ...}] (신뢰도 순). detect() 에서 떼어 냄 (12/5, 내용 그대로)."""
     out = []
     h = best.get("h", 480)
     for x1, y1, x2, y2, score, name in best["dets"]:
@@ -105,13 +193,19 @@ def detect(H=None, settle=0.5, frames=3):
             dlen = np.hypot(dx, dy) or 1.0
             r = 21.0 if is_bottle_like else RADIUS.get(name, 15)
             cx, cy = fx + dx / dlen * r, fy + dy / dlen * r
+            note = "바닥접점 추정"
+            if BOTTLE_FIT and is_bottle_like:
+                fit = bottle_fit(H, [x1, y1, x2, y2], cx, cy, img_h=h)
+                if fit is not None:
+                    cx, cy = fit
+                    note = "병 모양 맞춤"
             lx, ly = pix2floor(H, float(x1), float(y2))
             rx, ry = pix2floor(H, float(x2), float(y2))
             width_mm = float(np.hypot(rx - lx, ry - ly))
             out.append(dict(cls=name, score=score, box=[x1, y1, x2, y2], x=round(float(cx), 1),
                             y=round(float(cy), 1), width_mm=round(width_mm, 1), depth_mm=None,
                             foot_xy=[round(float(cx), 1), round(float(cy), 1)],
-                            note="바닥접점 추정"))
+                            note=note))
             continue
         hh = HEIGHT.get(name, 40)
         if name == "defective" and (y2 - y1) > 250:
