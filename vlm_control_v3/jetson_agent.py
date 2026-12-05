@@ -765,13 +765,23 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
 
     o_eff = dict(o)
     eff_real = real_cls or o.get("real_cls") or o.get("shape")
+    if eff_real:
+        o_eff["real_cls"] = eff_real
+    use_normal_cup = (o["cls"] == "cup") or (
+        o["cls"] == "defective" and eff_real == "cup" and getattr(sort_l2, "DEFECTIVE_CUP_LIKE_NORMAL", False)
+    )
     if o_eff["cls"] == "defective" and eff_real in sort_l2.GRASP:
-        o_eff["cls"] = eff_real
+        if eff_real != "cup" or use_normal_cup:
+            o_eff["cls"] = eff_real
 
     z, grip, rnd = sort_l2.grasp_of(o_eff)
     roll = sort_l2.roll_of(o_eff)
     gx, gy = o["x"], o["y"]
-    cg = sort_l2.cup_grasp(o_eff) if o_eff["cls"] == "cup" else None
+    if use_normal_cup and not o_eff.get("cup") and o_eff.get("box"):
+        g_cup = detect_bridge.cup_geometry(detect_bridge.load_H(), o_eff["box"], detect_bridge.HEIGHT["cup"])
+        if g_cup:
+            o_eff["cup"] = g_cup
+    cg = sort_l2.cup_grasp(o_eff) if use_normal_cup else None
     if cg:
         gx, gy, z, grip, roll = cg
     if z_offset:
