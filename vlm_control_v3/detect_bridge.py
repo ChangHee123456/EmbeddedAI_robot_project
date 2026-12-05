@@ -370,9 +370,8 @@ def infer_defective_shape(img, box, o):
     # 2) 키 큰 세로형 -> 불량 비타500 (먼 위치 x=250~280mm 에서는 bh=180~250px 로 작아질 수 있음)
     if bh > 250 or (y1 <= 15 and bh > 180) or (bh >= 180 and bh >= bw * 1.25 and white_r < 0.25 and red_r < 0.20):
         return "bita500"
-    # 3) 찌그러진 탁구공 (주황색 또는 공 크기 wmm <= 50mm — 흰색 불량 공도 포함)
-    if bh <= 220 and (orange_r >= 0.20 or (0.72 <= float(bw) / bh <= 1.38 and 20.0 <= wmm <= 50.0
-                                           and red_r < 0.15)):
+    # 3) 찌그러진 탁구공 (흰색 공: 정사각형 비율 + 공 크기 wmm <= 50mm)
+    if bh <= 220 and 0.72 <= float(bw) / bh <= 1.38 and 20.0 <= wmm <= 50.0 and red_r < 0.15:
         return "ball"
     # 4) 찌그러진 종이컵 (중간 높이 + 흰색 비율 높음 또는 폭이 넓음)
     if (150 <= bh <= 260 and white_r >= 0.25) or (wmm >= 50.0 and bh <= 260):
