@@ -15,7 +15,14 @@
 | 14:27 | ID 스위치 켬 (`ID_REGISTRY = True`): 번호가 관측마다 바뀌지 않고 위치로 고정 | Jetson `jetson_agent.py` |
 | 오후 | **오검출 기록 지우기 연결**: 관측 한 번에만 보인 기록은 다음 관측에서 화면 안인데 안 보이면 지움 → 오검출이 번호를 차지하지 않음 | `jetson_agent.py` (`_make_in_view`) |
 | 오후 | **[새 판으로 초기화] 표시**: 누르면 웹 검출 목록이 바로 비고 "새 판 시작 · [관측 + 검출]을 눌러 주세요", 로그에 "새 판 시작: ID n개 비움" | `webui_v2/server.py`, `webui_v2/static/app.js`, `jetson_agent.py` |
+| 16시대 | **모든 기기 같은 물체 목록 (A안)**: 웹 서버가 '마지막 목록' 하나만 보관, 각 브라우저는 3초마다 상태 확인 때 목록 번호가 바뀌었으면 다시 받음. 페이지 열기·장면 탭은 Jetson 관측을 새로 시키지 않음(서버 켠 뒤 처음 한 번만). 목록 위에 "N번째 판 · 시각 · 동작" 표시 | `webui_v2/server.py`, `webui_v2/static/app.js` (수정 전 `backup/webui_before_shared_20261205/`) |
 | 15:05 | **ID 완전 도입** (`ID_JUDGE = True`): 웹·계획의 판정을 번호별 기록(최근 10표 다수결, 병은 화면끼리 OR)으로, 집기는 번호로 찾음 | `jetson_agent.py`, `laptop_cmd.py`, `webui_v2/server.py` |
+| 17:15 | **목록 바뀌면 바로 알림 (푸시)**: Jetson 에이전트가 목록이 바뀔 때마다 번호를 올리고(`/scene_state`, 최대 30초 기다렸다 답함), 웹 서버가 이를 계속 기다리다 바뀌면 열린 브라우저에 바로 보냄(SSE `/api/scene_events`). **Jetson 터미널에서 직접 관측·집기해도 웹에 1초 안에 반영**. 브라우저는 화면에 보이는 탭만 연결(한 기기에 탭 여러 개 열어도 안 멈춤), 연결이 끊기면 예전 3초 확인으로 자동 대체 | `jetson_agent.py`, `webui_v2/server.py`, `webui_v2/static/app.js` (수정 전 `backup/webui_before_sse_20261205/`, `backup/id_full_before_20261205/jetson_agent_before_sse.py`) |
+| 17:15 | 다른 세션이 16:50에 Jetson에 직접 넣은 변경(지우개 신뢰도 문턱 0.40, 물체별 문턱, 불량 컵을 일반 컵처럼 잡기)을 저장소 `jetson_agent.py`에 합쳐서 함께 배포 | Jetson 원본 `backup_20261205/jetson_agent_other_1650.py` |
+| 18:15 | **ID 오판 굳음·유령 수정**: ① 옆 시선은 관측 화면 안쪽(끝 40px 제외) 물체에 표를 넣지 않음 — 정면에서 잘 보이는 컵에 비스듬한 옆 시선 `defective` 표가 쌓여 불량으로 뒤집히던 것, 옆 시선 좌표가 어긋나 **다른 물체 표가 붙거나** 정면 물체가 **하나 더(유령)** 생기던 것을 막음. 관측 화면 끝 물체를 대신한 옆 시선 결과는 그대로 받음 ② 손목 올림 결과에 병이라는 근거(관측 bita500·모양 bita500·손목 올림 화면에서 세로로 긴 상자)가 없으면 판정을 안 바꾸고 기록도 안 함 — 위가 잘린 종이컵이 한 프레임 불량으로 보여 손목 올림이 돌아도 불량으로 굳지 않음 (동작 자체는 남김: 뒷줄 병은 모양 추정이 cup·ball 로 나올 수 있어 빼면 위험) ③ 병 판단을 "bita500 표가 한 번이라도"에서 "어느 출처든 다수결이 bita500"으로 — 한 번 깜빡임으로 병용 불량 OR 규칙이 걸리던 것 ④ 병 아닌 물체 다수결이 동수면 이전 판정 유지, 손목 올림 표는 제외. sim 재현: 수정 전 첫 관측부터 정상 컵 → `defective`, 수정 후 `cup`. 집기 회귀 4장면 그대로. 그 사이 Jetson에 들어온 다른 변경(`real_cls` 2줄)은 살려서 합침 | `jetson_agent.py`, `object_registry.py`, `tests/test_object_registry.py`(23개 통과). 수정 전: 저장소 `backup/id_fix_misjudge_20261205/`, Jetson `backup_20261205/*_before_misjudge_1815.py` |
+| 저녁 | **판정 방식 변경 (C안 "이번 관측 우선, 애매할 때만 기록")**: 이번 관측 3장 점수 투표가 분명하면(3장 중 2장 이상 같고 평균 0.7 이상) 그대로, 애매하면 최근 관측 5번 기록, 병 뚜껑은 가장 최근 손목 올림(0.8 이상). 집기 목표는 판정 방식과 관계없이 번호로 찾음. 팔이 관측 자세가 아니면 번호 기록을 안 바꿈. 관측마다 판정을 `logs/judge_YYYYMMDD.jsonl`에 남김. 검토와 sim 비교: [20261205_id_judge_review.md](20261205_id_judge_review.md) | `jetson_agent.py`, `object_registry.py`, `tests/test_object_registry.py`(30개 통과). 수정 전 `backup/judge_hybrid_before_20261205/` |
+| 19:10 | **스트리밍 화면 박스에 물체 번호(`#3 cup 0.91 …`)**: 에이전트가 목록이 바뀔 때마다 관측 화면 상자와 번호를 `/dev/shm/yolo_ids.json`에 쓰고, 스트리밍 서버가 지금 상자와 많이 겹치면(IoU 0.5 이상) 라벨 앞에 번호를 붙임. 번호는 마지막 관측 기준이라 물체를 옮기거나 팔이 움직이면 안 붙음(다음 관측에서 다시 붙음). 옆 시선에서만 본 물체·임시 번호는 안 붙음(19:15 수정: 화면 끝에 걸려 옆 시선 결과로 바꾼 물체도 관측 화면 상자 `look_box`로 번호가 붙게 함). 적용 뒤 검출 갱신 13회/초 | Jetson `~/yolo_cam_web.py`(Jetson 파일 직접 수정, 저장소 `backup/streamid_20261205/`에 전후 사본), `jetson_agent.py`. 수정 전 Jetson `backup_20261205/*_before_streamid_1909.py` |
+| 저녁 | **불량 검사 규칙**: 경진대회 불량품은 불량 비타500·찌그러진 종이컵·찌그러진 탁구공·빨간 큐브 4가지뿐 → 건전지·지우개·원목 큐브(`NORMAL_ONLY_CLS`)는 사진 검사(VLM) 없이 바로 정상품, VLM이 불량이라 해도 정상품으로 둠 (지우개를 불량으로 오판한 사례). PC 쪽 계획기 코드라 Jetson 배포와 무관 | `vlm_control_v3/domain_config.py`, `vlm_control_v3/inspector.py` |
 
 ## 사용자에게 보이는 변화
 
@@ -23,6 +30,7 @@
 - 한두 프레임 깜빡이는 오판(예: 빨간 큐브가 한 번 건전지로 보임)이 목록과 계획에 안 나옵니다.
 - 손·허공에 잠깐 잡힌 오검출(관측 3프레임 중 1프레임)은 목록에 안 들어갑니다.
 - 뚜껑 없는 병은 손목 올림에서 한 번 불량으로 확인되면, 다음 관측에서 비타500으로 보여도 불량으로 유지됩니다.
+- 휴대폰·다른 노트북에서 웹에 들어가도 **같은 목록**이 보입니다. 누가 관측·명령·초기화하거나 집기에 성공하면 거의 바로(시험에서 0.3~0.4초) 모든 화면이 따라 바뀝니다. Jetson 터미널에서 한 작업도 마찬가지입니다. 연결이 끊긴 경우엔 3초 안에 따라옵니다. 목록 위 "N번째 판 · 시각 · 동작"으로 최신인지 확인할 수 있습니다.
 - 화면 아래 회색 글자(`cup`, `defective` 등)는 이제 번호별 기록의 판정입니다. 이번 관측의 판정은 에이전트 응답의 `obs_cls`에 있습니다.
 
 ## 켜고 끄기 (Jetson `~/work/vla/ctrl/jetson_agent.py` 위쪽, 바꾼 뒤 에이전트 재시작)
@@ -35,9 +43,12 @@
 
 에이전트 재시작 (팔 안 움직임, SSH가 끊겨도 같이 꺼지지 않게):
 ```bash
-ssh -n -f -o HostName=165.229.126.228 nano 'pkill -f "jetson_agent.py --port 5001"; sleep 2; cd ~/work/vla/ctrl && setsid nohup python3 -u jetson_agent.py --port 5001 > /tmp/jetson_agent.log 2>&1 < /dev/null &'
+ssh -o HostName=165.229.126.228 nano 'pkill -f "[j]etson_agent.py --port"'      # 1) 끄기 (따로 실행)
+ssh -n -f -o HostName=165.229.126.228 nano 'cd ~/work/vla/ctrl && setsid nohup python3 -u jetson_agent.py --port 5001 >> /tmp/jetson_agent.log 2>&1 < /dev/null &'   # 2) 켜기
 ```
-백업: Jetson `~/work/vla/ctrl/backup_20261205/`, 저장소 `backup/id_phase1_before_20261205/`(ID 넣기 전), `backup/id_full_before_20261205/`(완전 도입 전), `backup/webui_before_reset_20261205/`(웹 초기화 수정 전).
+백업: Jetson `~/work/vla/ctrl/backup_20261205/`, 저장소 `backup/id_phase1_before_20261205/`(ID 넣기 전), `backup/id_full_before_20261205/`(완전 도입 전), `backup/webui_before_reset_20261205/`(웹 초기화 수정 전), `backup/webui_before_shared_20261205/`(같은 목록 전), `backup/webui_before_sse_20261205/`(푸시 전).
+
+> 주의: 끄기와 켜기는 **꼭 두 번에 나눠** 실행합니다. 한 줄에 같이 쓰면 켜기 부분 글자가 `pkill` 패턴에 걸려 원격 셸 자신이 꺼지고 에이전트가 다시 켜지지 않습니다(17:12, 18:43 두 번 겪음). 로그는 `>>`로 이어 쓰기라 재시작해도 안 지워집니다(`~/start_srv.sh`도 18:43에 같게 바꿈).
 
 ## 시험 결과 (노트북 sim, 6회씩)
 
@@ -63,8 +74,8 @@ ssh -n -f -o HostName=165.229.126.228 nano 'pkill -f "jetson_agent.py --port 500
 ## 남은 일
 
 1. **실물 분류 시험 (12/6 밤까지)**: 분류 명령 몇 번 → Jetson 로그 `/tmp/jetson_agent.log`에서 `[ID] 집기 목표 #N 번호로 찾음`, `[ID] #N 판정 기록으로 A -> B` 확인. 통과 못 하면 `ID_JUDGE = False`로 대회.
-2. 스트리밍 화면 글자(FPS·TRT·Det) 다듬기 — 아직 안 함.
-3. 커밋 — 아직 안 함 (`object_registry.py`, `tests/test_object_registry.py`, `jetson_agent.py`, `detect_bridge.py`, `laptop_cmd.py`, `webui_v2/`, `docs/`).
+2. 스트리밍 화면 글자(FPS·TRT·Det) 다듬기 — 아직 안 함 (박스 번호 표시는 19:10에 함).
+3. 커밋 — 12/5 저녁까지 내용 `changhee`에 커밋·푸시함. Jetson `~/yolo_cam_web.py`의 번호 표시 수정은 Jetson에서 직접 고친 파일이라 저장소엔 `backup/streamid_20261205/` 사본만 있음. **main PR은 아직**.
 
 ## 기타
 

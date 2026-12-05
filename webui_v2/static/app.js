@@ -90,10 +90,14 @@ async function pollStatus() {
     $("#dryChip").textContent = s.dry_run ? "모의 실행" : "실제 실행";
     $("#dryChip").className = "chip " + (s.dry_run ? "on" : "warn");
     $("#dryRun").checked = s.dry_run;
+    if (typeof s.auto_run === "boolean") { autoRun = s.auto_run; $("#autoRun").checked = autoRun; }
+    robotBusy = s.busy || null;
+    if (robotBusy && rec) { try { rec.abort(); } catch (_e) { /* 이미 끝남 */ } }   // 다른 기기가 작업 시작 -> 듣기 멈춤
     $("#mockBadge").classList.toggle("hidden", !s.mock);
     setEstop(s.estop);
     $("#streamInfo").textContent = s.jetson_url.replace(/^https?:\/\//, "");
     if (s.camera && !streamAlive) connectStream();
+    if (s.scene_ver !== undefined && s.scene_ver !== sceneVer) loadScene();   // (12/5) 안전망: 알림(SSE)이 끊겼어도 3초 안에 따라가기
   } catch {
     $$(".dot").forEach((d) => d.classList.remove("on"));
   }
@@ -188,20 +192,38 @@ $("#logCsv").addEventListener("click", () =>
 
 // ---------- 장면 ----------
 let scene = [];
+let sceneVer = null;        // (12/5) 마지막으로 그린 공유 목록 번호 "부팅값:번호" (모든 기기 같은 목록)
 async function loadScene() {
   try { renderScene(await api("/api/scene")); } catch {}
 }
+// (12/5) 목록이 바뀌면 서버가 바로 보내 준다 (SSE). 화면에 보이는 탭만 연결 -> 같은 브라우저에 탭이 여러 개여도
+// 연결 수 한도(사이트당 6개)를 채우지 않는다. 숨은 탭은 3초 상태 확인으로만 따라감.
+let sceneES = null;
+function sceneEventsSync() {
+  const want = document.visibilityState === "visible" && typeof EventSource !== "undefined";
+  if (want && !sceneES) {
+    sceneES = new EventSource("/api/scene_events");
+    sceneES.onmessage = (e) => { try { renderScene(JSON.parse(e.data)); } catch {} };
+  } else if (!want && sceneES) {
+    sceneES.close(); sceneES = null;
+  }
+}
+document.addEventListener("visibilitychange", sceneEventsSync);
 // 장면 표·검출 칩 그리기 (/api/scene, [관측 + 검출] 결과 공용)
 function renderScene(s) {
   {
+    if (s.key !== undefined) sceneVer = s.key;
     scene = s.objects;
+    // (12/5) 공유 목록 정보: 몇 번째 판 · 마지막 갱신 시각 · 무슨 동작으로 바뀌었는지
+    const info = (s.board ? `${s.board}번째 판${s.t ? " · " + s.t + " " + (s.by || "") : ""}` : "") +
+      (s.agent_ok === false && !s.mock ? " · Jetson 연결 안 됨 (마지막 목록)" : "");
     $("#sceneMock").classList.toggle("hidden", !s.mock);
     $("#sceneBody").innerHTML = scene.map((o) =>
       `<tr><td>#${o.id}</td><td>${esc(o.ko)} <span class="muted small">${esc(o.name)}</span></td><td>${o.x}</td><td>${o.y}</td><td>${o.conf.toFixed(2)}</td></tr>`).join("");
     // (12/5) 새 판으로 초기화 직후: 예전 목록을 비우고 안내를 띄운다
     $("#objChips").innerHTML = s.reset
-      ? '<span class="muted small" style="align-self:center">새 판 시작 · [관측 + 검출]을 눌러 주세요</span>'
-      : '<span class="muted small" style="align-self:center">검출 ' + scene.length + "개</span>" +
+      ? '<span class="muted small" style="align-self:center">' + esc(info) + ' · 새 판 시작 · [관측 + 검출]을 눌러 주세요</span>'
+      : '<span class="muted small" style="align-self:center">검출 ' + scene.length + "개" + (info ? " · " + esc(info) : "") + "</span>" +
       scene.map((o) => `<span class="obj ${o.name === "defective" ? "defect" : ""}"><b>#${o.id}</b>${esc(o.ko)}</span>`).join("");
   }
 }
@@ -279,6 +301,15 @@ $$("#pane-manual [data-act]").forEach((b) => b.addEventListener("click", () => {
     if (r && r.scene) renderScene(r.scene);      // [관측 + 검출]: 검출 칩·장면 표 갱신
   });
 }));
+// (12/5) 새 판으로 초기화: 수동 제어 탭에서 영상 밑 검출 칩 줄 오른쪽 [초기화]로 옮김
+$("#boardReset").addEventListener("click", () => {
+  if (manualBusy) return;
+  if (!confirm(ACT_CONFIRM.reset)) return;
+  manualCall(async () => {
+    const r = await api("/api/control/reset", { method: "POST" });
+    if (r && r.scene) renderScene(r.scene);
+  });
+});
 $$("#servos .servo").forEach((row) => {
   const sid = +row.dataset.sid, inp = $("input", row), out = $(".sval b", row);
   inp.addEventListener("input", () => { dragging.add(sid); out.textContent = inp.value + "°"; });
@@ -326,6 +357,7 @@ async function loadSettings() {
   $("#jetsonUrl").value = s.jetson_url;
   if (s.default_jetson_url) { DEFAULT_JETSON = s.default_jetson_url; $("#jetsonDefault").title = "기본 주소로 되돌리고 저장: " + DEFAULT_JETSON; }
   $("#dryRun").checked = s.dry_run;
+  if (typeof s.auto_run === "boolean") { autoRun = s.auto_run; $("#autoRun").checked = autoRun; }
   $("#llmBackend").textContent = s.llm_backend;
   showKey(s.api_keys && s.api_keys.gemini);
   $("#sttBackend").textContent = s.stt_backend;
@@ -374,6 +406,16 @@ $("#keyClear").addEventListener("click", async () => {
   } catch (err) { alert(err.message); }
 });
 
+// AI 명령 자동 실행 (12/5 사용자 결정: 기본 자동). 서버 settings.json 에 저장 -> 모든 기기 공통
+$("#autoRun").addEventListener("change", async (e) => {
+  const on = e.target.checked;
+  try {
+    const r = await api("/api/settings", { method: "POST", body: JSON.stringify({ auto_run: on }) });
+    autoRun = r.auto_run;
+  } catch (err) { e.target.checked = autoRun; alert(err.message); }
+  pollLog();
+});
+
 // 기본은 실제 실행. 모의 실행을 켤 때만 확인 창 (사용자 결정 12/4)
 $("#dryRun").addEventListener("change", (e) => {
   if (e.target.checked && !confirm("모의 실행을 켤까요?\n켜면 [실행]을 눌러도 로봇이 움직이지 않고 계획·경로만 확인합니다.")) {
@@ -420,9 +462,10 @@ function addMsg(who, content) {
   $("#chat").scrollTop = $("#chat").scrollHeight;
   return b;
 }
-function planCard(plan) {
+var autoRun = true;   // 서버 /api/status 의 auto_run 으로 갱신 (기본 자동)
+function planCard(plan, auto) {
   const node = $("#planTpl").content.firstElementChild.cloneNode(true);
-  $(".plan-title", node).textContent = `계획 ${plan.steps.length}단계 · 실행 전 확인`;
+  $(".plan-title", node).textContent = `계획 ${plan.steps.length}단계 · ` + (auto ? "자동 실행" : "실행 전 확인");
   for (const s of plan.steps) {
     const o = scene.find((x) => x.id === s.object_id);
     const li = document.createElement("li");
@@ -432,6 +475,8 @@ function planCard(plan) {
   $(".run", node).addEventListener("click", async () => {
     $$("button", node).forEach((b) => (b.disabled = true));
     if (editMode) setServoMode("read");          // AI 실행이 시작되면 관절 편집 모드 해제
+    localRun = true;                             // 이 동안 음성 듣기 멈춤
+    if (rec) { try { rec.abort(); } catch (_e) { /* 이미 끝남 */ } }
     try {
       const res = await api("/api/execute", { method: "POST", body: JSON.stringify({ plan }) });
       node.classList.add("done");
@@ -439,10 +484,13 @@ function planCard(plan) {
     } catch (e) {
       addMsg("ai", "실행 안 됨: " + e.message);
       $$("button", node).forEach((b) => (b.disabled = false));
+    } finally {
+      localRun = false; robotBusy = null;
     }
     stopTimer(); pollLog();
   });
   $(".cancel", node).addEventListener("click", () => { node.classList.add("done"); addMsg("ai", "계획을 취소했습니다."); stopTimer(); });
+  if (auto) setTimeout(() => $(".run", node).click(), 0);   // 자동 실행: [실행]을 누른 것과 같은 흐름
   return node;
 }
 let lastVia = "text";
@@ -466,49 +514,82 @@ async function sendCommand(text, via) {
     meta.className = "meta";
     meta.textContent = `${r.latency_s}s · ${r.backend}`;
     b.append(tag, document.createTextNode(p.message), meta);
-    if (p.status === "ok") b.append(planCard(p)); else stopTimer();
+    if (p.status === "ok") b.append(planCard(p, autoRun)); else stopTimer();
   } catch (e) { b.textContent = "오류: " + e.message; stopTimer(); }
   pollLog();
 }
 $("#composer").addEventListener("submit", (e) => { e.preventDefault(); sendCommand($("#input").value, lastVia); lastVia = "text"; });
 
 // ---------- 음성 ----------
-// 1순위 브라우저 음성 인식(Chrome·안드로이드) → 입력창을 채우고 사람이 전송
+// 1순위 브라우저 음성 인식(Chrome·안드로이드) → 말을 마치면 자동 전송 (12/5, 전에는 사람이 전송)
 // 2순위 녹음 → /api/audio 업로드 (글자 변환은 Gemini 연결 후)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, recording = false, mediaRec = null, chunks = [], srBroken = false;
 function voiceMsg(t) { $("#voiceState").classList.toggle("hidden", !t); $("#voiceState").textContent = t || ""; }
 function micOn(on) { recording = on; $("#mic").classList.toggle("rec", on); }
-$("#mic").addEventListener("click", async () => {
-  if (!window.isSecureContext) return voiceMsg("마이크는 HTTPS 주소에서만 쓸 수 있습니다.");
-  if (recording) { rec ? rec.stop() : mediaRec && mediaRec.stop(); return; }
-  if (SR && !srBroken) {
-    let heard = false, err = false;
-    rec = new SR();
-    rec.lang = "ko-KR";
-    rec.interimResults = true;
-    rec.onaudiostart = () => { heard = true; };
-    rec.onstart = () => { micOn(true); voiceMsg("듣는 중… 말을 마치면 자동으로 멈춥니다"); };
-    rec.onresult = (e) => { $("#input").value = [...e.results].map((r) => r[0].transcript).join(""); lastVia = "voice"; };
-    rec.onerror = (e) => {
-      err = true;
-      voiceMsg("음성 인식 오류: " + ({
-        "not-allowed": "마이크 권한이 거부됨 (주소창 자물쇠 → 마이크 허용)",
-        "service-not-allowed": "이 브라우저는 음성 인식 서비스를 막아 둠 (Chrome 권장)",
-        network: "음성 인식 서버에 연결 실패 — 인터넷 확인",
-        "no-speech": "말소리가 감지되지 않음",
-        "audio-capture": "마이크 장치를 찾지 못함",
-      }[e.error] || e.error));
-    };
-    rec.onend = () => {
-      micOn(false); rec = null;
-      if (!heard && !err) { srBroken = true; return voiceMsg("이 브라우저는 음성 인식이 동작하지 않습니다. Chrome 또는 휴대폰에서 열어 주세요. (🎤를 다시 누르면 녹음 방식)"); }
-      if ($("#input").value) voiceMsg("인식된 문장을 확인하고 전송을 누르세요");
-      else if (!err) voiceMsg("인식된 말이 없습니다. 다시 눌러 말해 보세요.");
-    };
-    rec.start();
+// (12/5) 🎤 = 켜기/끄기. 켜 두면 말 → 자동 전송 → 계획이 나오면 다시 듣기를 반복, 다시 누르면 꺼짐
+let voiceOn = false;
+// (12/5) 로봇이 작업 중(이 기기의 실행 또는 서버 busy: 다른 기기 실행·관측)이면 듣지 않고 기다렸다가 끝나면 다시 듣는다
+var robotBusy = null, localRun = false, listenWait = null;
+const VOICE_FATAL = { "not-allowed": 1, "service-not-allowed": 1, "audio-capture": 1, network: 1 };
+function voiceOff(msg) {
+  voiceOn = false;
+  clearTimeout(listenWait); listenWait = null;
+  if (rec) { try { rec.abort(); } catch (_e) { /* 이미 끝남 */ } }
+  micOn(false);
+  voiceMsg(msg || "");
+}
+function startListen() {
+  clearTimeout(listenWait); listenWait = null;
+  if (rec || !voiceOn) return;
+  if (localRun || robotBusy) {
+    micOn(true);
+    voiceMsg(`로봇 ${robotBusy === "관측" ? "관측" : "작업"} 중 · 끝나면 다시 들어요 (🎤 누르면 꺼짐)`);
+    listenWait = setTimeout(startListen, 1000);
     return;
   }
+  let heard = false, err = null;
+  rec = new SR();
+  rec.lang = "ko-KR";
+  rec.interimResults = true;
+  rec.onaudiostart = () => { heard = true; };
+  rec.onstart = () => { micOn(true); voiceMsg("듣는 중… 말을 마치면 바로 전송 (🎤 다시 누르면 꺼짐)"); };
+  rec.onresult = (e) => { $("#input").value = [...e.results].map((r) => r[0].transcript).join(""); lastVia = "voice"; };
+  rec.onerror = (e) => {
+    err = e.error;
+    if (e.error === "no-speech" || e.error === "aborted") return;   // 조용했음/끈 것 -> 켜져 있으면 다시 듣기
+    const msg = "음성 인식 오류: " + ({
+      "not-allowed": "마이크 권한이 거부됨 (주소창 자물쇠 → 마이크 허용)",
+      "service-not-allowed": "이 브라우저는 음성 인식 서비스를 막아 둠 (Chrome 권장)",
+      network: "음성 인식 서버에 연결 실패 — 인터넷 확인",
+      "audio-capture": "마이크 장치를 찾지 못함",
+    }[e.error] || e.error);
+    if (VOICE_FATAL[e.error]) voiceOff(msg + " · 음성 인식 꺼짐"); else voiceMsg(msg);
+  };
+  rec.onend = async () => {
+    rec = null;
+    if (!heard && !err) { srBroken = true; return voiceOff("이 브라우저는 음성 인식이 동작하지 않습니다. Chrome 또는 휴대폰에서 열어 주세요. (🎤를 다시 누르면 녹음 방식)"); }
+    if (!voiceOn) { micOn(false); return; }
+    const text = $("#input").value.trim();
+    if (text && !err) {
+      lastVia = "text";
+      voiceMsg("명령 보내는 중…");
+      await sendCommand(text, "voice");       // 계획이 나올 때까지 기다린 뒤 다시 듣기 (자동 실행은 그 뒤 따로 진행)
+    } else if (text && err !== "no-speech" && err !== "aborted") {
+      return voiceOff("인식이 중간에 끊겼습니다. 문장을 확인하고 전송을 누르세요 (음성 인식 꺼짐)");
+    }
+    if (voiceOn) setTimeout(startListen, 300); else micOn(false);
+  };
+  try { rec.start(); } catch (e) { rec = null; voiceOff("음성 인식을 시작하지 못했습니다: " + e.message); }
+}
+$("#mic").addEventListener("click", async () => {
+  if (!window.isSecureContext) return voiceMsg("마이크는 HTTPS 주소에서만 쓸 수 있습니다.");
+  if (SR && !srBroken) {
+    if (voiceOn) voiceOff("음성 인식 꺼짐");
+    else { voiceOn = true; micOn(true); startListen(); }
+    return;
+  }
+  if (recording) { mediaRec && mediaRec.stop(); return; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaRec = new MediaRecorder(stream);
@@ -523,7 +604,7 @@ $("#mic").addEventListener("click", async () => {
       voiceMsg("음성 전송 중…");
       try {
         const r = await api("/api/audio", { method: "POST", body: fd });
-        if (r.text) { $("#input").value = r.text; lastVia = "voice"; voiceMsg("인식된 문장을 확인하고 전송을 누르세요"); }
+        if (r.text) { lastVia = "text"; sendCommand(r.text, "voice"); }   // (12/5) 글자로 바뀌면 바로 전송
         else voiceMsg(r.message);
       } catch (e) { voiceMsg("전송 실패: " + e.message); }
       pollLog();
@@ -611,6 +692,7 @@ paintIcons();
 setTheme(document.documentElement.dataset.theme || "dark");
 route();
 connectStream();
+sceneEventsSync();
 loadScene();
 pollStatus(); pollLog();
 setInterval(pollStatus, 3000);

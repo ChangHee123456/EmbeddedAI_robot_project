@@ -25,8 +25,13 @@ def left_view(x, y):          # 왼쪽 옆 시선 시야 (가정): y 40~160
 
 
 class TestRegistry(unittest.TestCase):
+    """번호 매기기 + 예전 긴 기억 다수결(vote) 판정"""
     def setUp(self):
+        reg_mod.JUDGE_MODE = "vote"
         self.r = ObjectRegistry()
+
+    def tearDown(self):
+        reg_mod.JUDGE_MODE = "hybrid"
 
     def test_new_ids_and_stable_with_class_flicker(self):
         ids = self.r.update([det("bita500", 200, 0), det("cup", 250, 50)], in_view=look_view)
@@ -197,6 +202,86 @@ class TestRegistry(unittest.TestCase):
         o = self.r.get(0)
         self.assertEqual(o["box"], [1, 2, 3, 4])
         self.assertTrue(o["reachable"])
+
+    # ---- 12/5 오판 굳음 수정 ----
+    def test_one_bita_flicker_does_not_make_cup_a_bottle(self):
+        # 컵이 한 번 bita500 으로 깜빡여도 병 규칙(불량 OR)이 걸리지 않음 -> defective 한 표에 안 뒤집힘
+        for _ in range(3):
+            self.r.update([det("cup", 230, 40, 0.9)], in_view=look_view)
+        self.r.update([det("bita500", 231, 40, 0.6)], in_view=look_view)
+        self.r.update([det("defective", 230, 41, 0.95)], in_view=look_view)
+        self.assertEqual(self.r.get(0)["cls"], "cup")
+
+    def test_tie_keeps_previous_class(self):
+        # cup 3표 뒤 defective 3표(점수는 더 높음) -> 동수면 지금까지 판정(cup) 유지
+        for _ in range(3):
+            self.r.update([det("cup", 230, 40, 0.8)], in_view=look_view)
+        self.assertEqual(self.r.get(0)["cls"], "cup")
+        for _ in range(3):
+            self.r.update([det("defective", 230, 40, 0.95)], in_view=look_view)
+        self.assertEqual(self.r.get(0)["cls"], "cup")
+        self.r.update([det("defective", 230, 40, 0.95)], in_view=look_view)   # 과반이 되면 바뀜
+        self.assertEqual(self.r.get(0)["cls"], "defective")
+
+
+class TestHybrid(unittest.TestCase):
+    """(12/5 저녁) 이번 관측 우선, 애매할 때만 기록"""
+    def setUp(self):
+        reg_mod.JUDGE_MODE = "hybrid"
+        self.r = ObjectRegistry()
+
+    def obs(self, *frames):
+        self.r.update_frames([[f] for f in frames], in_view=look_view)
+        return self.r.get(0)
+
+    def test_clear_now_wins_over_history(self):
+        # 컵으로 3번 보다가 큐브로 바꿔 놓음 -> 분명하게 보이면 바로 큐브 (예전 투표는 첫 관측에 cup)
+        for _ in range(3):
+            self.obs(det("cup", 230, 40), det("cup", 230, 40), det("cup", 230, 40))
+        o = self.obs(det("square", 230, 40), det("square", 230, 40), det("square", 230, 40))
+        self.assertEqual((o["cls"], o["decided_by"]), ("square", "now"))
+
+    def test_ambiguous_uses_history(self):
+        # 3장이 갈리면(cup 0.6 / defective 0.6 / cup 0.5 -> 분명하지 않음) 기록(cup)을 따름
+        for _ in range(2):
+            self.obs(det("cup", 230, 40), det("cup", 230, 40), det("cup", 230, 40))
+        o = self.obs(det("defective", 230, 40, 0.65), det("cup", 230, 40, 0.5), det("defective", 230, 40, 0.6))
+        self.assertEqual((o["cls"], o["decided_by"]), ("cup", "history"))
+
+    def test_weak_flicker_does_not_stick(self):
+        # 약한 불량 관측이 이어져도, 다음에 분명히 컵이면 바로 컵 (굳지 않음)
+        self.obs(det("cup", 230, 40), det("cup", 230, 40), det("cup", 230, 40))
+        for _ in range(3):
+            self.obs(det("defective", 230, 40, 0.45), det("defective", 230, 40, 0.45), det("cup", 230, 40, 0.5))
+        o = self.obs(det("cup", 230, 40), det("cup", 230, 40), det("cup", 230, 40))
+        self.assertEqual(o["cls"], "cup")
+
+    def test_bottle_latest_high_wins(self):
+        # 정상 병: 손목 올림 한 번 오판 defective 0.85 -> 불량, 다음 손목 올림 정상이면 바로 정상
+        self.obs(det("bita500", 240, -30), det("bita500", 240, -30), det("bita500", 240, -30))
+        self.r.add_judgement(0, "high", "defective", 0.85)
+        self.assertEqual(self.r.get(0)["cls"], "defective")
+        self.r.add_judgement(0, "high", "bita500", 0.85)
+        self.assertEqual(self.r.get(0)["cls"], "bita500")
+
+    def test_nocap_bottle_stays_defective_by_high(self):
+        # 뚜껑 없는 병: 관측 자세는 bita500 로 분명히 보여도 최근 손목 올림 defective 면 불량 유지
+        self.obs(det("bita500", 265, 40), det("bita500", 265, 40), det("bita500", 265, 40))
+        self.r.add_judgement(0, "high", "defective", 0.92)
+        for _ in range(3):
+            o = self.obs(det("bita500", 265, 40), det("bita500", 265, 40), det("bita500", 265, 40))
+        self.assertEqual((o["cls"], o["decided_by"]), ("defective", "high"))
+
+    def test_weak_high_ignored(self):
+        self.obs(det("bita500", 240, -30), det("bita500", 240, -30), det("bita500", 240, -30))
+        self.r.add_judgement(0, "high", "defective", 0.67)    # 겹친 약한 불량 상자
+        self.assertEqual(self.r.get(0)["cls"], "bita500")
+
+    def test_label_damage_defective_now(self):
+        # 앞줄 라벨 손상 병: 관측 자세에서 분명히 defective -> 손목 올림 bita500 이어도 불량
+        self.obs(det("defective", 180, 0, 0.88), det("defective", 180, 0, 0.88), det("defective", 180, 0, 0.88))
+        self.r.add_judgement(0, "high", "bita500", 0.9)
+        self.assertEqual(self.r.get(0)["cls"], "defective")
 
 
 if __name__ == "__main__":

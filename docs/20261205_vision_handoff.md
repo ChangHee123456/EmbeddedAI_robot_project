@@ -82,8 +82,8 @@
 
 에이전트 재시작 (Jetson에서, 팔은 움직이지 않음):
 ```bash
-pkill -f "jetson_agent.py --port 5001"; sleep 2
-cd ~/work/vla/ctrl && setsid nohup python3 -u jetson_agent.py --port 5001 > /tmp/jetson_agent.log 2>&1 < /dev/null &
+pkill -f "[j]etson_agent.py --port 5001"; sleep 2
+cd ~/work/vla/ctrl && setsid nohup python3 -u jetson_agent.py --port 5001 >> /tmp/jetson_agent.log 2>&1 < /dev/null &
 ```
 
 켜면 바뀌는 곳: 웹 UI 물체 번호, 언어 계획(VLM)의 `object_id`, `laptop_cmd.py` 장면 출력 — **이쪽 코드는 고칠 필요 없음**. 집기 실행(`/execute_step`)은 켜도 그대로(클래스 + 위치로 찾음).

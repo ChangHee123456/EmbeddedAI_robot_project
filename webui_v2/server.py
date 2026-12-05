@@ -55,6 +55,7 @@ STATE = {
     "jetson_url": DEFAULT_JETSON_URL,           # 카메라 스트림 (:5000)
     "agent_port": 5001,                         # jetson_agent.py 제어 포트 (:5001)
     "dry_run": False,                           # 기본 = 실제 실행 (사용자 결정 12/4)
+    "auto_run": True,                           # AI 계획이 나오면 [실행] 안 눌러도 바로 실행 (사용자 결정 12/5, 설정에서 끔)
     "estop": False,
     "provider": None,                           # None=auto (Gemini -> Ollama -> Local)
     "retries": 2,
@@ -68,6 +69,100 @@ STATE = {
     "metrics": [],
 }
 _log_id = 0
+
+# (12/5) 모든 기기가 같은 물체 목록을 보도록 웹 서버가 '마지막 목록' 하나만 보관한다 (A안).
+# 바뀌는 때: [관측 + 검출], 명령 관측, 집기 성공(그 물체 빠짐), [새 판으로 초기화].
+# 브라우저는 /api/status 의 scene_ver 가 바뀌면 /api/scene 으로 다시 받아 그린다 (3초 주기). 페이지 열기는 관측하지 않음.
+# (12/5 2차) 목록의 원본은 Jetson 에이전트(/scene_state). 웹 서버는 기다리는 요청(롱 폴링)으로 바뀌는 즉시 받아 오고,
+# 브라우저에는 SSE(/api/scene_events)로 바로 밀어 준다. 3초 상태 확인(scene_ver)은 알림이 끊겼을 때의 안전망.
+# Jetson 이 옛 버전이거나 연결이 안 되면 웹 서버가 직접 만든 목록(boot="local")을 쓴다.
+SHARED_SCENE = {"boot": None, "ver": 0, "objects": [], "mock": True, "t": None, "by": None, "board": 1, "reset": False,
+                "agent_ok": False}
+_SCENE_SUBS = set()          # SSE 로 연결된 브라우저마다 asyncio.Queue
+
+
+def _scene_key():
+    return f"{SHARED_SCENE['boot']}:{SHARED_SCENE['ver']}"
+
+
+def _shared_scene_payload():
+    return {"key": _scene_key(), "ver": SHARED_SCENE["ver"], "objects": SHARED_SCENE["objects"],
+            "mock": SHARED_SCENE["mock"], "t": SHARED_SCENE["t"], "by": SHARED_SCENE["by"],
+            "board": SHARED_SCENE["board"], "reset": SHARED_SCENE["reset"], "agent_ok": SHARED_SCENE["agent_ok"]}
+
+
+def _broadcast_scene():
+    data = json.dumps(_shared_scene_payload(), ensure_ascii=False)
+    for q in list(_SCENE_SUBS):
+        try:
+            q.put_nowait(data)
+        except Exception:
+            pass
+
+
+def _publish_scene(ui_objects, mock, by, reset=False):
+    """(대체 경로) 웹 서버가 직접 만든 목록으로 갱신. Jetson 목록을 못 받을 때만 쓴다. ui_objects = _to_ui_scene() 결과."""
+    if SHARED_SCENE["boot"] != "local":
+        SHARED_SCENE.update(boot="local", ver=0)
+    if reset:
+        SHARED_SCENE["board"] += 1
+    SHARED_SCENE.update(ver=SHARED_SCENE["ver"] + 1, objects=list(ui_objects), mock=bool(mock),
+                        t=dt.datetime.now().strftime("%H:%M:%S"), by=by, reset=bool(reset))
+    _broadcast_scene()
+
+
+def _apply_agent_scene(d):
+    """Jetson /scene_state 응답 반영. 바뀌었으면 True."""
+    changed = (d.get("boot") != SHARED_SCENE["boot"] or d.get("ver") != SHARED_SCENE["ver"]
+               or not SHARED_SCENE["agent_ok"])
+    SHARED_SCENE["agent_ok"] = True
+    if not changed:
+        return False
+    if d.get("ver", 0) == 0 and SHARED_SCENE["boot"] == "local" and SHARED_SCENE["objects"]:
+        # 막 켜진 에이전트(아직 관측 없음)가 웹 서버가 가진 목록을 빈 목록으로 덮지 않게. 부팅값은 받아 둬야 다음에 기다림
+        SHARED_SCENE.update(boot=d.get("boot"), ver=0)
+        return False
+    SHARED_SCENE.update(boot=d.get("boot"), ver=d.get("ver", 0), objects=_to_ui_scene(d.get("objects") or []),
+                        mock=False, t=d.get("t"), by=d.get("by") or ("아직 관측 없음" if not d.get("ver") else None),
+                        board=d.get("board", 1), reset=bool(d.get("reset")))
+    _broadcast_scene()
+    return True
+
+
+async def _sync_scene(wait=0.0):
+    """Jetson 목록을 받아 반영. wait>0 이면 바뀔 때까지 기다림(롱 폴링). 성공=True, 연결 실패·옛 버전=False."""
+    boot = SHARED_SCENE["boot"] or ""
+    q = f"after={SHARED_SCENE['ver'] if wait > 0 else -1}&boot={boot}&wait={wait}"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, read=wait + 10.0)) as client:
+            r = await client.get(f"{agent_base_url()}/scene_state?{q}")
+        if r.status_code != 200:
+            return False
+        _apply_agent_scene(r.json())
+        return True
+    except Exception:
+        if SHARED_SCENE["agent_ok"]:
+            SHARED_SCENE["agent_ok"] = False
+            _broadcast_scene()
+        return False
+
+
+async def _scene_watch():
+    """서버가 켜져 있는 동안 Jetson 목록 변화를 기다린다. 실패하면 2초 쉬고 다시 (연속 재시도 방지)."""
+    while True:
+        t0 = time.monotonic()
+        ok = await _sync_scene(wait=20.0)
+        if not ok:
+            await asyncio.sleep(2.0)
+        elif time.monotonic() - t0 < 0.2:
+            await asyncio.sleep(0.2)   # 안전장치: 기다리지 않고 바로 돌아오는 일이 반복돼도 초당 5번을 넘지 않게
+
+
+@app.on_event("startup")
+async def _start_scene_watch():
+    asyncio.create_task(_scene_watch())
+
+
 SETTINGS_FILE = ROOT / "settings.json"
 BOX_KO = {"left": "왼쪽", "right": "오른쪽"}
 
@@ -85,6 +180,8 @@ def load_settings():
         s = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
         if s.get("jetson_url"):
             STATE["jetson_url"] = s["jetson_url"].rstrip("/")
+        if "auto_run" in s:
+            STATE["auto_run"] = bool(s["auto_run"])
     except Exception:
         pass
     # .env 의 JETSON_URL (예: http://IP:5001) 이 있고 settings.json 이 없으면 자동 반영
@@ -103,7 +200,7 @@ def load_settings():
 
 def save_settings():
     SETTINGS_FILE.write_text(
-        json.dumps({"jetson_url": STATE["jetson_url"]}, ensure_ascii=False),
+        json.dumps({"jetson_url": STATE["jetson_url"], "auto_run": STATE["auto_run"]}, ensure_ascii=False),
         encoding="utf-8",
     )
 
@@ -126,13 +223,53 @@ def log(msg, level="info", src="system"):
     return item
 
 
+# (12/5) 불량 종류 표시: Jetson 목록에는 '불량'과 모양만 있고 종류(뚜껑 없음·라벨 없음 등)가 없다.
+# 종류는 AI 명령 때 검사기(VLM)가 확대 사진을 보고 판정한 것만 번호별로 기억해 이름 뒤에 붙인다 (추측으로 안 붙임).
+# 새 판으로 초기화하면 비운다.
+DEFECT_SEEN = {}   # 번호 -> {"kind": "뚜껑 없음", "shape": "bita500"}
+
+
+def _defect_kind_text(cond):
+    """'불량(뚜껑 없음, 라벨 손상)' -> '뚜껑 없음, 라벨 손상'."""
+    cond = (cond or "").strip()
+    if cond.startswith("불량(") and cond.endswith(")"):
+        return cond[3:-1]
+    return "" if cond in ("", "정상품", "불량") else cond
+
+
+def _remember_defect_kinds(objs):
+    for o in objs or []:
+        if not o.get("inspected") or o.get("id") is None:
+            continue
+        if o.get("defect"):
+            kind = _defect_kind_text(o.get("condition_ko"))
+            if kind:
+                DEFECT_SEEN[o["id"]] = {"kind": kind, "shape": o.get("real_cls") or o.get("shape")}
+        else:
+            DEFECT_SEEN.pop(o["id"], None)
+
+
+def _ui_name(o):
+    """화면 이름. 불량품은 '모양 (불량: 종류)' 또는 종류를 모르면 '모양 (불량)'."""
+    ko = o.get("label_ko") or o.get("cls") or "?"
+    cond = o.get("condition_ko")
+    if cond and cond != "정상품":
+        kind = _defect_kind_text(cond)
+        return f"{ko} (불량: {kind})" if kind else f"{ko} (불량)"
+    if o.get("cls") != "defective":
+        return ko
+    seen = DEFECT_SEEN.get(o.get("id"))
+    shape = o.get("real_cls") or o.get("shape")
+    if seen and (not seen["shape"] or not shape or seen["shape"] == shape):   # 번호가 다른 물체로 바뀐 경우는 안 붙임
+        return f"{ko} (불량: {seen['kind']})"
+    return ko if ko == "불량품" else f"{ko} (불량)"   # 모양을 모르면 그냥 '불량품'
+
+
 def _to_ui_scene(objects):
     """vlm_control_v3 물체 dict 목록을 webui app.js 표시 형식으로 변환한다."""
     ui_list = []
     for o in objects:
-        ko = o.get("label_ko") or o.get("cls") or "?"
-        if o.get("condition_ko") and o.get("condition_ko") != "정상품":
-            ko = f"{ko} ({o['condition_ko']})"
+        ko = _ui_name(o)
         ui_list.append({
             "id": o["id"],
             "name": o.get("cls", "unknown"),
@@ -184,6 +321,17 @@ async def fetch_live_scene(move_look=False, include_image=False, include_crops=F
 
 
 # ---------------- 페이지 / 상태 ----------------
+@app.middleware("http")
+async def _no_stale_ui(request: Request, call_next):
+    """(12/5) 화면 파일(html·css·js)은 매번 바뀌었는지 서버에 확인하게 한다 (예전 css 캐시로 배치가 깨지는 문제).
+    바뀌지 않았으면 304 로 끝나므로 다시 받는 양은 거의 없다."""
+    resp = await call_next(request)
+    p = request.url.path
+    if p == "/" or p.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
@@ -219,9 +367,12 @@ async def status():
         "llm": True,  # Gemini + Ollama + 0.01초 로컬 규칙 폴백 상시 준비됨
         "servo": servo_ok,
         "dry_run": STATE["dry_run"],
+        "auto_run": STATE["auto_run"],
         "estop": STATE["estop"],
         "mock": not agent_ok,
         "jetson_url": STATE["jetson_url"],
+        "busy": STATE["busy"],       # (12/5) "실행"/"관측"/None -> 브라우저가 이 동안 음성 듣기를 멈춤
+        "scene_ver": _scene_key(),   # (12/5) 공유 물체 목록 번호 -> 바뀌면 브라우저가 /api/scene 다시 받음 (SSE 안전망)
     }
 
 
@@ -233,6 +384,7 @@ def get_settings():
         "default_jetson_url": DEFAULT_JETSON_URL,
         "api_keys": {p: _mask_key(os.environ.get(v, "")) for p, v in API_KEY_ENV.items()},
         "dry_run": STATE["dry_run"],
+        "auto_run": STATE["auto_run"],
         "llm_backend": f"vlm_control_v3 ({prov})",
         "stt_backend": "브라우저 음성 인식 / 녹음 업로드",
     }
@@ -250,7 +402,12 @@ async def set_settings(req: Request):
         STATE["jetson_url"] = url
         save_settings()
         log(f"Jetson 주소 변경: {url} (제어 에이전트: {agent_base_url()})", src="settings")
-    return {"jetson_url": STATE["jetson_url"]}
+    if "auto_run" in body:
+        STATE["auto_run"] = bool(body["auto_run"])
+        save_settings()
+        log("AI 명령 실행 방식: " + ("자동 (계획이 나오면 바로 실행)" if STATE["auto_run"] else "수동 ([실행]을 눌러야 실행)"),
+            level="warn" if STATE["auto_run"] else "info", src="settings")
+    return {"jetson_url": STATE["jetson_url"], "auto_run": STATE["auto_run"]}
 
 
 # ---------------- API 키 (12/5) ----------------
@@ -572,14 +729,39 @@ def get_log(since: int = 0):
 
 @app.get("/api/scene")
 async def scene():
-    # 페이지 열기·장면 메뉴용: 팔을 움직이지 않는 관측. 실물 실행 중이면 Jetson 에 묻지 않고 직전 목록을 준다.
-    if STATE["busy"]:
-        return {"mock": STATE["last_mock"], "objects": _to_ui_scene(STATE["last_objects"]), "busy": True}
-    try:
-        objs, _, is_mock = await fetch_live_scene(quiet=True)
-    except SceneError as e:
-        return JSONResponse({"error": str(e)}, status_code=503)
-    return {"mock": is_mock, "objects": _to_ui_scene(objs)}
+    # (12/5) 모든 기기 공용 목록. Jetson 에 새로 관측시키지 않고 Jetson 이 가진 마지막 목록을 준다.
+    if SHARED_SCENE["boot"] is None and not STATE["busy"]:
+        if not await _sync_scene():
+            try:   # Jetson 이 옛 버전(/scene_state 없음)이거나 연결 안 됨 -> 예전처럼 (연결 안 되면 가상 장면)
+                objs, _, is_mock = await fetch_live_scene(quiet=True)
+                if SHARED_SCENE["boot"] is None:
+                    _publish_scene(_to_ui_scene(objs), is_mock, "가상 장면" if is_mock else "처음 열기")
+            except SceneError as e:
+                return JSONResponse({"error": str(e)}, status_code=503)
+    return _shared_scene_payload()
+
+
+@app.get("/api/scene_events")
+async def scene_events(request: Request):
+    """(12/5) SSE: 목록이 바뀔 때마다 브라우저에 바로 보낸다. 15초마다 빈 신호로 연결 유지. 끊기면 브라우저가 알아서 다시 연결."""
+    q = asyncio.Queue(maxsize=20)
+    _SCENE_SUBS.add(q)
+
+    async def gen():
+        try:
+            yield "data: " + json.dumps(_shared_scene_payload(), ensure_ascii=False) + "\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    data = await asyncio.wait_for(q.get(), timeout=15.0)
+                    yield "data: " + data + "\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keep-alive\n\n"
+        finally:
+            _SCENE_SUBS.discard(q)
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/metrics")
@@ -636,6 +818,9 @@ async def chat(req: Request):
         if status_val == "ok":
             log(f"검증 통과: {len(plan.get('steps', []))}단계", level="ok", src="validator")
 
+    if not is_mock:
+        _remember_defect_kinds(objs)
+
     # 이 계획을 세울 때의 물체 목록을 번호와 함께 보관 -> 실행은 이 목록으로 (그 사이 장면이 새로 고쳐져도 번호가 안 바뀜)
     STATE["plan_seq"] += 1
     plan = dict(plan, scene_id=STATE["plan_seq"])
@@ -643,6 +828,8 @@ async def chat(req: Request):
     for k in [k for k in STATE["plan_scenes"] if k <= STATE["plan_seq"] - 20]:
         del STATE["plan_scenes"][k]
 
+    if is_mock or not await _sync_scene():
+        _publish_scene(_to_ui_scene(objs), is_mock, "명령 관측")
     STATE["metrics"].append({
         "t": dt.datetime.now().strftime("%H:%M:%S"),
         "command": text,
@@ -761,6 +948,11 @@ async def _execute_real(steps, by_id, max_attempts, time_limit_s, t_start):
                 if res.get("ok"):
                     log(f"[{i}/{len(steps)}] 확인 완료: {res.get('note')}", level="ok", src="robot")
                     step_ok = True
+                    if not await _sync_scene():   # (12/5) Jetson 목록을 못 받으면 웹이 직접 옮긴 물체를 뺀다
+                        gone = res.get("matched_id", o.get("id"))
+                        left = [u for u in SHARED_SCENE["objects"] if u.get("id") != gone]
+                        if len(left) != len(SHARED_SCENE["objects"]):
+                            _publish_scene(left, SHARED_SCENE["mock"], f"집기 성공 #{gone}")
                     cond = f"({o['condition_ko']})" if o.get("condition_ko") else ""
                     completed.append(f"{ko}{cond} -> {BOX_KO.get(box, box)} 박스")
                     break
@@ -844,7 +1036,9 @@ async def _control_scan():
     ui = _to_ui_scene(objs)
     desc = ", ".join(f"#{o['id']} {o['ko']}" for o in ui) or "없음"
     log(f"관측 + 검출 완료: {len(ui)}개 ({desc})", level="ok", src="control")
-    return {"ok": True, "scene": {"mock": False, "objects": ui}}
+    if not await _sync_scene():
+        _publish_scene(ui, False, "관측 + 검출")
+    return {"ok": True, "scene": _shared_scene_payload()}
 
 
 async def _control_reset():
@@ -860,14 +1054,17 @@ async def _control_reset():
         return JSONResponse({"error": f"Jetson 제어 에이전트 초기화 실패: {e}"}, status_code=503)
     STATE["pending_cmd"] = None
     STATE["plan_scenes"].clear()
+    DEFECT_SEEN.clear()
     STATE["last_objects"] = []          # (12/5) 예전 검출 목록이 화면에 남아 초기화가 안 된 것처럼 보이지 않게
     if "id_cleared" in data:            # (12/5) 비운 번호 개수 (새 에이전트만 알려 줌)
         id_txt = f"ID {data['id_cleared']}개 비움" + ("" if data.get("id_registry") else " (고정 번호 기능 꺼짐)")
     else:
         id_txt = "ID 목록 비움"
     log(f"새 판 시작: {id_txt}, 박스 개수 {data.get('slot_counts')}·되묻기·계획 기록 초기화", level="ok", src="control")
+    if not await _sync_scene():
+        _publish_scene([], False, "새 판으로 초기화", reset=True)
     return {"ok": True, "slot_counts": data.get("slot_counts"), "id_cleared": data.get("id_cleared"),
-            "scene": {"mock": False, "objects": [], "reset": True}}
+            "scene": _shared_scene_payload()}
 
 
 async def _agent_post(path, payload, label):

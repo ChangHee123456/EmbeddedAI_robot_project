@@ -1,0 +1,58 @@
+{
+ "v4.2": {
+  "test89": {
+   "mAP50": 0.9849,
+   "mAP50-95": 0.9376
+  },
+  "test_look": {
+   "mAP50": 0.8282,
+   "mAP50-95": 0.6554
+  },
+  "look_bottles": {
+   "bita500->bita500": 2,
+   "bita500->defective": 3,
+   "defective->defective": 10,
+   "defective->miss": 3
+  },
+  "look_bottles_wrong": [
+   "look_TEST_008: bita500->defective",
+   "look_TEST_008: defective->miss",
+   "look_TEST_011: bita500->defective",
+   "look_TEST_012: bita500->defective",
+   "look_TEST_013: defective->miss",
+   "look_TEST_014: defective->miss"
+  ],
+  "nocap_bottles": {
+   "defective->bita500": 1,
+   "defective->defective": 12
+  },
+  "nocap_bottles_wrong": [
+   "train3b_fxv_vita_a_nocap_005: defective->bita500"
+  ]
+ },
+ "v4.3": {
+  "test89": {
+   "mAP50": 0.9903,
+   "mAP50-95": 0.9317
+  },
+  "test_look": {
+   "mAP50": 0.9428,
+   "mAP50-95": 0.8052
+  },
+  "look_bottles": {
+   "bita500->bita500": 5,
+   "defective->defective": 10,
+   "defective->eraser": 1,
+   "defective->miss": 2
+  },
+  "look_bottles_wrong": [
+   "look_TEST_013: defective->miss",
+   "look_TEST_014: defective->eraser",
+   "look_TEST_014: defective->miss"
+  ],
+  "nocap_bottles": {
+   "defective->defective": 13
+  },
+  "nocap_bottles_wrong": []
+ }
+}
