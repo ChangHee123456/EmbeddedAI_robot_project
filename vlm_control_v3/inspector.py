@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from domain_config import LABEL_KO
+from domain_config import LABEL_KO, NORMAL_ONLY_CLS
 from gemini_client import ask_vlm
 
 REF_DIR = os.path.join(HERE, "ref_normal")
@@ -111,7 +111,11 @@ INSPECT_SYSTEM_PROMPT = """너는 DOFBOT 로봇 셀의 품질 외관 검사원(V
 - "square" (원목 큐브): 정상품은 깨끗한 원목색(베이지/연갈색 나무색) 큐브이다.
   * 큐브가 빨간색(붉은색)이거나 표면에 얼룩·착색·오염이 있으면 -> real_cls="square", defect=true, defect_kinds에 "stain" 포함
   * 모서리가 깨지거나 찌그러졌으면 -> "dent" 포함
-- "AA" (건전지), "eraser" (파란 지우개): 외형 파손/찌그러짐("dent"), 라벨 벗겨짐("no_label"/"label_damage"), 심한 오염("stain") 여부 확인.
+- "AA" (건전지), "eraser" (지우개): 경진대회에는 정상품만 있다. 항상 defect=false, defect_kinds=["none"].
+  (지우개 종이 껍데기 접힘·그림자·글씨는 불량이 아니다)
+
+[경진대회 불량품은 이 4가지뿐]
+불량 비타500(뚜껑 없음/라벨 없음/라벨 손상), 찌그러진 종이컵, 찌그러진 탁구공, 빨간 큐브. 그 밖의 물체는 정상품이다.
 
 [판정 규칙]
 1. 반드시 reason 필드에 (뚜껑 유무 -> 라벨 유무/상태 -> 외형 찌그러짐 -> 표면 상태) 순서로 눈으로 확인한 사실을 먼저 적고 결론을 내린다.
@@ -174,9 +178,24 @@ def _format_condition_ko(defect, kinds):
     return "불량(%s)" % (", ".join(names) if names else "기타")
 
 
+def _mark_normal_by_rule(o):
+    """경진대회 규칙상 정상품만 있는 물체: 사진 검사 없이 정상품으로 채운다."""
+    o["real_cls"] = o.get("cls")
+    o["label_ko"] = LABEL_KO.get(o.get("cls"), o.get("label_ko", o.get("cls")))
+    o["defect"] = False
+    o["defect_kinds"] = ["none"]
+    o["condition_ko"] = "정상품"
+    o["inspect_reason"] = "경진대회 규칙: %s는 정상품만 있음 (사진 검사 생략)" % o["label_ko"]
+    o["inspected"] = True
+
+
 def inspect_scene_objects(objects, provider=None, model=None):
-    """장면 내 물체들의 확대 사진(crop_b64)을 한 번에 검사해 각 물체 dict에 세부 상태 정보를 채운다."""
-    targets = [o for o in objects if o.get("crop_b64")]
+    """장면 내 물체들의 확대 사진(crop_b64)을 한 번에 검사해 각 물체 dict에 세부 상태 정보를 채운다.
+    (12/5) 정상품만 있는 클래스(NORMAL_ONLY_CLS: 건전지·지우개·원목 큐브)는 사진 검사 없이 바로 정상품."""
+    for o in objects:
+        if o.get("cls") in NORMAL_ONLY_CLS:
+            _mark_normal_by_rule(o)
+    targets = [o for o in objects if o.get("crop_b64") and o.get("cls") not in NORMAL_ONLY_CLS]
     if not targets:
         return objects, None
 
@@ -216,6 +235,9 @@ def inspect_scene_objects(objects, provider=None, model=None):
         elif not kinds or kinds == ["none"]:
             kinds = ["dent"]
         real_cls = res.get("real_cls")
+        if real_cls in NORMAL_ONLY_CLS and o.get("cls") != "defective":
+            # VLM 이 정상품만 있는 물체(지우개 등)라고 보면서 불량이라 한 경우 -> 규칙대로 정상품
+            defect, kinds = False, ["none"]
         if real_cls in REAL_CLS_ENUM:
             o["real_cls"] = real_cls
             o["label_ko"] = LABEL_KO.get(real_cls, o.get("label_ko", real_cls))

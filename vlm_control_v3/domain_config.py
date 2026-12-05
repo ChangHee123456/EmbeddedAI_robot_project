@@ -72,6 +72,11 @@ BOX_MAP = {
 
 LABEL_KO = {cls_name: info["ko"] for cls_name, info in OBJECT_MAP.items()}
 
+# 4. 경진대회 규칙: 불량품은 불량 비타500(뚜껑·라벨) / 찌그러진 종이컵 / 찌그러진 탁구공 / 빨간 큐브(YOLO 'defective') 4가지뿐.
+#    아래 클래스로 검출된 물체는 정상품만 있으므로 사진 검사(VLM) 없이 바로 정상품으로 본다 (12/5, 지우개를 불량으로 오판한 사례).
+#    빨간 큐브는 YOLO 가 'defective' 로 잡으므로 'square'(원목 큐브)는 정상품.
+NORMAL_ONLY_CLS = ("AA", "eraser", "square")
+
 
 def format_vocab_for_prompt():
     """system_prompt 뒤에 자동으로 덧붙일 경진대회 공식 어휘 사전 텍스트를 생성한다."""

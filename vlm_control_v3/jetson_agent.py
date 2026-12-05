@@ -39,6 +39,11 @@ DROP_ZONES = {
 SLOT_COUNTS = {"left": 0, "right": 0}
 MAX_MATCH_DIST_MM = 260.0   # R6-1 복구 시험 대응: 심판이 다른 칸(P1~P6)으로 물체를 옮겨도 매트 전체에서 다시 찾음
 MIN_OBS_SCORE = 0.40
+MIN_OBS_SCORE_CLS = {"eraser": 0.40}
+
+
+def _obs_ok(o):
+    return o.get("score", 0.0) >= MIN_OBS_SCORE_CLS.get(o.get("cls"), MIN_OBS_SCORE)
 TOP_CHECK = True            # 2026-12-03: 위가 잘린 병은 손목을 올려 뚜껑을 보고 판정 (끄려면 False, 또는 /observe?topcheck=0)
 TOP_BOTTLE_ASPECT = 1.3     # 손목 올림 화면 박스가 높이 >= 폭 x 이 값이면 병 (12/3 실측: 병 480x173, 480x226)
 TOP_MATCH_PX = 140.0       # 두 화면에서 같은 병으로 보는 박스 좌우 중심 차이 (sort_l2.verify_clipped_class 와 같은 값)
@@ -64,10 +69,15 @@ ID_REGISTRY = True
 #          /execute_step 은 요청의 id 로 재관측 목록에서 같은 번호 물체를 찾는다 (못 찾으면 예전 방식: 클래스 + 위치)
 #   False: 번호만 고정, 판정(cls·OR·판정 기억 _JUDGED)과 집기 찾기는 예전 방식
 ID_JUDGE = True
+# (12/5 저녁) 판정 방식 (ID_JUDGE=True 일 때). "hybrid" = 이번 관측(3프레임 점수 투표)이 분명하면 그대로, 애매하면 최근 관측 5번 기록,
+#   병 뚜껑은 가장 최근 손목 올림(0.8 이상)과 OR. "vote" = 예전 긴 기억 다수결(최근 10표). 검토: docs/20261205_id_judge_review.md
+ID_JUDGE_MODE = "hybrid"
+JUDGE_LOG = True            # (12/5 저녁) 관측마다 번호별 판정을 logs/judge_YYYYMMDD.jsonl 에 남김 (방식 비교·기준값 조정용)
 ID_TEMP_BASE = 100          # 좌표가 없는 물체(위아래 모두 잘림 등)에 주는 임시 번호 시작값 (출석부 번호와 겹치지 않게)
 try:
     import object_registry
     _REG = object_registry.ObjectRegistry()
+    object_registry.JUDGE_MODE = ID_JUDGE_MODE
 except Exception as _e:     # 모듈이 없거나 오류면 예전 번호 방식
     print("[ID] object_registry 불러오기 실패 -> 예전 번호 방식:", _e)
     _REG = None
@@ -91,8 +101,9 @@ def _check_reachability(o):
     """sort_l2.plan() 과 동일한 기준으로 파지 가능 여부를 판정한다."""
     if o.get("skip") or o.get("x") is None or o.get("y") is None:
         return False, o.get("skip") or "좌표 계산 불가(화면 잘림)"
-    if o["score"] < sort_l2.MIN_SCORE:
-        return False, "신뢰도 낮음(%.2f < %.2f)" % (o["score"], sort_l2.MIN_SCORE)
+    min_sc = getattr(sort_l2, "MIN_SCORE_CLS", {}).get(o["cls"], sort_l2.MIN_SCORE)
+    if o["score"] < min_sc:
+        return False, "신뢰도 낮음(%.2f < %.2f)" % (o["score"], min_sc)
     if o["x"] > sort_l2.MAX_X:
         return False, "너무 멂(x=%.0fmm > %.0fmm)" % (o["x"], sort_l2.MAX_X)
     z, _, _ = sort_l2.grasp_of(o)
@@ -183,13 +194,13 @@ def _side_scan(raw, sides=("L", "R")):
                 imgs[deg] = img
         finally:
             arm.move_pose_checked(arm.LOOK)
-        side_raw = [o for o in side_raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+        side_raw = [o for o in side_raw if _obs_ok(o)]
         side_raw = _dedupe_overlapping_objects(side_raw, iou_thres=0.45)
         side_new = [_rot_obj(o, deg - math.copysign(SIDE_ROT_CORR, deg)) for o in side_raw
                     if o.get("x") is not None and not inner(o["box"])]
         if side_frames is not None:   # (12/5 ID) 같은 기준으로 거르고 돌린 프레임별 결과 -> _assign_ids 의 2프레임 확인
             _SIDE_FRAMES[side] = [[_rot_obj(o, deg - math.copysign(SIDE_ROT_CORR, deg)) for o in
-                                   _dedupe_overlapping_objects([dict(o) for o in f if o.get("score", 0.0) >= MIN_OBS_SCORE],
+                                   _dedupe_overlapping_objects([dict(o) for o in f if _obs_ok(o)],
                                                                iou_thres=0.45)
                                    if o.get("x") is not None and not inner(o["box"])] for f in side_frames]
         edge = [o for o in raw if not o.get("view_deg") and o.get("box") and on_edge(o["box"])]
@@ -205,6 +216,9 @@ def _side_scan(raw, sides=("L", "R")):
             else:
                 s = same[0]
             replaced.append(s)
+            s["side_replaced"] = True   # (12/5 ID) 관측 화면 끝 물체를 대신함 -> 관측 화면 안쪽이어도 옆 시선 표를 받음
+            if e.get("box"):
+                s["look_box"] = list(e["box"])   # (12/5 저녁) 관측 화면에서의 상자 (스트리밍 화면 번호 표시용)
             raw.remove(e)
             raw.append(s)
             print("[옆시선 %s] 관측 화면 끝 %s (%s, %s) -> 옆 시선 (%.0f, %.0f)" % (side, e["cls"], e.get("x"), e.get("y"), s["x"], s["y"]))
@@ -310,6 +324,12 @@ def _top_check_view(targets, deg):
         tall_high = (hb[3] - hb[1]) >= TOP_BOTTLE_ASPECT * max(1.0, hb[2] - hb[0])
         # 손목 올림 화면에선 병 전체가 세로로 길게 보인다 -> 관측 자세 색 규칙이 공(주황 라벨)으로 잘못 본 뒷줄 병도 바로잡는다
         was_bottle = old == "bita500" or o.get("shape") == "bita500" or tall_high
+        if not (best["cls"] == "bita500" or was_bottle):
+            # (12/5) 병이라는 근거가 없음 (예: 위가 잘린 종이컵이 한 프레임 defective 로 보여 손목 올림이 돌았음).
+            # 손목 올림은 병 뚜껑 확인용이므로 이 결과로 판정을 바꾸지도, 번호 기록에 넣지도 않는다.
+            print("[뚜껑확인] %s (%.0f, %.0f) 손목올림 %s %.2f 이지만 병 근거 없음 -> 관측 판정 유지, 기록 안 함"
+                  % (old, o["x"], o["y"], best["cls"], best["score"]))
+            continue
         if TOP_COMBINE == "or" and old == "defective" and best["cls"] != "defective":
             o["top_note"] = "관측 defective %.2f 유지 (손목올림 %s %.2f)" % (o["score"], best["cls"], best["score"])
         else:
@@ -385,11 +405,27 @@ def _assign_ids(raw, look_frames):
     old_way = (list(range(n)), [True] * n)
     if not ID_REGISTRY or _REG is None:
         return old_way
+    if look_frames is not None and not _at_look():
+        # (12/5 저녁) 팔이 관측 자세가 아님 -> 바닥 좌표가 틀릴 수 있어 출석부를 바꾸지 않는다 (표·새 번호 없음).
+        # 가까운 기존 번호만 붙이고, 없으면 임시 번호.
+        try:
+            ids, tmp, used = [], ID_TEMP_BASE, set()
+            for o in raw:
+                oid = _REG.find_near(o["x"], o["y"]) if o.get("x") is not None else None
+                if oid is None or oid in used:
+                    oid, tmp = tmp, tmp + 1
+                used.add(oid)
+                ids.append(oid)
+            print("[ID] 관측 자세가 아님 -> 번호 기록 안 바꿈 (가까운 번호만 붙임)")
+            return ids, [True] * n
+        except Exception as e:
+            print("[ID] 번호 매기기 오류 -> 예전 방식:", e)
+            return old_way
     try:
         ids, keep = [None] * n, [True] * n
         frames = look_frames or [[o for o in raw if not o.get("view_deg")]]
         # 제어와 같은 겹침 합치기를 프레임마다 (같은 물체의 bita500·defective 겹친 상자가 번호 2개로 갈라지지 않게)
-        frames = [_dedupe_overlapping_objects([dict(o) for o in f if o.get("score", 0.0) >= MIN_OBS_SCORE], iou_thres=0.45)
+        frames = [_dedupe_overlapping_objects([dict(o) for o in f if _obs_ok(o)], iou_thres=0.45)
                   for f in frames]
         # 잡음 지우기·check 는 이번 관측이 관측 자세에서 찍은 것일 때만 (다른 자세면 시야를 모름)
         look_view = _make_in_view(0.0) if (look_frames is not None and _at_look()) else None
@@ -408,12 +444,31 @@ def _assign_ids(raw, look_frames):
             else:
                 keep[i] = False
                 print("[ID] 관측 자세 %s (%.0f, %.0f) 한 프레임에만 보임 -> 오검출로 보고 뺌" % (o["cls"], o["x"], o["y"]))
+        # (12/5) 옆 시선은 관측 화면 밖·끝에 걸린 물체용. 관측 화면 안쪽(끝 ID_VIEW_MARGIN_PX 제외)은 관측 자세 결과만 쓴다.
+        # - 정면에서 잘 보이는 컵에 비스듬히 찍힌 옆 시선 defective 표가 쌓여 불량으로 뒤집히던 문제
+        # - 회전 오차로 정면 물체와 25mm 넘게 어긋난 옆 시선 결과가 '새 물체'(유령)로 목록에 들어가던 문제
+        # 단, 관측 화면 끝 물체를 대신한 옆 시선 결과(side_replaced) 자리는 받는다.
+        look_in = _make_in_view(0.0)
+        rep_pts = [(o["x"], o["y"]) for o in raw if o.get("side_replaced") and o.get("x") is not None]
+
+        def side_ok(d):
+            if look_in is None or d.get("x") is None:
+                return True
+            if any(math.hypot(d["x"] - px_, d["y"] - py_) <= _REG.match_mm for px_, py_ in rep_pts):
+                return True
+            return not look_in(d["x"], d["y"])
         for key in ("L", "R"):
             idx = [i for i, o in enumerate(raw) if o.get("view_deg") and (o["view_deg"] > 0) == (key == "L")
                    and o.get("x") is not None]
+            for i in [i for i in idx if not side_ok(raw[i])]:
+                keep[i] = False
+                print("[ID] 옆 시선 %s %s (%.0f, %.0f) 관측 화면 안쪽 -> 관측 자세 결과를 쓰고 이것은 뺌"
+                      % (key, raw[i]["cls"], raw[i]["x"], raw[i]["y"]))
+            idx = [i for i in idx if keep[i]]
             frames_s = _SIDE_FRAMES.get(key) or ([[raw[i] for i in idx]] if idx else None)
             if frames_s is None:
                 continue
+            frames_s = [[d for d in f if side_ok(d)] for f in frames_s]
             side_view = None
             if key in _SIDE_FRAMES:   # 이번에 옆 시선을 실제로 봤을 때만
                 d = SIDE_DEG if key == "L" else -SIDE_DEG
@@ -444,6 +499,72 @@ def _assign_ids(raw, look_frames):
     except Exception as e:
         print("[ID] 번호 매기기 오류 -> 예전 방식:", e)
         return old_way
+
+
+# (12/5) 웹이 즉시 따라오도록 '마지막 물체 목록'을 에이전트가 보관하고, 바뀌면 /scene_state 로 기다리던 요청에 바로 응답.
+# 팔 잠금(_ARM_LOCK)과 무관한 별도 잠금 -> 기다리는 요청이 팔 동작을 막지 않음.
+_SCENE_COND = threading.Condition()
+_SCENE = {"boot": "%d" % int(time.time()), "ver": 0, "board": 1, "t": None, "by": None, "reset": False, "objects": []}
+_SCENE_SKIP_KEYS = ("crop_b64", "image_b64")
+
+
+def _publish_agent_scene(objects, by, reset=False):
+    """마지막 물체 목록 갱신 + 기다리는 요청 깨우기. 실패해도 관측·집기에 영향 없게 예외를 삼킨다."""
+    try:
+        light = [dict((k, v) for k, v in o.items() if k not in _SCENE_SKIP_KEYS) for o in objects]
+        with _SCENE_COND:
+            if reset:
+                _SCENE["board"] += 1
+            _SCENE.update(ver=_SCENE["ver"] + 1, objects=light, by=by, reset=bool(reset),
+                          t=datetime.datetime.now().strftime("%H:%M:%S"))
+            _SCENE_COND.notify_all()
+    except Exception as e:
+        print("[목록] 갱신 오류 (무시):", e)
+    _publish_stream_ids(objects)
+
+
+STREAM_IDS_FILE = "/dev/shm/yolo_ids.json"   # (12/5 저녁) 스트리밍 화면(yolo_cam_web.py)이 박스에 번호를 붙이는 데 씀
+
+
+def _publish_stream_ids(objects):
+    """관측 화면 상자 -> 번호 목록을 메모리 파일로 내보낸다. 스트리밍 서버가 지금 화면 상자와 많이 겹치면 번호를 붙인다.
+    관측 자세 화면의 상자만 (옆 시선·임시 번호 제외). 실패해도 무시."""
+    if objects and not _at_look():   # 관측 자세가 아닌 화면의 상자는 번호가 틀릴 수 있어 내보내지 않음 (이전 것 유지)
+        return
+    try:
+        boxes = []
+        for o in objects or []:
+            oid = o.get("id")
+            # 옆 시선 결과로 바꾼 화면 끝 물체는 관측 화면에서의 상자(look_box)로. 옆 시선에서만 본 물체는 관측 화면에 없음
+            b = o.get("look_box") or (None if o.get("view_deg") else o.get("box"))
+            if not b or len(b) != 4 or oid is None or oid >= ID_TEMP_BASE:
+                continue
+            boxes.append([int(b[0]), int(b[1]), int(b[2]), int(b[3]), int(oid)])
+        tmp = STREAM_IDS_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"t": time.time(), "boxes": boxes}, f)
+        os.replace(tmp, STREAM_IDS_FILE)
+    except Exception as e:
+        print("[스트리밍 번호] 쓰기 오류 (무시):", e)
+
+
+def _scene_after_execute(fresh_objs, target, ok):
+    """집기 뒤 목록: 직전 목록 + 재관측에서 본 물체(번호 같으면 갱신) - 옮긴 물체. 번호가 고정일 때만 합친다."""
+    if not (ID_REGISTRY and _REG is not None):
+        return [o for o in (fresh_objs or []) if not (ok and target is not None and o is target)]
+    with _SCENE_COND:
+        merged = dict((o.get("id"), dict(o)) for o in _SCENE["objects"])
+    for o in fresh_objs or []:
+        merged[o.get("id")] = o
+    if ok and target is not None:
+        merged.pop(target.get("id"), None)
+    out = []
+    for oid, o in merged.items():
+        if oid is not None and oid < ID_TEMP_BASE and _REG.get(oid) is None and not any(f is o for f in fresh_objs or []):
+            continue   # 기록에서 지워진 번호(옮김·잡음)는 뺀다
+        out.append(o)
+    out.sort(key=lambda o: (o.get("id") is None, o.get("id")))
+    return out
 
 
 _ID_SHAPE = {}               # (12/5) 번호별로 마지막에 불량품으로 보였을 때의 모양 (집는 방법·이름용). 초기화 때 비움
@@ -492,6 +613,36 @@ def _apply_id_judge(item):
     return item
 
 
+def _judge_log(objects, at_look):
+    """(12/5 저녁) 관측 한 번의 번호별 판정을 logs/judge_YYYYMMDD.jsonl 에 한 줄로 남긴다.
+    obs = 이번 관측 판정(예전 방식, 1프레임), cls = 내보낸 최종 판정, now/hist/votes = 번호 기록 (방식 비교용)."""
+    if not JUDGE_LOG:
+        return
+    try:
+        rows = []
+        for o in objects:
+            rec = None
+            oid = o.get("id")
+            if ID_REGISTRY and _REG is not None and oid is not None and oid < ID_TEMP_BASE:
+                rec = _REG.get(oid)
+            rows.append({
+                "id": oid, "cls": o.get("cls"), "obs": o.get("obs_cls", o.get("cls")), "score": round(float(o.get("score", 0.0)), 3),
+                "by": o.get("id_decided_by"), "shape": o.get("real_cls") or o.get("shape"),
+                "x": o.get("x"), "y": o.get("y"), "view": o.get("view_deg", 0), "top": bool(o.get("top_checked")),
+                "high": o.get("high_cls"), "now": rec.get("now") if rec else None, "hist": rec.get("hist") if rec else None,
+                "votes": rec.get("sources") if rec else None,
+            })
+        d = os.path.join(HERE, "logs")
+        if not os.path.isdir(d):
+            os.makedirs(d)
+        line = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "mode": ID_JUDGE_MODE if _id_judge_on() else "off",
+                "at_look": at_look, "objects": rows}
+        with open(os.path.join(d, "judge_%s.jsonl" % datetime.date.today().strftime("%Y%m%d")), "a") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    except Exception as e:
+        print("[판정기록] 쓰기 오류:", e)
+
+
 def observe_scene(move_to_look=False, include_image=True, include_crops=True, top_check=False, side_scan=()):
     """현재 카메라 장면을 관측하여 (objects, image_b64) 를 반환한다.
     side_scan=("L","R") 이면 밑판만 돌린 옆 시선도 본다 (_side_scan).
@@ -506,7 +657,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True, to
         raw = detect_bridge.enrich(best)
     else:
         raw = detect_bridge.enrich(detect_bridge.detect())
-    raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+    raw = [o for o in raw if _obs_ok(o)]
     raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
 
     look_img, high_imgs, side_imgs = None, {}, {}
@@ -537,6 +688,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True, to
         item["reachable"] = ok_reach
         item["unreachable_reason"] = reason
         objects.append(item)
+    _judge_log(objects, _at_look())
 
     image_b64 = None
     if include_image or include_crops:
@@ -614,7 +766,7 @@ def fast_state():
     if _FAST_H[0] is None:
         _FAST_H[0] = detect_bridge.load_H()
     raw = detect_bridge.detect(H=_FAST_H[0], settle=0.0, frames=1)
-    raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+    raw = [o for o in raw if _obs_ok(o)]
     raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
     raw.sort(key=lambda o: o["x"] if o.get("x") is not None else 1e9)
     objects = []
@@ -759,13 +911,23 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
 
     o_eff = dict(o)
     eff_real = real_cls or o.get("real_cls") or o.get("shape")
+    if eff_real:
+        o_eff["real_cls"] = eff_real
+    use_normal_cup = (o["cls"] == "cup") or (
+        o["cls"] == "defective" and eff_real == "cup" and getattr(sort_l2, "DEFECTIVE_CUP_LIKE_NORMAL", False)
+    )
     if o_eff["cls"] == "defective" and eff_real in sort_l2.GRASP:
-        o_eff["cls"] = eff_real
+        if eff_real != "cup" or use_normal_cup:
+            o_eff["cls"] = eff_real
 
     z, grip, rnd = sort_l2.grasp_of(o_eff)
     roll = sort_l2.roll_of(o_eff)
     gx, gy = o["x"], o["y"]
-    cg = sort_l2.cup_grasp(o_eff) if o_eff["cls"] == "cup" else None
+    if use_normal_cup and not o_eff.get("cup") and o_eff.get("box"):
+        g_cup = detect_bridge.cup_geometry(detect_bridge.load_H(), o_eff["box"], detect_bridge.HEIGHT["cup"])
+        if g_cup:
+            o_eff["cup"] = g_cup
+    cg = sort_l2.cup_grasp(o_eff) if use_normal_cup else None
     if cg:
         gx, gy, z, grip, roll = cg
     if z_offset:
@@ -931,6 +1093,10 @@ class AgentHandler(BaseHTTPRequestHandler):
                         _remember_judged(objs)
                     if move_look:
                         _POSE_KNOWN[0] = True
+                if want_side:
+                    _publish_agent_scene(objs, "관측")
+                else:   # 옆 시선 없는 관측은 옆 물체를 못 보므로 직전 목록과 합친다 (번호 고정일 때)
+                    _publish_agent_scene(_scene_after_execute(objs, None, False), "빠른 관측")
                 self._send_json(200, {
                     "ok": True,
                     "objects": objs,
@@ -939,6 +1105,24 @@ class AgentHandler(BaseHTTPRequestHandler):
                 })
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": str(e)})
+            return
+
+        if parsed.path == "/scene_state":
+            # (12/5) 마지막 물체 목록. after=번호 & boot=부팅값 을 주면 바뀔 때까지 최대 wait 초 기다렸다 응답 (팔 잠금 안 씀)
+            try:
+                after = int(qs.get("after", ["-1"])[0])
+            except ValueError:
+                after = -1
+            boot = qs.get("boot", [""])[0]
+            try:
+                wait = max(0.0, min(30.0, float(qs.get("wait", ["0"])[0])))
+            except ValueError:
+                wait = 0.0
+            with _SCENE_COND:
+                if wait > 0 and boot == _SCENE["boot"] and _SCENE["ver"] <= after:
+                    _SCENE_COND.wait_for(lambda: _SCENE["ver"] > after, timeout=wait)
+                snap = dict(_SCENE)
+            self._send_json(200, dict(snap, ok=True, id_registry=bool(ID_REGISTRY and _REG is not None)))
             return
 
         if parsed.path == "/servos":
@@ -1039,6 +1223,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                     _REG.reset()
                     _ID_SHAPE.clear()
             print("[ID] 새 판으로 초기화: 번호 기록 %d개 비움" % id_cleared)
+            _publish_agent_scene([], "새 판으로 초기화", reset=True)
             self._send_json(200, {"ok": True, "slot_counts": dict(SLOT_COUNTS), "id_cleared": id_cleared,
                                   "id_registry": bool(ID_REGISTRY and _REG is not None)})
             return
@@ -1063,10 +1248,11 @@ class AgentHandler(BaseHTTPRequestHandler):
                     arm.move_pose_checked(arm.LOOK)
                     _POSE_KNOWN[0] = True
                     if reobserve:
-                        by_id = _id_judge_on() and target_id is not None
+                        # (12/5 저녁) 번호로 찾기는 판정 방식과 따로: 번호 기록만 켜져 있어도 번호로 찾는다
+                        by_id = bool(ID_REGISTRY and _REG is not None) and target_id is not None
                         fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False,
                                                       side_scan=_sides_for(exp_x, exp_y) if SIDE_SCAN else ())
-                        if not by_id:
+                        if not _id_judge_on():
                             _apply_judged(fresh_objs)   # ID_JUDGE 면 판정 기록이 같은 일을 함
                         target = _find_by_id(fresh_objs, target_id) if by_id else None
                         if target is None:
@@ -1077,7 +1263,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                             time.sleep(0.4)
                             fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False,
                                                           side_scan=("L", "R") if SIDE_SCAN else ())   # 못 찾으면 좌우 모두
-                            if not by_id:
+                            if not _id_judge_on():
                                 _apply_judged(fresh_objs)
                             target = _find_by_id(fresh_objs, target_id) if by_id else None
                             if target is None:
@@ -1097,6 +1283,8 @@ class AgentHandler(BaseHTTPRequestHandler):
                             self._send_json(400, {"ok": False, "error": "reobserve=false 일 때 object 필요"})
                             return
 
+                    if not reobserve:
+                        fresh_objs = []
                     ok, note, drop_xy = pick_and_place_to_box(target, box, z_offset=z_offset, real_cls=real_cls)
                     arm.move_pose_checked(arm.LOOK, 1500)
                     _log_execution(target["cls"], target.get("score", 0.0), target["x"], target["y"], box, ok, note)
@@ -1113,6 +1301,8 @@ class AgentHandler(BaseHTTPRequestHandler):
                             except Exception as e:
                                 print("[ID] 옮김 기록 오류:", e)
 
+                    _publish_agent_scene(_scene_after_execute(fresh_objs, target, ok),
+                                         ("집기 성공 #%s" % target.get("id")) if ok else ("집기 실패 #%s" % target.get("id")))
                     self._send_json(200, {
                         "ok": ok,
                         "note": note,

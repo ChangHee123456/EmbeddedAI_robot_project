@@ -66,7 +66,10 @@
               <small>Jetson에서 yolo_cam_web.py 실행 여부와 설정의 Jetson 주소를 확인하세요</small>
             </div>
           </div>
-          <div class="objects" id="objChips"></div>
+          <div class="obj-bar">
+            <div class="objects" id="objChips"></div>
+            <button type="button" class="sm board-reset" id="boardReset" title="새 판으로 초기화: ID 목록과 박스 개수를 비웁니다 (팔은 안 움직임)">초기화</button>
+          </div>
           <div class="mini-log" id="miniLog"></div>
         </div>
 
@@ -88,7 +91,6 @@
                 <button data-act="scan"><b>관측 + 검출</b><small>물체를 다시 찾아 목록 갱신</small></button>
                 <button data-act="look" id="lookBtn"><b>관측 자세</b><small>팔만 관측 자세로 이동</small><small class="pose-val" id="lookVal">[86, 118, 0, 1, 90]</small></button>
               </div>
-              <button class="reset-btn" data-act="reset"><b>새 판으로 초기화</b><small>ID 목록과 박스 개수를 비웁니다</small></button>
               <div class="grip-row"><span class="muted small">그리퍼</span>
                 <button class="sm" data-act="grip_open" title="그리퍼 열기">열기 <small id="gripOpenVal"></small></button>
                 <button class="sm" data-act="grip_close" title="그리퍼 닫기">닫기 <small id="gripCloseVal"></small></button>
@@ -227,6 +229,7 @@
             <div class="row"><input id="jetsonUrl" placeholder="165.229.126.92 또는 http://IP:5000"><button type="submit">저장</button><button type="button" id="jetsonDefault" title="기본 주소로 되돌리고 저장">기본 주소</button></div>
             <small class="muted">장소가 바뀌면 Jetson IP도 바뀝니다. Jetson에서 <code>hostname -I</code> 로 확인.</small>
           </label>
+          <label class="check big"><input type="checkbox" id="autoRun"> AI 명령 자동 실행 (계획이 나오면 [실행] 없이 바로 실행 · 끄면 실행 전 확인)</label>
           <label class="check big"><input type="checkbox" id="dryRun"> 모의 실행 (로봇을 움직이지 않고 계획·경로만 확인)</label>
           <div class="kv"><span>계획기(LLM)</span><b id="llmBackend">-</b></div>
           <div class="kv"><span>음성 인식</span><b id="sttBackend">-</b></div>

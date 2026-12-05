@@ -35,6 +35,12 @@ MISS_LIMIT = 3         # 시야 안인데 연속으로 안 보이면 'check' 로
 MIN_NEW_FRAMES = 2     # 처음 보는 물체는 관측 한 번의 프레임 중 이만큼 이상에서 보여야 번호를 줌 (순간 오검출 거르기)
 DEFECT_MIN_SCORE = 0.8  # OR 합치기에서 defective 로 인정할 최소 점수 (겹침 박스 0.67 같은 약한 판정 무시, 12/3 실측)
 POS_ALPHA = 0.3        # 위치 갱신 비율 (새 관측 쪽 무게). 멈춘 물체라 천천히 따라감
+# (12/5 저녁) 판정 방식. "hybrid" = 이번 관측 우선, 애매할 때만 기록 / "vote" = 예전 긴 기억 다수결 (docs/20261205_id_judge_review.md)
+JUDGE_MODE = "hybrid"
+CLEAR_AGREE = 0.6      # hybrid: 이번 관측 프레임 중 이 비율 이상이 같은 클래스면 '분명' (3장 중 2장)
+CLEAR_SCORE = 0.70     # hybrid: 그 클래스의 평균 점수가 이 이상이어야 '분명'
+OBS_HIST_N = 5         # hybrid: 애매할 때 참고하는 최근 관측 수 (관측 한 번 = 1표, 점수 가중)
+HIGH_MIN_SCORE = 0.80  # hybrid: 손목 올림(뚜껑) 결과로 인정할 최소 점수. 가장 최근 것만 씀
 
 
 def _dist(a, b):
@@ -51,6 +57,10 @@ class _Track(object):
         self.first_t = self.last_t = t
         self.extra = {}            # 마지막 검출의 나머지 정보 (box, real_cls, shape, reachable ...)
         self.obs_seen = 0          # 보인 관측 횟수. 1번만 보이고 시야 안에서 다시 안 보이면 잡음으로 삭제
+        self.last_cls = None       # (12/5) 마지막 최종 판정. 병 아닌 물체 다수결이 동수면 이것을 유지 (한 번 튄 판정에 안 뒤집힘)
+        self.cur = None            # (hybrid) 가장 최근 관측의 판정 {cls, score, agree, frames, source}
+        self.obs_hist = deque(maxlen=OBS_HIST_N)   # (hybrid) 관측 단위 판정 [(cls, score)]
+        self.high_last = None      # (hybrid) 가장 최근 손목 올림 판정 (cls, score)
 
     def vote(self, source, cls, score):
         q = self.votes.get(source)
@@ -70,13 +80,61 @@ class _Track(object):
         c = max(tally, key=lambda k: (tally[k][0], tally[k][1]))
         return c, tally[c][1] / tally[c][0]
 
+    def observe(self, source, hits, n_frames):
+        """(hybrid) 관측 한 번의 프레임별 검출 hits=[(cls, score)] -> 이 관측의 판정 1개 (점수 합이 가장 큰 클래스)."""
+        tally = {}
+        for c, sc in hits:
+            n, tot = tally.get(c, (0, 0.0))
+            tally[c] = (n + 1, tot + float(sc))
+        c = max(tally, key=lambda k: (tally[k][1], tally[k][0]))
+        n, tot = tally[c]
+        self.cur = {"cls": c, "score": tot / n, "agree": n / float(max(1, n_frames)), "frames": n_frames, "source": source,
+                    "hits": [[hc, round(float(hs), 3)] for hc, hs in hits]}
+        self.obs_hist.append((c, tot / n))
+
+    def hybrid_cls(self):
+        """(hybrid) 이번 관측이 분명하면 그대로, 애매하면 최근 관측 기록(점수 가중, 동수면 이전 판정).
+        병은 가장 최근 손목 올림 판정과 OR (예전 제어 TOP_COMBINE="or" 와 같은 뜻, 단 최신 1개만)."""
+        cur = self.cur
+        if cur is None:
+            if self.high_last:
+                return self.high_last[0], self.high_last[1], "high"
+            return None, 0.0, None
+        if cur["agree"] >= CLEAR_AGREE and cur["score"] >= CLEAR_SCORE:
+            c, sc, how = cur["cls"], cur["score"], "now"
+        else:
+            tally = {}
+            for hc, hs in self.obs_hist:
+                tally[hc] = tally.get(hc, 0.0) + hs
+            top = max(tally.values())
+            tied = [k for k in tally if abs(tally[k] - top) < 1e-9]
+            c = self.last_cls if self.last_cls in tied else max(tied, key=lambda k: tally[k])
+            sc = max(hs for hc, hs in self.obs_hist if hc == c)
+            how = "history"
+        h = self.high_last
+        if h and h[1] >= HIGH_MIN_SCORE and (c in ("bita500", "defective")) and self.is_bottle():
+            if h[0] == "defective" and c != "defective":
+                c, sc, how = "defective", h[1], "high"
+        self.last_cls = c
+        return c, sc, how
+
     def is_bottle(self):
-        """비타500 병인지: 어느 출처에서든 bita500 표가 있거나, 제어가 붙인 원래 물체가 bita500."""
-        if any(c == "bita500" for q in self.votes.values() for c, _ in q):
+        """비타500 병인지: 어느 출처든 그 출처의 다수결이 bita500, 손목 올림(high) 판정이 있음(제어가 병으로
+        확인한 것만 기록), 또는 제어가 붙인 원래 물체가 bita500.
+        (12/5 수정) 예전엔 bita500 표가 '한 번만' 있어도 병으로 봐서, 컵이 한 번 비타500으로 깜빡이면
+        병용 불량 OR 규칙이 걸려 defective 한 번에 불량으로 뒤집혔다."""
+        if "high" in self.votes or self.high_last:
+            return True
+        if any(self.source_cls(s)[0] == "bita500" for s in self.votes):
             return True
         return "bita500" in (self.extra.get("real_cls"), self.extra.get("shape"))
 
     def final_cls(self):
+        if JUDGE_MODE == "hybrid":
+            return self.hybrid_cls()
+        return self.vote_cls()
+
+    def vote_cls(self):
         """병: 출처끼리 OR (관측 자세=라벨, 손목 올림=뚜껑을 보므로). 어느 출처든 defective(점수
         DEFECT_MIN_SCORE 이상)면 defective, 아니면 defective 가 아닌 출처 중 표가 가장 많은 클래스.
         병이 아닌 물체: 지금 제어와 같게 OR 를 쓰지 않고, 모든 출처의 표를 합친 다수결.
@@ -86,20 +144,31 @@ class _Track(object):
         if not per:
             return None, 0.0, None
         if not self.is_bottle():
+            # (12/5) 손목 올림(high)은 병 뚜껑용이라 병 아닌 물체 다수결에는 넣지 않는다
             tally = {}
-            for q in self.votes.values():
+            for src, q in self.votes.items():
+                if src == "high" and len(self.votes) > 1:
+                    continue
                 for c, s in q:
                     n, tot = tally.get(c, (0, 0.0))
                     tally[c] = (n + 1, tot + s)
-            c = max(tally, key=lambda k: (tally[k][0], tally[k][1]))
+            top = max(v[0] for v in tally.values())
+            tied = [k for k in tally if tally[k][0] == top]
+            if self.last_cls in tied:      # 동수면 지금까지의 판정 유지 (cup 3표 뒤 defective 3표로 뒤집히지 않게)
+                c = self.last_cls
+            else:
+                c = max(tied, key=lambda k: tally[k][1])
+            self.last_cls = c
             return c, tally[c][1] / tally[c][0], "vote"
         bad = [p for p in per if p[1] == "defective" and p[2] >= DEFECT_MIN_SCORE]
         if bad:
             s, c, sc = max(bad, key=lambda p: p[2])
+            self.last_cls = c
             return c, sc, s
         good = [p for p in per if p[1] != "defective"]
         pool = good or per
         s, c, sc = max(pool, key=lambda p: (len(self.votes[p[0]]), p[2]))
+        self.last_cls = c
         return c, sc, s
 
 
@@ -196,6 +265,7 @@ class ObjectRegistry(object):
             t = self._tracks[tid]
             for fi, di, d in c["hits"]:          # 프레임마다 1표
                 t.vote(source, d.get("cls"), d.get("score", 0.0))
+            t.observe(source, [(d.get("cls"), d.get("score", 0.0)) for fi, di, d in c["hits"]], len(frames))
             best = max(c["hits"], key=lambda h: h[2].get("score", 0.0))[2]
             t.status, t.miss, t.last_t = "seen", 0, now
             t.obs_seen += 1
@@ -226,6 +296,8 @@ class ObjectRegistry(object):
         if t is None or t.status == "moved":
             return False
         t.vote(source, cls, score)
+        if source == "high":
+            t.high_last = (cls, float(score))
         return True
 
     def mark_moved(self, oid):
@@ -264,6 +336,8 @@ class ObjectRegistry(object):
             "id": t.id, "cls": c, "score": round(sc, 3), "decided_by": src,
             "x": round(t.x, 1), "y": round(t.y, 1), "status": t.status,
             "sources": dict((s, self._src_summary(t, s)) for s in t.votes),
+            "now": dict(t.cur) if t.cur else None,
+            "hist": [list(h) for h in t.obs_hist],
         })
         return o
 
