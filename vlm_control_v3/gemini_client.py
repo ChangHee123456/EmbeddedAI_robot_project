@@ -8,6 +8,7 @@ Python 3.6 ~ 3.15 표준 라이브러리만 사용.
 import json
 import os
 import socket
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -30,31 +31,57 @@ def _has_any_api_key():
     return False
 
 
+def _parse_env_text(text):
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            continue
+        k, v = s.split("=", 1)
+        k = k.strip()
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+            v = v[1:-1]
+        if k and (k not in os.environ or not os.environ[k]):
+            os.environ[k] = v
+
+
 def _load_env_file(p):
     if not p or not os.path.isfile(p):
         return False
     try:
         with open(p, "r", encoding="utf-8") as f:
-            for line in f:
-                s = line.strip()
-                if not s or s.startswith("#") or "=" not in s:
-                    continue
-                k, v = s.split("=", 1)
-                k = k.strip()
-                v = v.strip()
-                if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
-                    v = v[1:-1]
-                if k and (k not in os.environ or not os.environ[k]):
-                    os.environ[k] = v
+            _parse_env_text(f.read())
         return True
     except Exception:
         return False
 
 
+_SSH_ENV_TRIED = False
+
+
+def _load_env_via_ssh(host=None):
+    """Windows 드라이브 연결이 없는 팀원 PC에서 기존 SSH 설정(ssh nano)으로 Jetson .env를 메모리로 읽어온다."""
+    global _SSH_ENV_TRIED
+    if _SSH_ENV_TRIED:
+        return False
+    _SSH_ENV_TRIED = True
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=2", "-o", "StrictHostKeyChecking=accept-new"]
+    if host:
+        cmd += ["-o", "HostName=%s" % host]
+    cmd += ["nano", "cat ~/work/vla/ctrl/.env"]
+    try:
+        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3)
+        if r.returncode == 0 and r.stdout:
+            _parse_env_text(r.stdout.decode("utf-8", errors="ignore"))
+            return _has_any_api_key()
+    except Exception:
+        pass
+    return False
+
+
 def load_env(env_path=None):
     """간단한 .env 로더 (python-dotenv 없이 동작).
-    로컬 .env가 없으면 Windows의 모든 SSHFS 마운트 드라이브(Z:~D:)와 홈 폴더의
-    work/vla/ctrl/.env 를 자동 탐색해 팀원 누구나 드라이브 문자와 무관하게 공유 키를 읽는다.
+    1) 로컬 .env -> 2) SSHFS 마운트 드라이브(Z:~D:) -> 3) SSH(ssh nano) 순으로 Jetson .env를 자동 탐색한다.
     """
     if env_path:
         _load_env_file(env_path)
@@ -78,6 +105,20 @@ def load_env(env_path=None):
                 continue
     else:
         _load_env_file(os.path.expanduser("~/work/vla/ctrl/.env"))
+        if _has_any_api_key():
+            return
+
+    # 드라이브 연결 없이 VS Code / SSH만 쓰는 팀원 PC: ssh nano 로 Jetson .env 자동 로드 (최대 2초, 1회만 시도)
+    jetson_host = None
+    settings_p = os.path.join(os.path.dirname(HERE), "webui_v2", "settings.json")
+    if os.path.isfile(settings_p):
+        try:
+            u = json.load(open(settings_p, "r", encoding="utf-8")).get("jetson_url", "")
+            if "://" in u:
+                jetson_host = u.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0]
+        except Exception:
+            pass
+    _load_env_via_ssh(host=jetson_host)
 
 
 def _clean_key(env_name):
