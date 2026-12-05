@@ -107,15 +107,15 @@ INSPECT_SYSTEM_PROMPT = """너는 DOFBOT 로봇 셀의 품질 외관 검사원(V
   * 라벨은 붙어 있으나 크게 찢어지거나 일부 벗겨져 훼손되었으면 -> has_label=true, defect=true, defect_kinds에 "label_damage" 포함
   * 뚜껑도 없고 라벨도 없으면 -> defect_kinds에 ["no_cap", "no_label"] 둘 다 포함!
 - "cup" (종이컵): 하얀 종이컵. 입구나 몸통이 찌그러졌으면 "dent", 얼룩이 있으면 "stain" (뚜껑/라벨은 원래 없는 물체이므로 정상일 때도 불량으로 치지 않음).
-- "ball" (탁구공): 주황색 둥근 공. 움푹 눌려 찌그러졌으면 "dent", 검은 얼룩이 있으면 "stain".
+- "ball" (탁구공): 흰색 둥근 공. 움푹 눌려 찌그러졌으면 "dent", 검은 얼룩이 있으면 "stain".
 - "square" (원목 큐브): 정상품은 깨끗한 원목색(베이지/연갈색 나무색) 큐브이다.
   * 큐브가 빨간색(붉은색)이거나 표면에 얼룩·착색·오염이 있으면 -> real_cls="square", defect=true, defect_kinds에 "stain" 포함
   * 모서리가 깨지거나 찌그러졌으면 -> "dent" 포함
-- "AA" (건전지), "eraser" (파란 지우개): 외형 파손/찌그러짐("dent"), 라벨 벗겨짐("no_label"/"label_damage"), 심한 오염("stain") 여부 확인.
+- "AA" (건전지), "eraser" (파란 지우개): 이 두 품목은 불량품이 존재하지 않으므로 항상 정상품(defect=false, defect_kinds=["none"])으로 판정한다.
 
 [판정 규칙]
 1. 반드시 reason 필드에 (뚜껑 유무 -> 라벨 유무/상태 -> 외형 찌그러짐 -> 표면 상태) 순서로 눈으로 확인한 사실을 먼저 적고 결론을 내린다.
-2. YOLO가 "defective"로 분류했더라도 원래 어떤 물체(bita500, cup, ball, AA, eraser, square 중 하나)인지 real_cls에 정확히 적는다.
+2. YOLO가 "defective"로 분류했더라도 원래 어떤 물체(bita500, cup, ball, square 4종 중 하나)인지 real_cls에 정확히 적는다. (AA, eraser에는 불량품이 없다.)
 3. 정상품이면 defect=false, defect_kinds=["none"] 으로 적는다.
 """
 
@@ -219,6 +219,10 @@ def inspect_scene_objects(objects, provider=None, model=None):
         if real_cls in REAL_CLS_ENUM:
             o["real_cls"] = real_cls
             o["label_ko"] = LABEL_KO.get(real_cls, o.get("label_ko", real_cls))
+        # AA 건전지·지우개는 불량품이 존재하지 않으므로 항상 정상품으로 고정
+        if real_cls in ("AA", "eraser"):
+            defect = False
+            kinds = ["none"]
         o["has_cap"] = res.get("has_cap")
         o["has_label"] = res.get("has_label")
         o["defect"] = defect

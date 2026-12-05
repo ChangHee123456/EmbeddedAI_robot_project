@@ -45,6 +45,7 @@ DROP = {
 DROP_ABOVE = 5.0             # 놓는 높이 = 잡은 높이 + 이 값
 CARRY_Z = 130.0              # 옮길 때 최소 높이
 MIN_SCORE = 0.5
+MIN_SCORE_CLS = {"eraser": 0.40}   # 지우개는 신뢰도가 낮게 나오는 경우가 많아 기준 완화 (다른 품목은 0.5 유지)
 MAX_X = 290.0                # 이보다 멀면 집지 않음
 EMPTY_MARGIN = 2             # 들어 올린 뒤 그리퍼가 (닫는 값 - 이 값) 이상 닫혔으면 빈손
 EMPTY_MARGIN_CLS = {"cup": -999}   # 컵은 벽만 집어 빈손 판정 끔
@@ -217,7 +218,7 @@ def plan(objs):
             why = o["skip"]
         elif o["cls"] in SKIP:
             why = "건너뜀 (--skip)"
-        elif o["score"] < MIN_SCORE:
+        elif o["score"] < MIN_SCORE_CLS.get(o["cls"], MIN_SCORE):
             why = "신뢰도 낮음"
         elif o["x"] > MAX_X:
             why = "멂 (%.0f mm > %.0f, 로봇 쪽으로 당길 것)" % (o["x"], MAX_X)
