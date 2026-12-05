@@ -218,7 +218,7 @@
 4. 손목이 관측 복귀 명령을 놓치는 원인 (지금은 move_pose_checked 가 잡아 줌)
 5. 이전부터 남은 것: 불량 병 분류 실물, 물체 여러 개 3분 안(6-2 절 약 145초 추정), `BOTTLE_FIT` 실물 정답 확인, 지우개 잡는 높이, 옆 칸 5~12mm 흔들림
 6. **커밋 안 됨**: `vlm_control_v3/`(dofbot_arm·jetson_agent·sort_l2·detect_bridge·calib), `sim/run_agent_sim.py` 등 changhee 브랜치에 미커밋
-7. **PC 와 Jetson 차이 (12/5 03:40 확인)**: dofbot_arm·sort_l2 는 같음. PC `jetson_agent.py`·`detect_bridge.py` 에는 제어 배포(02:42) 뒤 비전 쪽이 넣은 **물체 ID 1단계**(`ID_REGISTRY = False`, `object_registry.py`, `detect_frames`)가 더 있음 → Jetson 엔 없음. 다음 배포 때 세 파일을 같이 올리고 꺼진 상태에서 예전과 같게 도는지 먼저 확인
+7. **PC 와 Jetson 차이 (12/5 03:40 확인)**: dofbot_arm·sort_l2 는 같음. PC `jetson_agent.py`·`detect_bridge.py` 에는 제어 배포(02:42) 뒤 비전 쪽이 넣은 **물체 ID 1단계**(`ID_REGISTRY = False`, `object_registry.py`, `detect_frames`)가 더 있음 → Jetson 엔 없음. 다음 배포 때 세 파일을 같이 올리고 꺼진 상태에서 예전과 같게 도는지 먼저 확인 → **(비전 갱신) 12/5 03:53 배포, 15:05 ID 완전 도입(스위치 켬)**: [20261205_update_notes.md](20261205_update_notes.md)
 
 **다른 물체 검증 계획 (비타500 확인 뒤)**
 
