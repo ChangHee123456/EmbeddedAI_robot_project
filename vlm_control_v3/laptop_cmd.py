@@ -248,6 +248,7 @@ def run_once(command, jetson_url, execute=False, mock=False, mock_defects=False,
                     payload={
                         "cls": o["cls"],
                         "real_cls": o.get("real_cls"),
+                        "id": o.get("id"),   # (12/5 ID 완전 도입) Jetson 이 재관측에서 같은 번호 물체를 찾음
                         "x": cur_x,
                         "y": cur_y,
                         "box": box,

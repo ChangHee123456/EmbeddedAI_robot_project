@@ -232,6 +232,15 @@
           <div class="kv"><span>음성 인식</span><b id="sttBackend">-</b></div>
         </form>
       </div>
+      <div class="panel narrow" style="margin-top:16px">
+        <div class="panel-head"><span>AI 계획기 API 키</span><span class="chip" id="keyChip">-</span></div>
+        <form class="form pad" id="keyForm" autocomplete="off">
+          <label>Gemini API 키
+            <div class="row"><input id="geminiKey" type="password" autocomplete="new-password" placeholder="키를 붙여 넣고 저장"><button type="submit">저장</button><button type="button" id="keyTest">확인</button><button type="button" id="keyClear">지우기</button></div>
+            <small class="muted">이 웹 서버를 켠 PC의 <code>vlm_control_v3/.env</code>에 저장되고 바로 적용됩니다. 어느 기기에서 넣어도 됩니다. 화면에는 끝 4자리만 보입니다. 키가 없으면 Ollama → 규칙 계획기로 계획합니다.</small>
+          </label>
+        </form>
+      </div>
     </section>
   </div>
 </div>
