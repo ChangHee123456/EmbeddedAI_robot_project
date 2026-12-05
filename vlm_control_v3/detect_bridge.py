@@ -364,15 +364,15 @@ def infer_defective_shape(img, box, o):
             red_r = float(np.sum(((H_ch <= 10) | (H_ch >= 170)) & (S_ch >= 80) & (V_ch >= 50))) / n
             orange_r = float(np.sum((H_ch > 10) & (H_ch <= 28) & (S_ch >= 90) & (V_ch >= 70))) / n
             white_r = float(np.sum((S_ch <= 55) & (V_ch >= 150))) / n
-    # 1) 키 큰 세로형 -> 불량 비타500 (먼 위치 x=250~280mm 에서는 bh=180~250px 로 작아질 수 있음)
-    if bh > 250 or (y1 <= 15 and bh > 180) or (bh >= 180 and bh >= bw * 1.15 and white_r < 0.25):
-        return "bita500"
-    # 2) 빨강 큐브
-    if bh <= 200 and red_r >= 0.20 and (wmm == 0.0 or 18.0 <= wmm <= 50.0):
+    # 1) 빨강 큐브 (비타500보다 먼저 검사: 앞줄 x~165mm에서 bh가 180~230px로 커져도 병으로 오분류 방지)
+    if red_r >= 0.20 and y1 > 15 and bh <= 250 and bh < bw * 1.45 and (wmm == 0.0 or 15.0 <= wmm <= 55.0):
         return "square"
-    # 3) 찌그러진 탁구공 (주황색 또는 정사각 공 크기)
-    if bh <= 200 and (orange_r >= 0.20 or (0.75 <= float(bw) / bh <= 1.33 and 25.0 <= wmm <= 55.0
-                                           and red_r < 0.15 and white_r < 0.35)):
+    # 2) 키 큰 세로형 -> 불량 비타500 (먼 위치 x=250~280mm 에서는 bh=180~250px 로 작아질 수 있음)
+    if bh > 250 or (y1 <= 15 and bh > 180) or (bh >= 180 and bh >= bw * 1.25 and white_r < 0.25 and red_r < 0.20):
+        return "bita500"
+    # 3) 찌그러진 탁구공 (주황색 또는 공 크기 wmm <= 50mm — 흰색 불량 공도 포함)
+    if bh <= 220 and (orange_r >= 0.20 or (0.72 <= float(bw) / bh <= 1.38 and 20.0 <= wmm <= 50.0
+                                           and red_r < 0.15)):
         return "ball"
     # 4) 찌그러진 종이컵 (중간 높이 + 흰색 비율 높음 또는 폭이 넓음)
     if (150 <= bh <= 260 and white_r >= 0.25) or (wmm >= 50.0 and bh <= 260):
