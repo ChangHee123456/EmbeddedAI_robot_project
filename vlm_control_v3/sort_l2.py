@@ -75,6 +75,7 @@ DROP = {side: _box_slots(side) for side in ("left", "right")}
 DROP_ABOVE = 5.0             # 놓는 높이 = 잡은 높이 + 이 값
 CARRY_Z = 130.0              # 옮길 때 최소 높이
 MIN_SCORE = 0.5
+MIN_SCORE_CLS = {"eraser": 0.40}   # 지우개는 신뢰도가 낮게 나오는 경우가 많아 기준 완화 (다른 품목은 0.5 유지)
 MAX_X = 290.0                # 이보다 멀면 집지 않음
 EMPTY_MARGIN = 2             # 들어 올린 뒤 그리퍼가 (닫는 값 - 이 값) 이상 닫혔으면 빈손
 EMPTY_MARGIN_CLS = {"cup": -999}   # 컵은 벽만 집어 빈손 판정 끔
@@ -112,9 +113,9 @@ def is_round(o):
 def grasp_of(o):
     """(잡는 높이 z, 닫는 값, 둥근 물체 여부). defective 내부 4종도 실제 형상에 맞는 파지법을 적용한다."""
     eff = effective_cls(o)
-    if o["cls"] == "defective" and eff == "cup":
-        # 찌그러진 종이컵은 테두리 벽 집기 대신 몸통 중간을 부드럽게 파지
-        return 35.0, 130, False
+    if o["cls"] == "defective" and eff == "cup" and not DEFECTIVE_CUP_LIKE_NORMAL:
+        # 찌그러진 종이컵은 테두리 벽 집기 대신 몸통 중간을 파지 (130 -> 150: 그리퍼 더 좁혀 미끄러짐 방지)
+        return 35.0, 150, False
     z, grip = GRASP.get(eff, GRASP["defective"])
     rnd = is_round(o)
     if rnd:
@@ -186,6 +187,12 @@ def roll_of(o):
 
 CUP_BELOW_RIM = 15.0         # 컵 테두리에서 이만큼 아래 벽을 집는다 (mm)
 CUP_GRIP = 178               # 얇은 종이컵 벽이 틈으로 빠지지 않게 완전 밀착 (160 -> 178, 2026-12-01)
+DEFECTIVE_CUP_LIKE_NORMAL = False  # True: 불량 종이컵도 정상 컵처럼 테두리 벽 파지(cup_grasp). False: 기존 몸통 파지(z=35, grip=150)
+
+
+def is_cup_grasp(o):
+    """정상 컵 테두리 벽 파지(cup_grasp)를 적용할지 여부."""
+    return o["cls"] == "cup" or (DEFECTIVE_CUP_LIKE_NORMAL and effective_cls(o) == "cup")
 
 
 def cup_grasp(o):
@@ -247,7 +254,7 @@ def plan(objs):
             why = o["skip"]
         elif o["cls"] in SKIP:
             why = "건너뜀 (--skip)"
-        elif o["score"] < MIN_SCORE:
+        elif o["score"] < MIN_SCORE_CLS.get(o["cls"], MIN_SCORE):
             why = "신뢰도 낮음"
         elif o["x"] > MAX_X:
             why = "멂 (%.0f mm > %.0f, 로봇 쪽으로 당길 것)" % (o["x"], MAX_X)
@@ -330,7 +337,7 @@ def pick_and_place(o, slot):
     z, grip, rnd = grasp_of(o)
     roll = roll_of(o)
     gx, gy = o["x"], o["y"]
-    cg = cup_grasp(o) if o["cls"] == "cup" else None
+    cg = cup_grasp(o) if is_cup_grasp(o) else None
     if cg:
         gx, gy, z, grip, roll = cg
     if rnd:
@@ -348,7 +355,7 @@ def pick_and_place(o, slot):
         return False, "집기 이동 실패"
     time.sleep(0.3)
     g = arm.read_servos()[5]
-    if g is not None and g >= grip - EMPTY_MARGIN_CLS.get(o["cls"], EMPTY_MARGIN):
+    if g is not None and g >= grip - EMPTY_MARGIN_CLS.get("cup" if is_cup_grasp(o) else o["cls"], EMPTY_MARGIN):
         arm.gripper(arm.GRIP_OPEN)
         diag_log(o, side, z, grip, roll, rnd, False, "빈손", g)
         return False, "빈손 (그리퍼 %d / 닫는 값 %d)" % (g, grip)
@@ -403,7 +410,7 @@ def main():
         side = side_of(o["cls"])
         eff = effective_cls(o)
         gz, gg, gr = grasp_of(o)
-        cg = cup_grasp(o) if o["cls"] == "cup" else None
+        cg = cup_grasp(o) if is_cup_grasp(o) else None
         if cg:
             print("[컵] 높이 %.0f, 테두리 반지름 %.0f -> 벽 (%.0f, %.0f) 높이 %.0f 를 집음" % (
                 o["cup"]["h"], o["cup"]["r_top"], cg[0], cg[1], cg[2]))

@@ -158,6 +158,8 @@ def move_vertical(x, y, z_from, z_to, pitch, steps=4, roll=0.0):
 
 
 FINAL_DROP = 30.0            # 마지막 이만큼은 손목 기울기를 고정하고 곧게 내려간다 (mm)
+SIDE_BACK = 30.0             # 옆에서 접근할 때 물체 앞(로봇 쪽) 몇 mm 에서 내려가 밀고 들어갈지
+SIDE_MAX_PITCH = 140         # 둥근 물체: 그리퍼가 이보다 눕혀지면(멀리 있으면) 위에서 누르지 않고 옆에서 접근
 LIFT_VERTICAL = False        # 2026-12-03: 쥔 뒤 FINAL_DROP 만큼 손목 기울기 고정 수직 상승 후 크레인 자세 (False = 기존 동작)
 LIFT_UP = float(os.environ.get("LIFT_UP", "60"))   # 2026-12-04: 쥔 뒤 들어 올리는 높이 (mm, 한 번에 부드럽게). 0 = 바로 크레인 자세
 LIFT_MS = int(os.environ.get("LIFT_MS", "1200"))   # 들기 시간 (어깨만 한 번에)

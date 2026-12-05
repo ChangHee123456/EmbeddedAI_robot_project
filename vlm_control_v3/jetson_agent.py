@@ -39,6 +39,11 @@ DROP_ZONES = {
 SLOT_COUNTS = {"left": 0, "right": 0}
 MAX_MATCH_DIST_MM = 260.0   # R6-1 복구 시험 대응: 심판이 다른 칸(P1~P6)으로 물체를 옮겨도 매트 전체에서 다시 찾음
 MIN_OBS_SCORE = 0.40
+MIN_OBS_SCORE_CLS = {"eraser": 0.40}
+
+
+def _obs_ok(o):
+    return o.get("score", 0.0) >= MIN_OBS_SCORE_CLS.get(o.get("cls"), MIN_OBS_SCORE)
 TOP_CHECK = True            # 2026-12-03: 위가 잘린 병은 손목을 올려 뚜껑을 보고 판정 (끄려면 False, 또는 /observe?topcheck=0)
 TOP_BOTTLE_ASPECT = 1.3     # 손목 올림 화면 박스가 높이 >= 폭 x 이 값이면 병 (12/3 실측: 병 480x173, 480x226)
 TOP_MATCH_PX = 140.0       # 두 화면에서 같은 병으로 보는 박스 좌우 중심 차이 (sort_l2.verify_clipped_class 와 같은 값)
@@ -91,8 +96,9 @@ def _check_reachability(o):
     """sort_l2.plan() 과 동일한 기준으로 파지 가능 여부를 판정한다."""
     if o.get("skip") or o.get("x") is None or o.get("y") is None:
         return False, o.get("skip") or "좌표 계산 불가(화면 잘림)"
-    if o["score"] < sort_l2.MIN_SCORE:
-        return False, "신뢰도 낮음(%.2f < %.2f)" % (o["score"], sort_l2.MIN_SCORE)
+    min_sc = getattr(sort_l2, "MIN_SCORE_CLS", {}).get(o["cls"], sort_l2.MIN_SCORE)
+    if o["score"] < min_sc:
+        return False, "신뢰도 낮음(%.2f < %.2f)" % (o["score"], min_sc)
     if o["x"] > sort_l2.MAX_X:
         return False, "너무 멂(x=%.0fmm > %.0fmm)" % (o["x"], sort_l2.MAX_X)
     z, _, _ = sort_l2.grasp_of(o)
@@ -183,13 +189,13 @@ def _side_scan(raw, sides=("L", "R")):
                 imgs[deg] = img
         finally:
             arm.move_pose_checked(arm.LOOK)
-        side_raw = [o for o in side_raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+        side_raw = [o for o in side_raw if _obs_ok(o)]
         side_raw = _dedupe_overlapping_objects(side_raw, iou_thres=0.45)
         side_new = [_rot_obj(o, deg - math.copysign(SIDE_ROT_CORR, deg)) for o in side_raw
                     if o.get("x") is not None and not inner(o["box"])]
         if side_frames is not None:   # (12/5 ID) 같은 기준으로 거르고 돌린 프레임별 결과 -> _assign_ids 의 2프레임 확인
             _SIDE_FRAMES[side] = [[_rot_obj(o, deg - math.copysign(SIDE_ROT_CORR, deg)) for o in
-                                   _dedupe_overlapping_objects([dict(o) for o in f if o.get("score", 0.0) >= MIN_OBS_SCORE],
+                                   _dedupe_overlapping_objects([dict(o) for o in f if _obs_ok(o)],
                                                                iou_thres=0.45)
                                    if o.get("x") is not None and not inner(o["box"])] for f in side_frames]
         edge = [o for o in raw if not o.get("view_deg") and o.get("box") and on_edge(o["box"])]
@@ -389,7 +395,7 @@ def _assign_ids(raw, look_frames):
         ids, keep = [None] * n, [True] * n
         frames = look_frames or [[o for o in raw if not o.get("view_deg")]]
         # 제어와 같은 겹침 합치기를 프레임마다 (같은 물체의 bita500·defective 겹친 상자가 번호 2개로 갈라지지 않게)
-        frames = [_dedupe_overlapping_objects([dict(o) for o in f if o.get("score", 0.0) >= MIN_OBS_SCORE], iou_thres=0.45)
+        frames = [_dedupe_overlapping_objects([dict(o) for o in f if _obs_ok(o)], iou_thres=0.45)
                   for f in frames]
         # 잡음 지우기·check 는 이번 관측이 관측 자세에서 찍은 것일 때만 (다른 자세면 시야를 모름)
         look_view = _make_in_view(0.0) if (look_frames is not None and _at_look()) else None
@@ -506,7 +512,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True, to
         raw = detect_bridge.enrich(best)
     else:
         raw = detect_bridge.enrich(detect_bridge.detect())
-    raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+    raw = [o for o in raw if _obs_ok(o)]
     raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
 
     look_img, high_imgs, side_imgs = None, {}, {}
@@ -614,7 +620,7 @@ def fast_state():
     if _FAST_H[0] is None:
         _FAST_H[0] = detect_bridge.load_H()
     raw = detect_bridge.detect(H=_FAST_H[0], settle=0.0, frames=1)
-    raw = [o for o in raw if o.get("score", 0.0) >= MIN_OBS_SCORE]
+    raw = [o for o in raw if _obs_ok(o)]
     raw = _dedupe_overlapping_objects(raw, iou_thres=0.45)
     raw.sort(key=lambda o: o["x"] if o.get("x") is not None else 1e9)
     objects = []
@@ -759,13 +765,23 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
 
     o_eff = dict(o)
     eff_real = real_cls or o.get("real_cls") or o.get("shape")
+    if eff_real:
+        o_eff["real_cls"] = eff_real
+    use_normal_cup = (o["cls"] == "cup") or (
+        o["cls"] == "defective" and eff_real == "cup" and getattr(sort_l2, "DEFECTIVE_CUP_LIKE_NORMAL", False)
+    )
     if o_eff["cls"] == "defective" and eff_real in sort_l2.GRASP:
-        o_eff["cls"] = eff_real
+        if eff_real != "cup" or use_normal_cup:
+            o_eff["cls"] = eff_real
 
     z, grip, rnd = sort_l2.grasp_of(o_eff)
     roll = sort_l2.roll_of(o_eff)
     gx, gy = o["x"], o["y"]
-    cg = sort_l2.cup_grasp(o_eff) if o_eff["cls"] == "cup" else None
+    if use_normal_cup and not o_eff.get("cup") and o_eff.get("box"):
+        g_cup = detect_bridge.cup_geometry(detect_bridge.load_H(), o_eff["box"], detect_bridge.HEIGHT["cup"])
+        if g_cup:
+            o_eff["cup"] = g_cup
+    cg = sort_l2.cup_grasp(o_eff) if use_normal_cup else None
     if cg:
         gx, gy, z, grip, roll = cg
     if z_offset:
