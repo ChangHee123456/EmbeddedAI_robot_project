@@ -38,10 +38,10 @@ from gemini_client import load_env  # noqa: E402
 from laptop_cmd import MOCK_COMP_OBJECTS  # noqa: E402
 from planner import make_plan  # noqa: E402
 
-# .env 자동 탐색 (webui_v2 -> vlm_control_v3 -> Z:\work\vla\ctrl)
-for _env_candidate in (ROOT / ".env", VLM_DIR / ".env", Path(r"Z:\work\vla\ctrl\.env")):
-    if _env_candidate.is_file():
-        load_env(str(_env_candidate))
+# .env 자동 탐색 (webui_v2 -> vlm_control_v3 -> 모든 SSHFS 마운트 드라이브 Z:~D:\work\vla\ctrl\.env)
+if (ROOT / ".env").is_file():
+    load_env(str(ROOT / ".env"))
+load_env()
 
 CERT_DIR = ROOT / "certs"
 LOG_DIR = ROOT / "logs"

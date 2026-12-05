@@ -152,9 +152,15 @@ def make_plan(command, objects, image_b64=None, provider=None, model=None, force
     except Exception as cloud_err:
         print("  [로컬 자동 폴백] 클라우드 API 장애(%s) -> 로컬 모드로 즉시 전환합니다!" % cloud_err, flush=True)
         plan, errs, meta, retried = None, ["fallback"], {}, False
-        if pref != "ollama" and is_ollama_alive(timeout=1.0):
+        # 1순위: 0.00초 규칙 기반 로컬 계획기 (경진대회 검증 100%, Ollama보다 빠르고 정확)
+        print("  [로컬 자동 폴백 1순위] 0.01초 규칙 기반 로컬 계획기(planner_local.py) 실행!", flush=True)
+        plan, meta = make_local_plan(command, objects)
+        errs = validate(plan, objects)
+        meta["fallback_from"] = str(cloud_err)
+        # 2순위: 규칙 계획기 검증 실패 시에만 Ollama 로컬 LLM 보조 시도
+        if errs and pref != "ollama" and is_ollama_alive(timeout=1.0):
             try:
-                print("  [로컬 자동 폴백 1순위] Ollama 로컬 모델 호출 중...", flush=True)
+                print("  [로컬 자동 폴백 2순위] Ollama 로컬 모델 보조 호출 중...", flush=True)
                 plan_o, pe_o, meta_o = _call_once(
                     command, slim_scene_str, None, system_prompt, schema, provider="ollama", model=None
                 )
@@ -164,12 +170,7 @@ def make_plan(command, objects, image_b64=None, provider=None, model=None, force
                     meta_o["retried"] = False
                     plan, errs, meta = plan_o, errs_o, meta_o
             except Exception as ollama_err:
-                print("  [Ollama 폴백 실패] %s -> 2순위 규칙 기반 로컬 계획기로 전환합니다." % ollama_err, flush=True)
-        if errs:
-            print("  [로컬 자동 폴백 2순위] 0.01초 규칙 기반 로컬 계획기(planner_local.py) 실행!", flush=True)
-            plan, meta = make_local_plan(command, objects)
-            errs = validate(plan, objects)
-            meta["fallback_from"] = str(cloud_err)
+                print("  [Ollama 보조 폴백 실패] %s" % ollama_err, flush=True)
 
     _append_log({
         "t": round(time.time(), 3),

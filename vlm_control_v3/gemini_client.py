@@ -22,15 +22,18 @@ DEFAULT_MODELS = {
 }
 
 
-def load_env(env_path=None):
-    """간단한 .env 로더 (python-dotenv 없이 동작)."""
-    paths = [env_path] if env_path else [
-        os.path.join(os.getcwd(), ".env"),
-        os.path.join(HERE, ".env"),
-    ]
-    for p in paths:
-        if not p or not os.path.isfile(p):
-            continue
+def _has_any_api_key():
+    for k in ("GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+        val = os.environ.get(k, "").strip()
+        if val and not val.startswith("여기에_"):
+            return True
+    return False
+
+
+def _load_env_file(p):
+    if not p or not os.path.isfile(p):
+        return False
+    try:
         with open(p, "r", encoding="utf-8") as f:
             for line in f:
                 s = line.strip()
@@ -43,6 +46,38 @@ def load_env(env_path=None):
                     v = v[1:-1]
                 if k and (k not in os.environ or not os.environ[k]):
                     os.environ[k] = v
+        return True
+    except Exception:
+        return False
+
+
+def load_env(env_path=None):
+    """간단한 .env 로더 (python-dotenv 없이 동작).
+    로컬 .env가 없으면 Windows의 모든 SSHFS 마운트 드라이브(Z:~D:)와 홈 폴더의
+    work/vla/ctrl/.env 를 자동 탐색해 팀원 누구나 드라이브 문자와 무관하게 공유 키를 읽는다.
+    """
+    if env_path:
+        _load_env_file(env_path)
+        return
+
+    for p in (os.path.join(os.getcwd(), ".env"), os.path.join(HERE, ".env")):
+        _load_env_file(p)
+    if _has_any_api_key():
+        return
+
+    # Windows SSHFS 네트워크 드라이브 자동 탐색 (Z: -> D:)
+    if os.name == "nt":
+        for code in range(ord("Z"), ord("C"), -1):
+            cand = "%s:\\work\\vla\\ctrl\\.env" % chr(code)
+            try:
+                if os.path.isfile(cand):
+                    _load_env_file(cand)
+                    if _has_any_api_key():
+                        return
+            except Exception:
+                continue
+    else:
+        _load_env_file(os.path.expanduser("~/work/vla/ctrl/.env"))
 
 
 def _clean_key(env_name):
