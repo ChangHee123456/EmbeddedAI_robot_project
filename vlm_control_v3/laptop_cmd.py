@@ -365,7 +365,19 @@ def main():
         mode_tag = "EXEC" if (execute and not is_mock_mode) else ("MOCK" if is_mock_mode else "DRY")
         prompt_str = "\n[%s%s] 명령 입력> " % (mode_tag, "·답변대기" if pending_cmd else "")
         try:
-            line = input(prompt_str).strip()
+            sys.stdout.write(prompt_str)
+            sys.stdout.flush()
+            raw = sys.stdin.buffer.readline()
+            if not raw:
+                raise EOFError
+            try:
+                line = raw.decode("utf-8").strip()
+            except UnicodeDecodeError:
+                try:
+                    line = raw.decode("cp949").strip()
+                except UnicodeDecodeError:
+                    line = raw.decode("utf-8", errors="replace").strip()
+            line = "".join(ch for ch in line if ch >= " " and ch != "\ufffd").strip()
         except (EOFError, KeyboardInterrupt):
             print("\n종료합니다.")
             break
