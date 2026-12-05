@@ -198,7 +198,10 @@ function renderScene(s) {
     $("#sceneMock").classList.toggle("hidden", !s.mock);
     $("#sceneBody").innerHTML = scene.map((o) =>
       `<tr><td>#${o.id}</td><td>${esc(o.ko)} <span class="muted small">${esc(o.name)}</span></td><td>${o.x}</td><td>${o.y}</td><td>${o.conf.toFixed(2)}</td></tr>`).join("");
-    $("#objChips").innerHTML = '<span class="muted small" style="align-self:center">검출 ' + scene.length + "개</span>" +
+    // (12/5) 새 판으로 초기화 직후: 예전 목록을 비우고 안내를 띄운다
+    $("#objChips").innerHTML = s.reset
+      ? '<span class="muted small" style="align-self:center">새 판 시작 · [관측 + 검출]을 눌러 주세요</span>'
+      : '<span class="muted small" style="align-self:center">검출 ' + scene.length + "개</span>" +
       scene.map((o) => `<span class="obj ${o.name === "defective" ? "defect" : ""}"><b>#${o.id}</b>${esc(o.ko)}</span>`).join("");
   }
 }
@@ -324,6 +327,7 @@ async function loadSettings() {
   if (s.default_jetson_url) { DEFAULT_JETSON = s.default_jetson_url; $("#jetsonDefault").title = "기본 주소로 되돌리고 저장: " + DEFAULT_JETSON; }
   $("#dryRun").checked = s.dry_run;
   $("#llmBackend").textContent = s.llm_backend;
+  showKey(s.api_keys && s.api_keys.gemini);
   $("#sttBackend").textContent = s.stt_backend;
 }
 var DEFAULT_JETSON = "http://192.168.0.27:5000";   // 서버가 알려 주는 값으로 덮어씀 (server.py DEFAULT_JETSON_URL)
@@ -338,6 +342,38 @@ $("#settingsForm").addEventListener("submit", async (e) => {
   $("#jetsonUrl").value = r.jetson_url;
   connectStream(); pollStatus(); pollLog();
 });
+// API 키 (12/5): 서버 PC 의 vlm_control_v3/.env 에 저장. 화면에는 끝 4자리만
+function showKey(masked) {
+  $("#keyChip").textContent = masked ? `Gemini 설정됨 ${masked}` : "키 없음";
+  $("#keyChip").className = "chip " + (masked ? "on" : "warn");
+}
+$("#keyForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const key = $("#geminiKey").value.trim();
+  if (!key) return alert("키를 붙여 넣으세요.");
+  try {
+    const r = await api("/api/settings/api_key", { method: "POST", body: JSON.stringify({ provider: "gemini", key }) });
+    $("#geminiKey").value = "";
+    showKey(r.masked);
+    pollLog();
+  } catch (err) { alert(err.message); }
+});
+$("#keyTest").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/settings/api_key/test", { method: "POST", body: JSON.stringify({ provider: "gemini" }) });
+    alert(r.message);
+  } catch (err) { alert(err.message); }
+  pollLog();
+});
+$("#keyClear").addEventListener("click", async () => {
+  if (!confirm("저장된 Gemini API 키를 지울까요?\n지우면 Ollama → 규칙 계획기로 계획합니다.")) return;
+  try {
+    await api("/api/settings/api_key", { method: "POST", body: JSON.stringify({ provider: "gemini", key: "" }) });
+    showKey(null);
+    pollLog();
+  } catch (err) { alert(err.message); }
+});
+
 // 기본은 실제 실행. 모의 실행을 켤 때만 확인 창 (사용자 결정 12/4)
 $("#dryRun").addEventListener("change", (e) => {
   if (e.target.checked && !confirm("모의 실행을 켤까요?\n켜면 [실행]을 눌러도 로봇이 움직이지 않고 계획·경로만 확인합니다.")) {
@@ -353,11 +389,13 @@ $("#status").addEventListener("click", async () => {
   if (connecting) return;
   connecting = true;
   $("#status").classList.add("busy");
-  $("#connectState").textContent = "Jetson 연결 중…";
+  $("#connectState").textContent = "Jetson 연결 중… (주소가 바뀌었으면 자동으로 찾음)";
   try {
     const r = await api("/api/jetson/connect", { method: "POST" });
-    $("#connectState").textContent = r.ok ? (r.already ? "이미 연결됨" : "연결 완료")
-      : `일부만 연결 (카메라 ${r.camera ? "OK" : "X"}, 제어 ${r.agent ? "OK" : "X"})`;
+    $("#connectState").textContent = (r.moved_to ? `새 주소 ${r.moved_to} 에서 찾음 · ` : "") +
+      (r.ok ? (r.already ? "이미 연결됨" : "연결 완료")
+        : `일부만 연결 (카메라 ${r.camera ? "OK" : "X"}, 제어 ${r.agent ? "OK" : "X"})`);
+    if (r.moved_to && curPage === "settings") loadSettings();
     connectStream();
   } catch (err) {
     $("#connectState").textContent = "연결 실패";

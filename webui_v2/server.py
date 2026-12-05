@@ -231,6 +231,7 @@ def get_settings():
     return {
         "jetson_url": STATE["jetson_url"],
         "default_jetson_url": DEFAULT_JETSON_URL,
+        "api_keys": {p: _mask_key(os.environ.get(v, "")) for p, v in API_KEY_ENV.items()},
         "dry_run": STATE["dry_run"],
         "llm_backend": f"vlm_control_v3 ({prov})",
         "stt_backend": "브라우저 음성 인식 / 녹음 업로드",
@@ -250,6 +251,88 @@ async def set_settings(req: Request):
         save_settings()
         log(f"Jetson 주소 변경: {url} (제어 에이전트: {agent_base_url()})", src="settings")
     return {"jetson_url": STATE["jetson_url"]}
+
+
+# ---------------- API 키 (12/5) ----------------
+# 설정 화면에서 넣은 키는 이 서버 PC 의 vlm_control_v3/.env 에 저장된다 (git 제외 파일).
+# 어느 기기(휴대폰 등)에서 넣어도 이 서버가 쓰는 키가 바뀌고, 저장 즉시 다음 명령부터 적용된다 (재시작 불필요).
+# 화면에는 끝 4자리만 보여 주고, 키 전체를 돌려주는 API 는 만들지 않는다.
+API_KEY_ENV = {"gemini": "GEMINI_API_KEY", "openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY"}
+API_KEY_NAME = {"gemini": "Gemini", "openai": "OpenAI", "claude": "Claude"}
+ENV_FILE = VLM_DIR / ".env"
+
+
+def _mask_key(v):
+    v = (v or "").strip()
+    if not v or v.startswith("여기에_"):
+        return None
+    return "…" + v[-4:] if len(v) > 8 else "설정됨"
+
+
+def _write_env_key(name, value):
+    """vlm_control_v3/.env 에서 name 줄만 바꾸거나 지운다 (다른 줄은 그대로)."""
+    lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.is_file() else []
+    out, done = [], False
+    for ln in lines:
+        if ln.split("=", 1)[0].strip() == name:
+            if value and not done:
+                out.append(f"{name}={value}")
+                done = True
+            continue
+        out.append(ln)
+    if value and not done:
+        out.append(f"{name}={value}")
+    ENV_FILE.write_text("\n".join(out) + ("\n" if out else ""), encoding="utf-8")
+
+
+@app.post("/api/settings/api_key")
+async def set_api_key(req: Request):
+    body = await req.json()
+    prov = body.get("provider", "gemini")
+    if prov not in API_KEY_ENV:
+        return JSONResponse({"error": "알 수 없는 업체"}, status_code=400)
+    key = (body.get("key") or "").strip()
+    if key and (any(c.isspace() for c in key) or "=" in key or len(key) < 10):
+        return JSONResponse({"error": "키 형식이 이상합니다 (공백·줄바꿈 없이 키만 붙여 넣으세요)"}, status_code=400)
+    env = API_KEY_ENV[prov]
+    try:
+        _write_env_key(env, key)
+    except Exception as e:
+        return JSONResponse({"error": f".env 저장 실패: {e}"}, status_code=500)
+    if key:
+        os.environ[env] = key
+        log(f"{API_KEY_NAME[prov]} API 키 저장 ({_mask_key(key)}) -> 다음 명령부터 사용", level="ok", src="settings")
+    else:
+        os.environ.pop(env, None)
+        log(f"{API_KEY_NAME[prov]} API 키 삭제 -> Ollama·규칙 계획기로 대체", level="warn", src="settings")
+    return {"ok": True, "masked": _mask_key(key)}
+
+
+@app.post("/api/settings/api_key/test")
+async def test_api_key(req: Request):
+    """Gemini 키 확인: 모델 목록만 조회 (토큰을 쓰지 않음)."""
+    body = await req.json()
+    prov = body.get("provider", "gemini")
+    key = os.environ.get(API_KEY_ENV.get(prov, ""), "").strip()
+    if not key:
+        return JSONResponse({"error": "저장된 키가 없습니다"}, status_code=400)
+    if prov != "gemini":
+        return {"ok": True, "message": "저장됨 (Gemini 외 업체는 확인 기능 없음)"}
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            r = await client.get("https://generativelanguage.googleapis.com/v1beta/models",
+                                 params={"pageSize": 1}, headers={"x-goog-api-key": key})
+    except Exception as e:
+        return JSONResponse({"error": f"Google 서버 연결 실패 (인터넷 확인): {e}"}, status_code=503)
+    if r.status_code == 200:
+        log("Gemini API 키 확인 성공", level="ok", src="settings")
+        return {"ok": True, "message": "키 확인 성공"}
+    try:
+        msg = r.json().get("error", {}).get("message", "")
+    except Exception:
+        msg = r.text[:200]
+    log(f"Gemini API 키 확인 실패: {r.status_code} {msg}", level="error", src="settings")
+    return JSONResponse({"error": f"키 확인 실패 ({r.status_code}): {msg}"}, status_code=400)
 
 
 _CONNECT_LOCK = asyncio.Lock()
@@ -276,61 +359,137 @@ async def _port_open(host, port, timeout=0.8):
         return False
 
 
+# SSH 실패 메시지 중 "그 주소에 Jetson 이 없다"는 뜻인 것 (이때만 자동 찾기. 키 거부 등은 Jetson 은 있는 것)
+_UNREACHABLE_HINTS = ("timed out", "no route", "unreachable", "refused", "could not resolve", "name or service")
+
+
 @app.post("/api/jetson/connect")
 async def jetson_connect():
-    """SSH 로 Jetson 에 접속해 카메라 서버(:5000)와 제어 에이전트(:5001)를 켠다."""
+    """SSH 로 Jetson 에 접속해 카메라 서버(:5000)와 제어 에이전트(:5001)를 켠다.
+    (12/5) 설정 주소에 Jetson 이 없으면 같은 Wi-Fi 에서 자동으로 찾아 설정 주소를 고친 뒤 다시 연결한다."""
     if _CONNECT_LOCK.locked():
         return JSONResponse({"error": "이미 연결 중입니다."}, status_code=409)
     async with _CONNECT_LOCK:
         host = httpx.URL(STATE["jetson_url"]).host
+        res, unreachable = await _connect_to(host)
+        if not unreachable:
+            return res
+        log(f"설정 주소({host})에 Jetson 이 없음 -> 같은 네트워크에서 자동으로 찾는 중 (최대 30초 정도)", level="warn", src="jetson")
+        found = await discover_jetson(skip=host)
+        if not found:
+            log("Jetson 을 찾지 못함 (전원·Wi-Fi 확인, 또는 설정에 주소 직접 입력)", level="error", src="jetson")
+            return JSONResponse({"error": f"설정 주소({host})에 Jetson 이 없고, 같은 네트워크에서도 찾지 못했습니다. "
+                                          "Jetson 전원과 Wi-Fi를 확인하거나 설정에 주소를 직접 넣어 주세요."}, status_code=504)
         cam_port = httpx.URL(STATE["jetson_url"]).port or 5000
-        log(f"Jetson 연결 시도: ssh nano@{host}", src="jetson")
-        if await _port_open(host, cam_port) and await _port_open(host, STATE["agent_port"]):
-            log("카메라 서버·제어 에이전트가 이미 켜져 있음", level="ok", src="jetson")
-            return {"ok": True, "camera": True, "agent": True, "already": True}
-        try:
-            proc = await asyncio.to_thread(
-                subprocess.run,
-                ["ssh", "-o", f"HostName={host}", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
-                 "-o", "StrictHostKeyChecking=accept-new", "nano", "bash -s"],
-                input=JETSON_START_SH.replace("\r\n", "\n").encode(), capture_output=True, timeout=25,
-            )
-            out, err = proc.stdout, proc.stderr
-        except FileNotFoundError:
-            log("PC에 ssh 명령이 없습니다", level="error", src="jetson")
-            return JSONResponse({"error": "PC에 ssh 명령이 없습니다."}, status_code=500)
-        except subprocess.TimeoutExpired:
-            log("SSH 응답 시간 초과", level="error", src="jetson")
-            return JSONResponse({"error": "SSH 응답 시간 초과 (Jetson 전원·IP 확인)"}, status_code=504)
-        if proc.returncode != 0:
-            msg = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["알 수 없는 오류"]
-            log(f"SSH 접속 실패: {msg[0]}", level="error", src="jetson")
-            return JSONResponse({"error": f"SSH 접속 실패: {msg[0]} (Jetson 전원·IP 확인)"}, status_code=502)
+        STATE["jetson_url"] = f"http://{found}:{cam_port}"
+        save_settings()
+        log(f"Jetson 을 {found} 에서 찾음 -> 설정 주소를 {STATE['jetson_url']} 로 바꿈", level="ok", src="jetson")
+        res, _ = await _connect_to(found)
+        if isinstance(res, dict):
+            res["moved_to"] = found
+        return res
 
-        marks = out.decode("utf-8", "replace").split()
-        ko = {"CAM_RUNNING": "카메라 서버 이미 실행 중", "CAM_STARTED": "카메라 서버 시작",
-              "CAM_NO_SCRIPT": "~/start_srv.sh 없음 (카메라 서버 못 켬)",
-              "AGENT_RUNNING": "제어 에이전트 이미 실행 중", "AGENT_STARTED": "제어 에이전트 시작",
-              "AGENT_NO_FILE": "~/work/vla/ctrl/jetson_agent.py 없음 (에이전트 못 켬)"}
-        for m in marks:
-            if m in ko:
-                log(ko[m], level="warn" if "NO_" in m else "info", src="jetson")
 
-        # 켜질 때까지 최대 30초 대기 (카메라 서버는 TensorRT 엔진 로딩에 시간이 걸림)
-        cam_ok = agent_ok = False
-        for _ in range(30):
-            cam_ok = await _port_open(host, cam_port)
-            agent_ok = await _port_open(host, STATE["agent_port"])
-            if cam_ok and agent_ok:
-                break
-            await asyncio.sleep(1)
-        log(f"연결 결과: 카메라 {'OK' if cam_ok else '안 켜짐'}, 제어 에이전트 {'OK' if agent_ok else '안 켜짐'}",
-            level="ok" if cam_ok and agent_ok else "warn", src="jetson")
-        if not cam_ok:
-            log("카메라 로그: Jetson /tmp/start_srv_ui.log", src="jetson")
-        if not agent_ok:
-            log("에이전트 로그: Jetson /tmp/jetson_agent.log", src="jetson")
-        return {"ok": cam_ok and agent_ok, "camera": cam_ok, "agent": agent_ok}
+async def _connect_to(host):
+    """host 에 SSH 로 접속해 꺼진 프로그램만 켠다. 반환 (응답, 그 주소에 Jetson 이 없어 보이는지)."""
+    cam_port = httpx.URL(STATE["jetson_url"]).port or 5000
+    log(f"Jetson 연결 시도: ssh nano@{host}", src="jetson")
+    if await _port_open(host, cam_port) and await _port_open(host, STATE["agent_port"]):
+        log("카메라 서버·제어 에이전트가 이미 켜져 있음", level="ok", src="jetson")
+        return {"ok": True, "camera": True, "agent": True, "already": True}, False
+    try:
+        proc = await asyncio.to_thread(
+            subprocess.run,
+            ["ssh", "-o", f"HostName={host}", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6",
+             "-o", "StrictHostKeyChecking=accept-new", "nano", "bash -s"],
+            input=JETSON_START_SH.replace("\r\n", "\n").encode(), capture_output=True, timeout=25,
+        )
+        out, err = proc.stdout, proc.stderr
+    except FileNotFoundError:
+        log("PC에 ssh 명령이 없습니다", level="error", src="jetson")
+        return JSONResponse({"error": "PC에 ssh 명령이 없습니다."}, status_code=500), False
+    except subprocess.TimeoutExpired:
+        log("SSH 응답 시간 초과", level="error", src="jetson")
+        return JSONResponse({"error": "SSH 응답 시간 초과 (Jetson 전원·IP 확인)"}, status_code=504), True
+    if proc.returncode != 0:
+        msg = err.decode("utf-8", "replace").strip().splitlines()[-1:] or ["알 수 없는 오류"]
+        log(f"SSH 접속 실패: {msg[0]}", level="error", src="jetson")
+        unreachable = any(h in msg[0].lower() for h in _UNREACHABLE_HINTS)
+        return JSONResponse({"error": f"SSH 접속 실패: {msg[0]} (Jetson 전원·IP 확인)"}, status_code=502), unreachable
+
+    marks = out.decode("utf-8", "replace").split()
+    ko = {"CAM_RUNNING": "카메라 서버 이미 실행 중", "CAM_STARTED": "카메라 서버 시작",
+          "CAM_NO_SCRIPT": "~/start_srv.sh 없음 (카메라 서버 못 켬)",
+          "AGENT_RUNNING": "제어 에이전트 이미 실행 중", "AGENT_STARTED": "제어 에이전트 시작",
+          "AGENT_NO_FILE": "~/work/vla/ctrl/jetson_agent.py 없음 (에이전트 못 켬)"}
+    for m in marks:
+        if m in ko:
+            log(ko[m], level="warn" if "NO_" in m else "info", src="jetson")
+
+    # 켜질 때까지 최대 30초 대기 (카메라 서버는 TensorRT 엔진 로딩에 시간이 걸림)
+    cam_ok = agent_ok = False
+    for _ in range(30):
+        cam_ok = await _port_open(host, cam_port)
+        agent_ok = await _port_open(host, STATE["agent_port"])
+        if cam_ok and agent_ok:
+            break
+        await asyncio.sleep(1)
+    log(f"연결 결과: 카메라 {'OK' if cam_ok else '안 켜짐'}, 제어 에이전트 {'OK' if agent_ok else '안 켜짐'}",
+        level="ok" if cam_ok and agent_ok else "warn", src="jetson")
+    if not cam_ok:
+        log("카메라 로그: Jetson /tmp/start_srv_ui.log", src="jetson")
+    if not agent_ok:
+        log("에이전트 로그: Jetson /tmp/jetson_agent.log", src="jetson")
+    return {"ok": cam_ok and agent_ok, "camera": cam_ok, "agent": agent_ok}, False
+
+
+# ---------------- Jetson 자동 찾기 (12/5) ----------------
+# 같은 반에 Jetson Nano(기본 이름 nano-desktop)가 여러 대일 수 있으므로, 이름이나 포트만으로 정하지 않고
+# **우리 SSH 키로 nano 계정에 들어가지고, 우리 제어 폴더가 있는 기기**만 우리 Jetson 으로 인정한다.
+JETSON_PROBE_CMD = "test -f ~/work/vla/ctrl/jetson_agent.py && echo VLA_JETSON_OK"
+_PROBE_KNOWN_HOSTS = ROOT / "certs" / "probe_known_hosts"   # 찾는 중에 만난 기기 키는 본 known_hosts 에 안 섞음
+
+
+def _ssh_probe(host):
+    try:
+        _PROBE_KNOWN_HOSTS.parent.mkdir(exist_ok=True)
+        p = subprocess.run(
+            ["ssh", "-o", f"HostName={host}", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4",
+             "-o", "PasswordAuthentication=no", "-o", "StrictHostKeyChecking=no",
+             "-o", f"UserKnownHostsFile={_PROBE_KNOWN_HOSTS.as_posix()}", "nano", JETSON_PROBE_CMD],
+            capture_output=True, timeout=10,
+        )
+        return b"VLA_JETSON_OK" in p.stdout
+    except Exception:
+        return False
+
+
+async def discover_jetson(skip=None):
+    """같은 네트워크(/24)에서 우리 Jetson 의 IP 를 찾는다. 못 찾으면 None.
+    1) 제어 에이전트(:5001)가 켜진 기기 2) SSH(:22)가 열린 기기 순서로, SSH 키 확인을 통과한 첫 기기."""
+    my_ip = main_lan_ip()
+    if not my_ip:
+        return None
+    net = ipaddress.ip_network(f"{my_ip}/24", strict=False)
+    hosts = [str(h) for h in net.hosts() if str(h) not in (my_ip, skip)]
+    sem = asyncio.Semaphore(200)
+
+    async def check(h, port):
+        async with sem:
+            return h if await _port_open(h, port, timeout=0.6) else None
+
+    agent_hosts = [h for h in await asyncio.gather(*(check(h, STATE["agent_port"]) for h in hosts)) if h]
+    ssh_hosts = [h for h in await asyncio.gather(*(check(h, 22) for h in hosts)) if h]
+    cands = agent_hosts + [h for h in ssh_hosts if h not in agent_hosts]
+    log(f"자동 찾기: {net} 에서 후보 {len(cands)}대 (에이전트 켜짐 {len(agent_hosts)}, SSH 열림 {len(ssh_hosts)})", src="jetson")
+    cands = cands[:40]
+    for i in range(0, len(cands), 8):
+        batch = cands[i:i + 8]
+        oks = await asyncio.gather(*(asyncio.to_thread(_ssh_probe, h) for h in batch))
+        for h, ok in zip(batch, oks):
+            if ok:
+                return h
+    return None
 
 
 # ---------------- 데이터 수집 (Jetson yolo_cam_web.py 의 /api/collection 중계) ----------------
@@ -584,6 +743,7 @@ async def _execute_real(steps, by_id, max_attempts, time_limit_s, t_start):
                         json={
                             "cls": o["cls"],
                             "real_cls": o.get("real_cls"),
+                            "id": o.get("id"),   # (12/5 ID 완전 도입) Jetson 이 재관측에서 같은 번호 물체를 찾음
                             "x": cur_x,
                             "y": cur_y,
                             "box": box,
@@ -700,8 +860,14 @@ async def _control_reset():
         return JSONResponse({"error": f"Jetson 제어 에이전트 초기화 실패: {e}"}, status_code=503)
     STATE["pending_cmd"] = None
     STATE["plan_scenes"].clear()
-    log(f"새 판으로 초기화: ID 목록·박스 개수 {data.get('slot_counts')}·되묻기·계획 기록 초기화", level="ok", src="control")
-    return {"ok": True, "slot_counts": data.get("slot_counts")}
+    STATE["last_objects"] = []          # (12/5) 예전 검출 목록이 화면에 남아 초기화가 안 된 것처럼 보이지 않게
+    if "id_cleared" in data:            # (12/5) 비운 번호 개수 (새 에이전트만 알려 줌)
+        id_txt = f"ID {data['id_cleared']}개 비움" + ("" if data.get("id_registry") else " (고정 번호 기능 꺼짐)")
+    else:
+        id_txt = "ID 목록 비움"
+    log(f"새 판 시작: {id_txt}, 박스 개수 {data.get('slot_counts')}·되묻기·계획 기록 초기화", level="ok", src="control")
+    return {"ok": True, "slot_counts": data.get("slot_counts"), "id_cleared": data.get("id_cleared"),
+            "scene": {"mock": False, "objects": [], "reset": True}}
 
 
 async def _agent_post(path, payload, label):
@@ -805,6 +971,31 @@ def lan_ips():
     return sorted(ips)
 
 
+def main_lan_ip():
+    """다른 기기(휴대폰 등)가 접속할 PC 주소 하나를 고른다 (12/5).
+    PC에는 가상 랜카드(WSL·VMware·VPN 등) 주소가 여럿이라, 실제로 Jetson 쪽으로 나가는 랜카드의 주소를 쓴다.
+    (UDP connect 는 패킷을 보내지 않고 경로만 정한다.) 안 되면 인터넷 쪽 경로, 그것도 안 되면 None."""
+    targets = []
+    try:
+        host = httpx.URL(STATE["jetson_url"]).host
+        if host:
+            targets.append(host)
+    except Exception:
+        pass
+    targets.append("8.8.8.8")
+    for t in targets:
+        try:
+            sk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sk.connect((t, 80))
+            ip = sk.getsockname()[0]
+            sk.close()
+            if ip and not ip.startswith("127."):
+                return ip
+        except Exception:
+            pass
+    return None
+
+
 def ensure_cert():
     """자체 서명 인증서. LAN IP가 바뀌면 다시 만든다."""
     from cryptography import x509
@@ -882,10 +1073,17 @@ def main():
         uvicorn.run(app, host="0.0.0.0", port=a.port, log_config=_log_config())
         return
     cert, key, ips = ensure_cert()
-    print("\n접속 주소:")
-    for ip in ips:
-        print(f"  https://{'localhost' if ip == '127.0.0.1' else ip}:{a.port}")
-    print("첫 접속 시 '안전하지 않음' 경고 → 고급 → 계속 진행\n", flush=True)
+    main_ip = main_lan_ip()
+    print("\n접속 주소")
+    print(f"  이 PC        : https://localhost:{a.port}")
+    if main_ip:
+        print(f"  다른 기기    : https://{main_ip}:{a.port}   (PC와 같은 Wi-Fi에 연결한 휴대폰·노트북)")
+    else:
+        print("  다른 기기    : 주소를 못 찾음. 아래 중 PC와 같은 Wi-Fi 대역의 주소로 접속")
+        for ip in ips:
+            if ip != "127.0.0.1":
+                print(f"                 https://{ip}:{a.port}")
+    print("  첫 접속 때 '안전하지 않음' 경고가 뜨면 → 고급 → 계속 진행\n", flush=True)
     uvicorn.run(app, host="0.0.0.0", port=a.port, ssl_certfile=str(cert), ssl_keyfile=str(key), log_config=_log_config())
 
 
