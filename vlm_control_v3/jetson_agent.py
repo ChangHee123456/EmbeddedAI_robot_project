@@ -52,7 +52,10 @@ TOP_MATCH_PX = 140.0       # 두 화면에서 같은 병으로 보는 박스 좌
 SIDE_SCAN = True            # /observe 에서 좌우 옆 시선도 본다 (끄려면 False, 또는 /observe?side=0)
 SIDE_DEG = 17               # 옆 시선 밑판 회전 각도 (+ = 로봇 왼쪽)
 SIDE_EDGE_PX = 4            # 박스가 화면 좌우 끝에서 이 안쪽이면 '끝에 걸림'
-SIDE_SAME_MM = 25.0         # 두 시선의 물체가 이 거리 안이면 같은 물체 (병 지름 42 -> 나란한 병은 42 이상 떨어짐)
+EDGE_PAIR_MM = 60.0         # (12/7) 관측 화면 끝(잘린) 물체와 옆 시선 물체를 종류와 상관없이 같은 물체로 보는 거리 (잘리면 좌표도 밀림)
+_EDGE_REPLACED = []         # (12/7) 이번 관측에서 옆 시선으로 바꾼 관측 화면 끝 상자들 -> 그 잘린 상자는 관측 자세 표에 안 넣음
+EDGE_CLIP_PX = 4            # (12/7) 관측 화면 좌우 끝에서 이 안쪽에 닿은 상자 = 잘림 (기록에 edge_clip 표시)
+SIDE_SAME_MM = 25.0        # 두 시선의 물체가 이 거리 안이면 같은 물체 (병 지름 42 -> 나란한 병은 42 이상 떨어짐)
 SIDE_REOBS_DEG = 10.0       # 재관측 때 목표가 이 각도보다 옆이면 그쪽 옆 시선도 본다
 SIDE_ROT_CORR = float(os.environ.get("SIDE_ROT_CORR", "0"))  # 2026-12-04: 옆 시선 좌표를 이만큼 덜 돌림. 실물 P1/P3 밀림이 5~12mm 로 방향이 매번 달라 근거 부족 -> 0 (끔)
 # 2026-12-04 병 판정 (v4.3 실측: 뚜껑 없음 = 관측 bita500 / 손목올림 defective, 라벨 손상 = 관측 defective / 앞줄 손목올림 bita500)
@@ -169,6 +172,23 @@ def _rot_obj(o, deg):
     return o
 
 
+def _edge_clipped(b, W=640):
+    """(12/7) 관측 화면 좌우 끝에 닿은(잘린) 상자인지."""
+    return bool(b) and len(b) == 4 and (b[0] <= EDGE_CLIP_PX or b[2] >= W - 1 - EDGE_CLIP_PX)
+
+
+def _edge_replaced_box(d):
+    """(12/7) 이 관측 프레임 검출이 옆 시선으로 바꾼 관측 화면 끝 물체의 잘린 상자인지 (같은 끝, 가로 중심 60px 안)."""
+    b = d.get("box")
+    if not _EDGE_REPLACED or not _edge_clipped(b):
+        return False
+    u = (b[0] + b[2]) / 2.0
+    for e in _EDGE_REPLACED:
+        if (b[0] <= EDGE_CLIP_PX) == (e[0] <= EDGE_CLIP_PX) and abs(u - (e[0] + e[2]) / 2.0) <= 60.0:
+            return True
+    return False
+
+
 def _side_scan(raw, sides=("L", "R")):
     """(2026-12-04) 관측 화면 좌우 끝에 걸린 물체(좌표가 틀림)와 화면 밖 물체를 밑판만 돌린 시선으로 다시 본다.
     - 관측 화면 그쪽 끝에 걸린 물체는 옆 시선에서 같은 클래스를 찾으면 옆 시선 결과로 바꾼다
@@ -206,15 +226,29 @@ def _side_scan(raw, sides=("L", "R")):
         edge = [o for o in raw if not o.get("view_deg") and o.get("box") and on_edge(o["box"])]
         replaced = []
         for e in edge:
-            same = [s for s in side_new if s["cls"] == e["cls"] and s not in replaced]
-            if not same:
-                continue
-            # 관측 화면 끝 물체는 옆 시선의 가장 가까운 같은 종류 물체로 '반드시' 바꾼다 (12/4 sim: 지운 뒤
-            # 옆 시선 물체가 근처 다른 병과 '같은 물체'로 버려져 병 하나가 사라졌음)
+            free = [s for s in side_new if s not in replaced]
+            # (12/7) 잘린 화면은 종류도 틀리기 쉽다 (잘린 정상 지우개 -> defective). 종류가 달라도 위치가 가까우면
+            # 같은 물체로 보고 온전히 보인 옆 시선 판정으로 바꾼다. 예전엔 같은 종류만 짝지어, 종류가 다르면
+            # 옆 시선의 맞는 판정이 '이미 있는 물체 25mm 안'으로 버려지고 잘린 판정이 남았다.
+            near = []
             if e.get("x") is not None:
-                s = min(same, key=lambda q: math.hypot(q["x"] - e["x"], q["y"] - e["y"]))
+                near = [s for s in free if math.hypot(s["x"] - e["x"], s["y"] - e["y"]) <= EDGE_PAIR_MM]
+            if near:
+                s = min(near, key=lambda q: math.hypot(q["x"] - e["x"], q["y"] - e["y"]))
             else:
-                s = same[0]
+                same = [s for s in free if s["cls"] == e["cls"]]
+                if not same:
+                    continue
+                # 관측 화면 끝 물체는 옆 시선의 가장 가까운 같은 종류 물체로 '반드시' 바꾼다 (12/4 sim: 지운 뒤
+                # 옆 시선 물체가 근처 다른 병과 '같은 물체'로 버려져 병 하나가 사라졌음)
+                if e.get("x") is not None:
+                    s = min(same, key=lambda q: math.hypot(q["x"] - e["x"], q["y"] - e["y"]))
+                else:
+                    s = same[0]
+            if s["cls"] != e["cls"]:
+                print("[옆시선 %s] 잘린 화면 %s -> 옆 시선 %s 판정으로 바꿈" % (side, e["cls"], s["cls"]))
+            if e.get("box"):
+                _EDGE_REPLACED.append(list(e["box"]))
             replaced.append(s)
             s["side_replaced"] = True   # (12/5 ID) 관측 화면 끝 물체를 대신함 -> 관측 화면 안쪽이어도 옆 시선 표를 받음
             if e.get("box"):
@@ -427,6 +461,13 @@ def _assign_ids(raw, look_frames):
         # 제어와 같은 겹침 합치기를 프레임마다 (같은 물체의 bita500·defective 겹친 상자가 번호 2개로 갈라지지 않게)
         frames = [_dedupe_overlapping_objects([dict(o) for o in f if _obs_ok(o)], iou_thres=0.45)
                   for f in frames]
+        # (12/7) 관측 화면 좌우 끝에 잘린 상자: 옆 시선으로 바꾼 물체면 관측 자세 표에서 뺀다 (옆 시선 표로 번호·판정).
+        # 안 바꾼 것(옆 시선 없음·못 찾음)은 남기되 edge_clip 표시 -> 출석부가 온전히 본 판정을 이것으로 뒤집지 않음
+        frames = [[d for d in f if not _edge_replaced_box(d)] for f in frames]
+        for f in frames:
+            for d in f:
+                if _edge_clipped(d.get("box")):
+                    d["edge_clip"] = True
         # 잡음 지우기·check 는 이번 관측이 관측 자세에서 찍은 것일 때만 (다른 자세면 시야를 모름)
         look_view = _make_in_view(0.0) if (look_frames is not None and _at_look()) else None
         seen = _REG.update_frames(frames, source="look", in_view=look_view)
@@ -437,7 +478,9 @@ def _assign_ids(raw, look_frames):
                 continue
             near = [(math.hypot(p["x"] - o["x"], p["y"] - o["y"]), oid) for oid, p in look_pos
                     if p is not None and oid not in used]
-            near = [d for d in near if d[0] <= _REG.match_mm]
+            lim = (max(_REG.match_mm, getattr(object_registry, "CLIP_MATCH_MM", 0.0))
+                   if _edge_clipped(o.get("box")) else _REG.match_mm)   # (12/7) 잘린 상자는 좌표가 밀림
+            near = [d for d in near if d[0] <= lim]
             if near:
                 ids[i] = min(near)[1]
                 used.add(ids[i])
@@ -652,6 +695,7 @@ def observe_scene(move_to_look=False, include_image=True, include_crops=True, to
 
     look_frames = None
     _SIDE_FRAMES.clear()
+    del _EDGE_REPLACED[:]
     if ID_REGISTRY and _REG is not None and hasattr(detect_bridge, "detect_frames"):
         best, look_frames = detect_bridge.detect_frames()
         raw = detect_bridge.enrich(best)

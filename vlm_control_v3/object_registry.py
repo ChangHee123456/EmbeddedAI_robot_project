@@ -37,6 +37,7 @@ DEFECT_MIN_SCORE = 0.8  # OR 합치기에서 defective 로 인정할 최소 점�
 POS_ALPHA = 0.3        # 위치 갱신 비율 (새 관측 쪽 무게). 멈춘 물체라 천천히 따라감
 # (12/5 저녁) 판정 방식. "hybrid" = 이번 관측 우선, 애매할 때만 기록 / "vote" = 예전 긴 기억 다수결 (docs/20261205_id_judge_review.md)
 JUDGE_MODE = "hybrid"
+CLIP_MATCH_MM = 60.0   # (12/7) 화면 끝에 잘린 상자(edge_clip)로만 보인 물체를 기존 번호와 짝짓는 거리 (잘리면 바닥 좌표가 밀림)
 CLEAR_AGREE = 0.6      # hybrid: 이번 관측 프레임 중 이 비율 이상이 같은 클래스면 '분명' (3장 중 2장)
 CLEAR_SCORE = 0.70     # hybrid: 그 클래스의 평균 점수가 이 이상이어야 '분명'
 OBS_HIST_N = 5         # hybrid: 애매할 때 참고하는 최근 관측 수 (관측 한 번 = 1표, 점수 가중)
@@ -237,9 +238,12 @@ class ObjectRegistry(object):
 
         # 2) 묶음을 출석부 번호와 짝짓는다 (1:1, 거리순)
         live = [t for t in self._tracks.values() if t.status != "moved"]
+
+        def _lim(c):   # (12/7) 화면 끝에 잘린 상자로만 보인 묶음은 좌표가 밀리므로 더 넓게 짝짓는다
+            return max(self.match_mm, CLIP_MATCH_MM) if all(h[2].get("edge_clip") for h in c["hits"]) else self.match_mm
         pairs = sorted((_dist((c["x"], c["y"]), (t.x, t.y)), ci, t.id)
                        for ci, c in enumerate(clusters) for t in live
-                       if _dist((c["x"], c["y"]), (t.x, t.y)) <= self.match_mm)
+                       if _dist((c["x"], c["y"]), (t.x, t.y)) <= _lim(c))
         c_to_id, used = {}, set()
         for dd, ci, tid in pairs:
             if ci in c_to_id or tid in used:
@@ -252,24 +256,33 @@ class ObjectRegistry(object):
         for ci, c in enumerate(clusters):
             frames_seen = len(set(h[0] for h in c["hits"]))
             tid = c_to_id.get(ci)
+            # (12/7) 화면 끝에 잘린 상자로만 보였으면(edge_clip) 좌표·종류가 틀리기 쉽다. 이미 온전히 본 판정이 있는
+            # 물체는 번호·'보임'만 갱신하고 판정과 위치는 그대로 둔다 (잘린 정상품이 불량으로 뒤집히던 문제)
+            clip_only = all(h[2].get("edge_clip") for h in c["hits"])
+            keep_judge = (tid is not None and clip_only and self._tracks[tid].cur is not None
+                          and not self._tracks[tid].cur.get("clip"))
             if tid is None:
                 if frames_seen < need:
                     continue
                 tid = self._next
                 self._next += 1
                 self._tracks[tid] = _Track(tid, c["x"], c["y"], now)
-            else:   # 이미 있던 물체: 위치를 천천히 따라감
+            elif not keep_judge:   # 이미 있던 물체: 위치를 천천히 따라감
                 t = self._tracks[tid]
                 t.x += POS_ALPHA * (c["x"] - t.x)
                 t.y += POS_ALPHA * (c["y"] - t.y)
             t = self._tracks[tid]
-            for fi, di, d in c["hits"]:          # 프레임마다 1표
-                t.vote(source, d.get("cls"), d.get("score", 0.0))
-            t.observe(source, [(d.get("cls"), d.get("score", 0.0)) for fi, di, d in c["hits"]], len(frames))
+            if not keep_judge:
+                for fi, di, d in c["hits"]:          # 프레임마다 1표
+                    t.vote(source, d.get("cls"), d.get("score", 0.0))
+                t.observe(source, [(d.get("cls"), d.get("score", 0.0)) for fi, di, d in c["hits"]], len(frames))
+                if clip_only:
+                    t.cur["clip"] = True
             best = max(c["hits"], key=lambda h: h[2].get("score", 0.0))[2]
             t.status, t.miss, t.last_t = "seen", 0, now
             t.obs_seen += 1
-            t.extra = dict((k, v) for k, v in best.items() if k not in ("x", "y", "cls", "score"))
+            if not keep_judge:   # 잘린 상자의 모양 정보(real_cls·shape)로 온전히 본 정보를 덮지 않음
+                t.extra = dict((k, v) for k, v in best.items() if k not in ("x", "y", "cls", "score"))
             result.append({"id": tid, "det": best, "frames": frames_seen,
                            "det_index": [(h[0], h[1]) for h in c["hits"]]})
 
