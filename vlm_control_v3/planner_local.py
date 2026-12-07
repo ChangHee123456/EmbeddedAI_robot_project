@@ -172,6 +172,16 @@ def _match_objects(text, objects, used_ids):
 def _resolve_condition(command, objects):
     """'~가 있으면 A, 없으면 B' 및 '~가 없으면 A, 있으면 B' 조건문을 현재 장면 기준으로 치환한다."""
     prefix_pat = r"^(.*(?:,|마지막에|그\s*다음(?:에)?|정리하고|넣고|옮기고|버리고|치우고)\s+)?"
+
+    def _inherit_subject(chosen_part, other_part):
+        if _find_classes(chosen_part) or _find_defect_kinds(chosen_part):
+            return chosen_part
+        if _find_classes(other_part) or _find_defect_kinds(other_part):
+            subj = re.sub(r"\s*(?:왼쪽|좌측|오른쪽|우측).*$", "", other_part).strip()
+            if subj:
+                return subj + " " + chosen_part
+        return chosen_part
+
     # 패턴 1: X 있으면 A, 없으면 B
     m1 = re.search(
         prefix_pat + r"([^,]+?)(?:이|가)?\s*있으면\s*(.+?)(?:,|(?:\s*(?:옮기고|넣고|버리고|치우고|하고))|\s)+(?:없으면|아니면)\s*(.+)",
@@ -181,7 +191,7 @@ def _resolve_condition(command, objects):
         prefix = (m1.group(1) or "").strip()
         cond_part, then_part, else_part = m1.group(2), m1.group(3), m1.group(4)
         cond_objs = _match_objects(cond_part, objects, set())
-        chosen = then_part.strip() if cond_objs else else_part.strip()
+        chosen = then_part.strip() if cond_objs else _inherit_subject(else_part.strip(), then_part.strip())
         if cond_objs and not _find_classes(chosen) and not _find_defect_kinds(chosen):
             chosen = cond_part.strip() + " " + chosen
         return (prefix + ", " + chosen) if prefix else chosen
@@ -195,7 +205,7 @@ def _resolve_condition(command, objects):
         prefix = (m2.group(1) or "").strip()
         cond_part, absent_part, present_part = m2.group(2), m2.group(3), m2.group(4)
         cond_objs = _match_objects(cond_part, objects, set())
-        chosen = present_part.strip() if cond_objs else absent_part.strip()
+        chosen = _inherit_subject(present_part.strip(), absent_part.strip()) if cond_objs else absent_part.strip()
         if cond_objs and not _find_classes(chosen) and not _find_defect_kinds(chosen):
             chosen = cond_part.strip() + " " + chosen
         return (prefix + ", " + chosen) if prefix else chosen
