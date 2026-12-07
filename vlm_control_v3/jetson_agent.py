@@ -944,6 +944,12 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
         r = math.hypot(gx, gy) or 1.0
         gx = gx + gx / r * sort_l2.BITA_FWD
         gy = gy + gy / r * sort_l2.BITA_FWD
+    elif (sort_l2.effective_cls(o_eff) == "AA" and getattr(sort_l2, "AA_HORIZ_FWD", 0.0) != 0.0
+          and o_eff.get("width_mm") and o_eff.get("depth_mm")
+          and o_eff["width_mm"] > 1.3 * o_eff["depth_mm"]):
+        r = math.hypot(gx, gy) or 1.0
+        gx = gx + gx / r * sort_l2.AA_HORIZ_FWD
+        gy = gy + gy / r * sort_l2.AA_HORIZ_FWD
 
     open0 = arm.GRIP_OPEN
     pre = sort_l2.preshape_open(o_eff, roll)
