@@ -141,8 +141,9 @@ button.status.busy .dot::before { animation: blink .8s infinite alternate; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 
 /* ===== 운전 ===== */
-#page-drive { overflow: hidden; }
-.drive { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); gap: 16px; }
+/* (12/7) 창 높이가 낮으면 아래(검출 칩·초기화·로그)가 잘리던 문제 -> 일정 높이 밑으로는 페이지 스크롤 */
+#page-drive { overflow: auto; }
+.drive { flex: 1; min-height: 600px; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); gap: 16px; }
 .stream-panel { min-height: 0; }
 .stream-wrap { position: relative; background: var(--stream-bg); flex: 1; min-height: 240px; }
 .stream-wrap img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -151,7 +152,7 @@ button.status.busy .dot::before { animation: blink .8s infinite alternate; }
 .stream-empty small { color: #6f7a8c; max-width: 360px; }
 .objects { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--line); }
 /* (12/5) 검출 칩 줄 오른쪽 끝에 [초기화] (수동 제어의 '새 판으로 초기화'를 옮김) */
-.obj-bar { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-right: 14px; }
+.obj-bar { flex: none; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-right: 14px; }
 .obj-bar .objects { flex: 1; border-top: 0; }
 .board-reset { flex: none; border-style: dashed; }
 .board-reset:hover { border-color: var(--warn); }
@@ -159,7 +160,7 @@ button.status.busy .dot::before { animation: blink .8s infinite alternate; }
 .obj b { color: var(--accent); margin-right: 4px; }
 .obj.defect b { color: var(--err); }
 .mini-log { border-top: 1px solid var(--line); padding: 8px 14px; font: 12px/1.7 ui-monospace, Consolas, monospace; color: var(--muted);
-  height: 96px; overflow: hidden; }
+  height: 96px; flex: none; overflow-y: auto; }
 .mini-log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-log .t { color: var(--faint); margin-right: 8px; }
 
@@ -251,6 +252,11 @@ button.status.busy .dot::before { animation: blink .8s infinite alternate; }
 .form { display: flex; flex-direction: column; gap: 18px; }
 .form label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
 .form .row { display: flex; gap: 8px; }
+/* (12/7) 환경설정: 패널이 창 높이에 눌려 아래가 잘리던 문제 -> 패널은 줄이지 않고 페이지가 스크롤 */
+#page-settings .panel { flex: none; }
+/* 체크박스 줄은 세로 가운데 정렬이 아니라 [□ 글자] 한 줄로 */
+.form label.check { flex-direction: row; align-items: center; gap: 8px; }
+.form label.check input { width: 16px; height: 16px; flex: none; margin: 0; }
 .form .row input { flex: 1; }
 .kv { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .kv span { color: var(--muted); }
@@ -275,7 +281,7 @@ button.status.busy .dot::before { animation: blink .8s infinite alternate; }
   .estop { position: fixed; left: 16px; right: 16px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 21; padding: 13px; font-size: 15px; }
   .page { padding: 12px 16px; overflow: visible; }
   #page-drive { overflow: visible; }
-  .drive { grid-template-columns: 1fr; }
+  .drive { grid-template-columns: 1fr; min-height: 0; }
   .stream-wrap { aspect-ratio: 4 / 3; flex: none; min-height: 0; }
   .chat-panel { height: 70vh; }
   .kpis { grid-template-columns: repeat(2, 1fr); }

@@ -6,6 +6,7 @@
 cls 는 우리 YOLO 클래스 이름 (sort_l2 / detect_bridge 와 같음).
 """
 import math
+import os
 import random
 
 # cls: 모양 정의. 길이 mm, 질량 g.  ※ '가정' 표시는 실측 필요
@@ -120,7 +121,27 @@ def build(scene, jitter=0.0, seed=None):
             yaw += rng.uniform(-3 * jitter, 3 * jitter)
         items.append(("obj%d_%s" % (i, cls), cls, x, y, yaw))
     xml = "\n    ".join(body_xml(*it) for it in items)
+    if os.environ.get("SIM_BOXES", "0") == "1":
+        xml += "\n    " + boxes_xml()
     return xml, items
+
+
+# 2026-12-07: 실물 박스 (안쪽 205 x 110, 벽 높이 66, 긴 쪽 앞뒤). 가운데는 vlm_control_v3/sort_l2.BOX_CENTER 와 같게.
+# SIM_BOXES=1 일 때만 넣는다 (예전 결과와 비교할 땐 끔). 벽이 없으면 위에서 놓은 물체가 굴러 나가 실패로 판정됨
+BOX_CENTERS = [(15.0, 168.0), (25.0, -168.0)]
+BOX_IN = (205.0, 110.0)
+BOX_H, BOX_T = 66.0, 4.0
+
+
+def boxes_xml():
+    g = []
+    L, W = BOX_IN
+    for cx, cy in BOX_CENTERS:
+        for dx, dy, hx, hy in ((L / 2 + BOX_T / 2, 0, BOX_T / 2, W / 2 + BOX_T), (-L / 2 - BOX_T / 2, 0, BOX_T / 2, W / 2 + BOX_T),
+                               (0, W / 2 + BOX_T / 2, L / 2, BOX_T / 2), (0, -W / 2 - BOX_T / 2, L / 2, BOX_T / 2)):
+            g.append('<geom type="box" pos="%s %s %s" size="%s %s %s" rgba="0.75 0.6 0.4 0.6"/>'
+                     % (_m(cx + dx), _m(cy + dy), _m(BOX_H / 2), _m(hx), _m(hy), _m(BOX_H / 2)))
+    return '<body name="boxes" pos="0 0 0">%s</body>' % "".join(g)
 
 # 물체별 단독 시험: l2_basic 과 같은 자리에 하나만 (연쇄 실패와 진짜 잡기 실패를 나누기 위함). 예: --scene solo_AA
 # 공을 두 H(기존 큐브 H / v3 마커 H) 모두의 화면 안쪽에 둔 단독 시험 (l2_basic 의 (270,-90)은 v3 H 에서 화면 오른쪽 끝에 잘림)
