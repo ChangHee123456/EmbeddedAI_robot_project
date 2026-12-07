@@ -284,5 +284,32 @@ class TestHybrid(unittest.TestCase):
         self.assertEqual(self.r.get(0)["cls"], "defective")
 
 
+class TestHandover(unittest.TestCase):
+    """(12/7) 옮겨진 물체 이어받기"""
+    def setUp(self):
+        reg_mod.JUDGE_MODE = "hybrid"
+        self.r = ObjectRegistry()
+
+    def test_moved_nocap_keeps_judgement(self):
+        f = lambda c, x, y: [[det(c, x, y)]] * 3
+        self.r.update_frames(f("bita500", 265, 40), in_view=look_view)
+        self.r.add_judgement(0, "high", "defective", 0.94)          # 손목 올림: 뚜껑 없음
+        self.r.update_frames(f("bita500", 230, -20), in_view=look_view)   # 사람이 옮김 -> 새 번호 1
+        self.assertEqual(self.r.get(1)["cls"], "bita500")
+        self.assertTrue(self.r.handover(0, 1))
+        o = self.r.get(0)
+        self.assertEqual((o["cls"], round(o["x"]), round(o["y"])), ("defective", 230, -20))
+        self.assertIsNone(self.r.get(1))
+        self.r.update_frames(f("bita500", 230, -20), in_view=look_view)   # 다음 관측도 같은 번호
+        self.assertEqual([t["id"] for t in self.r.snapshot()], [0])
+
+    def test_handover_refuses_moved_or_missing(self):
+        self.r.update_frames([[det("cup", 230, 40)]] * 3, in_view=look_view)
+        self.assertFalse(self.r.handover(0, 5))
+        self.r.mark_moved(0)
+        self.r.update_frames([[det("cup", 180, 0)]] * 3, in_view=look_view)
+        self.assertFalse(self.r.handover(0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

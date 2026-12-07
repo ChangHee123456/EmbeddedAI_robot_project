@@ -73,6 +73,9 @@ ID_JUDGE = True
 #   병 뚜껑은 가장 최근 손목 올림(0.8 이상)과 OR. "vote" = 예전 긴 기억 다수결(최근 10표). 검토: docs/20261205_id_judge_review.md
 ID_JUDGE_MODE = "hybrid"
 JUDGE_LOG = True            # (12/5 저녁) 관측마다 번호별 판정을 logs/judge_YYYYMMDD.jsonl 에 남김 (방식 비교·기준값 조정용)
+# (12/7) 집기 직전 재관측에서 요청 번호가 안 보이면, 이번에 새로 생긴 번호 중 종류가 맞는 물체가 옛 번호를 이어받음
+#   (계획 뒤 사람이 물체를 25mm 넘게 옮긴 경우). 옛 번호의 판정 기록(뚜껑 없는 병의 손목 올림 판정 등)이 따라감.
+ID_HANDOVER = True
 ID_TEMP_BASE = 100          # 좌표가 없는 물체(위아래 모두 잘림 등)에 주는 임시 번호 시작값 (출석부 번호와 겹치지 않게)
 try:
     import object_registry
@@ -797,6 +800,57 @@ def fast_state():
     }
 
 
+def _kinds(*vals):
+    return set(v for v in vals if v)
+
+
+def _handover_target(fresh_objs, target_id, target_cls, real_cls, exp_x, exp_y, first_new_id=None):
+    """(12/7) 요청 번호가 재관측에 없을 때: 요청 번호가 마지막으로 보인 뒤에 처음 나타난 번호 중 종류가 맞고
+    닿는 것을 옛 번호가 이어받는다 (출석부 handover). 맞는 게 없으면 None -> 예전 방식(클래스 + 위치).
+    (여러 단계 계획에서 앞 단계 재관측 때 이미 새 번호를 받은 경우도 포함 - sim R6-1)"""
+    if not (ID_HANDOVER and ID_REGISTRY and _REG is not None) or target_id is None:
+        return None
+    if any(o.get("id") == target_id for o in fresh_objs):
+        return None                                   # 옛 번호가 보이긴 함(닿지 않음 등) -> 이어받기 아님
+    old = _REG.get_any(target_id)                     # 관측 한 번만 보고 옮겨지면 잡음으로 지워졌을 수 있음 -> 보관분도 봄
+    if old is None:
+        return None
+    tk = _kinds(target_cls, real_cls, old.get("cls"), old.get("real_cls"), old.get("shape"), _ID_SHAPE.get(target_id))
+    cands = []
+    for o in fresh_objs:
+        oid = o.get("id")
+        if oid is None or oid >= ID_TEMP_BASE or o.get("x") is None:
+            continue
+        rec = _REG.get(oid)
+        if rec is None or rec.get("first_t") is None or rec["first_t"] <= old.get("last_t", 0):
+            continue                                  # 요청 번호가 사라지기 전부터 있던 물체는 후보 아님
+        ok_ = _kinds(o.get("obs_cls"), o.get("cls"), o.get("real_cls"), o.get("shape"))
+        rt, ro = tk - {"defective"}, ok_ - {"defective"}
+        same = bool(rt & ro) if (rt and ro) else bool(tk & ok_)
+        if same:
+            cands.append(o)
+    if not cands:
+        print("[ID] #%s 이어받을 새 물체 없음 (종류 %s) -> 예전 방식" % (target_id, sorted(tk)))
+        return None
+    ref = (exp_x, exp_y) if exp_x is not None and exp_y is not None else (old["x"], old["y"])
+    c = min(cands, key=lambda o: math.hypot(o["x"] - ref[0], o["y"] - ref[1]))
+    new_id = c["id"]
+    if not _REG.handover(target_id, new_id):
+        return None
+    c["id"] = target_id
+    c["handover_from"] = new_id
+    if c.get("obs_cls"):
+        c["cls"] = c["obs_cls"]
+    _apply_id_judge(c)                                # 옛 번호의 판정 기록으로 다시 판정
+    ok_reach, reason = _check_reachability(c)
+    eff_cls = c.get("real_cls") or c.get("shape") or c["cls"]
+    c["label_ko"] = LABEL_KO.get(eff_cls, eff_cls)
+    c["reachable"], c["unreachable_reason"] = ok_reach, reason
+    print("[ID] #%s 옮겨진 것으로 보고 새 번호 #%s 를 이어받음: %s (%.0f, %.0f)%s"
+          % (target_id, new_id, c["cls"], c["x"], c["y"], "" if ok_reach else " - 닿지 않음: %s" % reason))
+    return c if ok_reach else None
+
+
 def _find_by_id(fresh_objs, target_id):
     """(2026-12-05 ID 완전 도입) 재관측 목록에서 요청 번호와 같은 물체 (클래스는 안 봄). 닿지 않으면 None."""
     for o in fresh_objs:
@@ -1276,11 +1330,24 @@ class AgentHandler(BaseHTTPRequestHandler):
                     if reobserve:
                         # (12/5 저녁) 번호로 찾기는 판정 방식과 따로: 번호 기록만 켜져 있어도 번호로 찾는다
                         by_id = bool(ID_REGISTRY and _REG is not None) and target_id is not None
+                        first_new_id = _REG._next if by_id else 0
                         fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False,
                                                       side_scan=_sides_for(exp_x, exp_y) if SIDE_SCAN else ())
                         if not _id_judge_on():
                             _apply_judged(fresh_objs)   # ID_JUDGE 면 판정 기록이 같은 일을 함
                         target = _find_by_id(fresh_objs, target_id) if by_id else None
+                        if target is None and by_id:
+                            target = _handover_target(fresh_objs, target_id, target_cls, real_cls, exp_x, exp_y, first_new_id)
+                        # (12/7) 번호도 못 찾고 이어받을 새 물체도 없으면, 종류로 찾기 전에 좌우를 모두 본다
+                        #   (옮겨진 물체가 정면 화면 밖이면 종류로 찾기가 화면 안의 같은 종류 다른 물체를 집음, sim 확인)
+                        if target is None and by_id and ID_HANDOVER and SIDE_SCAN:
+                            time.sleep(0.4)
+                            fresh_objs, _ = observe_scene(move_to_look=False, include_image=False, include_crops=False,
+                                                          side_scan=("L", "R"))
+                            target = _find_by_id(fresh_objs, target_id)
+                            if target is None:
+                                target = _handover_target(fresh_objs, target_id, target_cls, real_cls, exp_x, exp_y,
+                                                          first_new_id)
                         if target is None:
                             target = _find_nearest_reachable(
                                 fresh_objs, target_cls, exp_x, exp_y, max_dist=match_radius, alt_cls=real_cls
@@ -1292,6 +1359,9 @@ class AgentHandler(BaseHTTPRequestHandler):
                             if not _id_judge_on():
                                 _apply_judged(fresh_objs)
                             target = _find_by_id(fresh_objs, target_id) if by_id else None
+                            if target is None and by_id:
+                                target = _handover_target(fresh_objs, target_id, target_cls, real_cls, exp_x, exp_y,
+                                                          first_new_id)
                             if target is None:
                                 target = _find_nearest_reachable(
                                     fresh_objs, target_cls, exp_x, exp_y, max_dist=match_radius, alt_cls=real_cls

@@ -181,6 +181,7 @@ class ObjectRegistry(object):
         """사용자 초기화 (새 장면·새 명령). 번호도 0부터 다시."""
         self._tracks = {}
         self._next = 0
+        self._gone = {}        # (12/7) 잡음으로 지운 번호를 잠시 보관 -> 집기 요청이 찾으면 이어받기(handover)로 되살림
 
     # ---- 갱신 ----
     def update(self, dets, source="look", in_view=None, now=None):
@@ -282,6 +283,9 @@ class ObjectRegistry(object):
                 if t.obs_seen <= 1:
                     # 관측 한 번에만 보였다가 시야 안인데 다시 안 보임 -> 잡음(오검출)으로 보고 삭제
                     del self._tracks[t.id]
+                    self._gone[t.id] = t
+                    if len(self._gone) > 50:
+                        self._gone.pop(min(self._gone))
                     continue
                 t.miss += 1
                 if t.miss >= MISS_LIMIT:
@@ -300,6 +304,30 @@ class ObjectRegistry(object):
             t.high_last = (cls, float(score))
         return True
 
+    def handover(self, old_id, new_id):
+        """(12/7) 옮겨진 물체 이어받기: 새로 생긴 번호(new_id)가 사실은 옛 번호(old_id) 물체를 누가 옮긴 것일 때,
+        옛 번호가 새 위치·새 관측을 넘겨받고 새 번호는 지운다. 판정 기록·손목 올림 판정은 옛 번호 것을 유지한다.
+        반환: 성공 여부."""
+        o, n = self._tracks.get(old_id) or self._gone.get(old_id), self._tracks.get(new_id)
+        if o is None or n is None or old_id == new_id or o.status == "moved":
+            return False
+        self._gone.pop(old_id, None)
+        self._tracks[old_id] = o
+        o.x, o.y = n.x, n.y
+        for src, q in n.votes.items():
+            for c, sc in q:
+                o.vote(src, c, sc)
+        o.obs_hist.extend(n.obs_hist)
+        if n.cur is not None:
+            o.cur = n.cur
+        if n.high_last:
+            o.high_last = n.high_last
+        o.status, o.miss, o.last_t = "seen", 0, n.last_t
+        o.obs_seen += n.obs_seen
+        o.extra = n.extra
+        del self._tracks[new_id]
+        return True
+
     def mark_moved(self, oid):
         """집어서 옮기기 성공. 목록에서 빠진다(번호는 다시 쓰지 않음)."""
         t = self._tracks.get(oid)
@@ -309,6 +337,11 @@ class ObjectRegistry(object):
         return True
 
     # ---- 조회 ----
+    def get_any(self, oid):
+        """(12/7) 지금 목록 또는 잡음으로 잠시 보관한 번호 (옮긴 것 제외). 이어받기 판단용."""
+        t = self._tracks.get(oid) or self._gone.get(oid)
+        return None if t is None or t.status == "moved" else self._as_dict(t)
+
     def get(self, oid):
         t = self._tracks.get(oid)
         return None if t is None or t.status == "moved" else self._as_dict(t)
@@ -335,6 +368,7 @@ class ObjectRegistry(object):
         o.update({
             "id": t.id, "cls": c, "score": round(sc, 3), "decided_by": src,
             "x": round(t.x, 1), "y": round(t.y, 1), "status": t.status,
+            "first_t": t.first_t, "last_t": t.last_t,
             "sources": dict((s, self._src_summary(t, s)) for s in t.votes),
             "now": dict(t.cur) if t.cur else None,
             "hist": [list(h) for h in t.obs_hist],

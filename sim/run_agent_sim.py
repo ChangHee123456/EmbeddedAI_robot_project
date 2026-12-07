@@ -74,7 +74,8 @@ def run_once(args):
     if "@" in args.scene:     # 장면 직접 적기: "bita_label@200,0;bita500@260,-35"
         scenes.SCENES[args.scene] = [(c, float(xy.split(",")[0]), float(xy.split(",")[1]), 0)
                                      for c, xy in (it.split("@") for it in args.scene.split(";"))]
-    sim = sim_core.Sim(args.scene, args.jitter, args.seed, look=look, servo_err=args.servo_err)
+    sim = sim_core.Sim(args.scene, args.jitter, args.seed, look=look, servo_err=args.servo_err,
+                       view=getattr(args, "view", False), speed=getattr(args, "speed", 1.0))
     st = sim_core.SimTime(sim)
 
     fake = types.ModuleType("Arm_Lib")
@@ -156,6 +157,12 @@ def run_once(args):
         print("  [실행 %d] 요청 %s(%s) -> %s : %s %s" % (i + 1, s["req_cls"], s["req_real"], s["box"],
                                                     "성공" if s["ok"] else "실패", s["note"]))
     print("RESULT " + json.dumps(dict(status=status, rows=rows, steps=steps), ensure_ascii=False))
+    if sim.viewer is not None:                     # --view: 창을 닫을 때까지 마지막 장면 유지
+        print("[보기] 끝났습니다. 창을 닫으면 종료")
+        import time as _t
+        while sim.viewer.is_running():
+            sim.viewer.sync()
+            _t.sleep(0.05)
 
 
 def sim_core_move(sim, name, x, y):
@@ -270,6 +277,8 @@ def main():
     ap.add_argument("--high-miss", default="", help="손목 올림 화면에서 검출 안 되는 물체 종류 (예: bita_label)")
     ap.add_argument("--move", default="", help="첫 실행 직전 물체 옮김 'obj1_bita_nocap:230,60' (R6-1 흉내)")
     ap.add_argument("--trials", type=int, default=0)
+    ap.add_argument("--view", action="store_true", help="3D 창으로 보기 (--trials 없이)")
+    ap.add_argument("--speed", type=float, default=1.0, help="--view 재생 속도 배율")
     args = ap.parse_args()
     if args.trials:
         run_trials(args)
