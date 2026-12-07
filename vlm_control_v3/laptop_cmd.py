@@ -482,6 +482,14 @@ def main():
                     print("[오류] %s" % e)
             continue
 
+        if pending_cmd:
+            # 이전 되묻기 답변이 아니라 완전히 새로운 전체 명령(길이 15자 이상 + 박스 + 동작어)을 입력하면 이전 대기 자동 해제
+            _has_box = any(w in line for w in ("왼쪽", "좌측", "오른쪽", "우측"))
+            _has_act = any(w in line for w in ("옮겨", "넣어", "버려", "정리", "치워", "놓아", "놔"))
+            if len(line) >= 15 and _has_box and _has_act:
+                print("  [안내] 새 명령으로 인식해 이전 되묻기 대기를 초기화합니다.")
+                pending_cmd = None
+
         full_cmd = line if not pending_cmd else ("%s (추가 지정: %s)" % (pending_cmd, line))
         try:
             result = run_once(
