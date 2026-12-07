@@ -34,19 +34,26 @@ def slim_objects_for_prompt(objects):
     """LLM에 넘길 깔끔한 장면 요약 목록 (불필요한 픽셀 소수점 등을 제거해 토큰 절약 및 혼동 방지)."""
     out = []
     for o in objects:
+        eff_real = o.get("real_cls") or o.get("shape")
         item = {
             "id": o["id"],
             "cls": o["cls"],
-            "label_ko": o.get("label_ko") or LABEL_KO.get(o["cls"], o["cls"]),
+            "label_ko": (
+                LABEL_KO.get(eff_real, o.get("label_ko") or LABEL_KO.get(o["cls"], o["cls"]))
+                if o["cls"] == "defective" and eff_real
+                else (o.get("label_ko") or LABEL_KO.get(o["cls"], o["cls"]))
+            ),
             "x": o.get("x"),
             "y": o.get("y"),
             "pos_hint": o.get("pos_hint", ""),
             "reachable": bool(o.get("reachable", True)),
         }
-        if o.get("real_cls"):
-            item["real_cls"] = o["real_cls"]
+        if eff_real:
+            item["real_cls"] = eff_real
         if o.get("condition_ko"):
             item["condition_ko"] = o["condition_ko"]
+        elif o["cls"] == "defective":
+            item["condition_ko"] = "불량품"
         if o.get("defect_kinds"):
             item["defect_kinds"] = o["defect_kinds"]
         if "has_cap" in o and o["has_cap"] is not None:

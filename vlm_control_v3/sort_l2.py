@@ -21,8 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # 물체별 잡는 높이 (그리퍼 끝 z, mm) 와 그리퍼 닫는 각도
 GRASP = {            # cls: (z, grip)
     "square": (15, 170),     # 노랑 큐브 30 mm
-    "AA": (8, 170),
-    "eraser": (12, 170),
+    "AA": (8, 175),          # 12/7: 얇은 14mm 건전지 파지력 강화 (170 -> 175)
+    "eraser": (10, 170),     # 12/7: 바닥 밀착 (12 -> 10)
     "ball": (18, 170),
     "cup": (25, 120),        # 정상 컵은 cup_grasp(CUP_GRIP=178) 사용
     "bita500": (60, 145),    # 2026-12-01: 실측 115도 정지 -> 135. 12/5: 135 는 들 때 병이 미끄러짐(118->134) -> 145 (실물 112~115 유지)
@@ -114,8 +114,8 @@ def grasp_of(o):
     """(잡는 높이 z, 닫는 값, 둥근 물체 여부). defective 내부 4종도 실제 형상에 맞는 파지법을 적용한다."""
     eff = effective_cls(o)
     if o["cls"] == "defective" and eff == "cup" and not DEFECTIVE_CUP_LIKE_NORMAL:
-        # 찌그러진 종이컵은 테두리 벽 집기 대신 몸통 중간을 파지 (130 -> 150: 그리퍼 더 좁혀 미끄러짐 방지)
-        return 35.0, 150, False
+        # 찌그러진 종이컵은 테두리 벽 집기 대신 몸통 중간을 파지 (12/7: z=35->30, grip=150->170 헐거움·빈손 오판 방지)
+        return 30.0, 170, False
     z, grip = GRASP.get(eff, GRASP["defective"])
     rnd = is_round(o)
     if rnd:
@@ -126,7 +126,7 @@ def grasp_of(o):
     return z, grip, rnd
 
 
-ELONG_CLS = ("AA", "eraser", "defective", "bita500")
+ELONG_CLS = ("defective", "bita500")   # 12/7: AA/eraser 는 손목 회전 시 기울기 높이차·우측 각도 어긋남으로 전패 -> roll=0 고정
 ELONG_RATIO = 1.5
 FINGER_CLOSE = "lateral"
 SQUARE_ROLL = os.environ.get("SQUARE_ROLL", "1") == "1"   # 2026-12-04: 정육면체 손목을 면 방향에 맞춤 (0 이면 예전처럼 회전 0)
@@ -185,26 +185,57 @@ def roll_of(o):
     return 90.0 if long_axis == FINGER_CLOSE else 0.0
 
 
-CUP_BELOW_RIM = 15.0         # 컵 테두리에서 이만큼 아래 벽을 집는다 (mm)
-CUP_GRIP = 178               # 얇은 종이컵 벽이 틈으로 빠지지 않게 완전 밀착 (160 -> 178, 2026-12-01)
-DEFECTIVE_CUP_LIKE_NORMAL = False  # True: 불량 종이컵도 정상 컵처럼 테두리 벽 파지(cup_grasp). False: 기존 몸통 파지(z=35, grip=150)
+CUP_BELOW_RIM = 15.0         # 컵 테두리에서 이만큼 아래 벽을 집는다 (mm, 말린 테두리 턱 바로 아래)
+CUP_GRIP = 180               # 얇은 종이컵 벽이 틈으로 빠지지 않게 서보 최대치(180) 완전 밀착 (178 -> 180)
+DEFECTIVE_CUP_LIKE_NORMAL = False  # True: 모든 불량 종이컵을 벽 파지. False: 좁으면(세로) 몸통 파지, 넓으면(가로) 벽 파지
+DEFECTIVE_CUP_WIDE_MM = 55.0       # 가로 폭이 이 이상이면 그리퍼가 컵 안으로 빠지므로 정상 컵처럼 벽 파지(cup_grasp) 전환
 
 
 def is_cup_grasp(o):
     """정상 컵 테두리 벽 파지(cup_grasp)를 적용할지 여부."""
-    return o["cls"] == "cup" or (DEFECTIVE_CUP_LIKE_NORMAL and effective_cls(o) == "cup")
+    if o["cls"] == "cup":
+        return True
+    if effective_cls(o) == "cup":
+        if DEFECTIVE_CUP_LIKE_NORMAL:
+            return True
+        wmm = o.get("width_mm")
+        if wmm is not None and wmm >= DEFECTIVE_CUP_WIDE_MM:
+            return True
+        box = o.get("box")
+        if box and len(box) == 4 and (box[0] <= 5 or box[2] >= 635):
+            return True
+    return False
 
 
 def cup_grasp(o):
     """종이컵 전용: 컵이 그리퍼보다 넓으므로 몸통 대신 로봇 쪽 벽을 손가락 하나는 안, 하나는 밖으로 집는다."""
     import math
     g = o.get("cup")
-    if not g:
+    ox, oy = o.get("x"), o.get("y")
+    box = o.get("box")
+    clipped = bool(box and len(box) == 4 and (box[0] <= 5 or box[1] <= 10 or box[2] >= 635))
+    use_g = False
+    if g and not clipped:
+        rcx, rcy = g["rim_center"]
+        r_top = float(g.get("r_top", 0.0))
+        h = float(g.get("h", 0.0))
+        dist_ok = (ox is None or oy is None) or (math.hypot(rcx - ox, rcy - oy) <= 30.0)
+        if 20.0 <= r_top <= 45.0 and 50.0 <= h <= 95.0 and dist_ok:
+            use_g = True
+    if use_g:
+        cx, cy = g["rim_center"]
+        r_top = float(g["r_top"])
+        h = float(g["h"])
+    elif ox is not None and oy is not None:
+        # 화면 끝/상단 잘림 또는 cup_geometry 이상치일 때: 안정적인 바닥 중심 (x, y) + 실측 종이컵 치수(r=34, h=75) 사용
+        cx, cy = float(ox), float(oy)
+        r_top = 34.0
+        h = 75.0
+    else:
         return None
-    cx, cy = g["rim_center"]
     r = math.hypot(cx, cy) or 1.0
-    wx, wy = cx - cx / r * g["r_top"], cy - cy / r * g["r_top"]
-    z = max(25.0, g["h"] - CUP_BELOW_RIM)
+    wx, wy = cx - cx / r * r_top, cy - cy / r * r_top
+    z = max(25.0, h - CUP_BELOW_RIM)
     roll = 90.0 if FINGER_CLOSE == "lateral" else 0.0
     return wx, wy, z, CUP_GRIP, ROLL_SIGN * roll
 
