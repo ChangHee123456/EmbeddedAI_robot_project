@@ -1,136 +1,171 @@
-# DOFBOT VLA 시스템 전체 블록도
+# DOFBOT 프로젝트 전체 시스템 블록도 (비전 · 제어 · VLA 통합)
 
-2026-12-07 기준 최신 제어(`vlm_control_v3`), 비전(`v4_3` + 고정 ID), 통합 웹 UI(`webui_v2`)가 반영된 시스템 블록도입니다.  
-발표·보고서 용도에 따라 **버전 1(전체 통합 1장)** 또는 **버전 2(영역별 분리 3장)** 중 선택해서 사용할 수 있습니다.
+2026-12-07 기준 **비전(Vision) · 제어(Control) · VLA(언어·웹 UI)** 3개 파트를 모두 포함한 시스템 블록도입니다.  
+발표 자료나 보고서 용도에 따라 **버전 1(비전+제어+VLA 전체 통합 1장)** 또는 **버전 2(비전 / 제어 / VLA 파트별 분리 3장)** 중 골라 쓰실 수 있습니다.
 
 ---
 
-## 버전 1. 전체 통합 블록도 (End-to-End)
+## 버전 1. 전체 통합 블록도 (비전 + 제어 + VLA)
 
 ```mermaid
 flowchart TD
-    subgraph USER["사용자 · 노트북 PC (두뇌 / UI)"]
-        UI["사용자 입력 (웹 UI webui_v2 :8443 / CLI laptop_cmd.py)"]
-        CLR["되묻기 상태 관리 (취소어·새 명령 자동 초기화)"]
-        INSP["L5 외관 검사원 (inspector.py · 확대 Crop 불량 판정)"]
-        PLAN["L3~L5 VLM 계획기 (planner.py + system_prompt.txt · shape→real_cls)"]
-        VAL["계획 검증기 (validator.py · 스키마·도달성 검증)"]
+    subgraph TRAIN["오프라인 학습 · 경량화 파이프라인"]
+        DATA["데이터 수집 · Roboflow 라벨링 (7클래스: AA/ball/bita500/cup/defective/eraser/square)"]
+        COLAB["Google Colab YOLO11n 학습 (v1~v4_3 best.pt → ONNX opset=12)"]
+        TRT["Jetson Nano TensorRT FP16 변환 (v4_3.engine · ~30ms)"]
+        DATA --> COLAB --> TRT
+    end
+
+    subgraph VISION["1. 비전 파트 (Jetson Nano — 눈)"]
+        USB["USB 카메라 (640x480)"]
+        YCAM["실시간 검출 · 스트리밍 (yolo_cam_web.py :5000 · 박스 ID #N 표시)"]
+        CAL["호모그래피 · 형상 추정 (detect_bridge.py · 6마커 H.npy RMS 0.20mm · 불량 4종 형상)"]
+        SCAN["다중 시선 보강 (옆 시선 ±17° 회전 복원 · 상단 잘림 손목 +18° 뚜껑 재확인)"]
+        IDREG["고정 ID 출석부 (object_registry.py · 3프레임 잡음 제거 · C안 하이브리드 판정)"]
+        USB --> YCAM --> CAL --> SCAN --> IDREG
+    end
+
+    subgraph VLA["2. VLA · 언어 · 웹 UI 파트 (노트북 PC — 두뇌)"]
+        UI["통합 웹 UI (webui_v2 :8443 HTTPS · 음성/텍스트 · SSE 실시간 공유) / CLI (laptop_cmd.py)"]
+        INSP["L5 외관 검사원 (inspector.py · 확대 Crop 불량 판정 · NORMAL_ONLY_CLS)"]
+        PLAN["L3~L5 VLM 계획기 (planner.py + system_prompt.txt · Gemini → Ollama → 로컬 폴백)"]
+        VAL["계획 검증기 (validator.py · 스키마/도달성/중복 ID 검증)"]
         DEC{"판정 결과 (status)"}
-        REF["거절 (refuse · 위험 동작/없는 물체/제외 후 0개)"]
-        ASK["되묻기 (clarify · 박스 누락/정상·불량 혼합)"]
+        REF["안전 거절 (refuse · 위험 동작/없는 물체/제외 후 0개)"]
+        ASK["되묻기 (clarify · 박스 누락/정상·불량 혼합/자동 초기화)"]
+        UI --> INSP --> PLAN --> VAL --> DEC
+        DEC -- "refuse" --> REF
+        DEC -- "clarify" --> ASK --> UI
     end
 
-    subgraph VISION["Jetson Nano — L1 비전 · 인식"]
-        CAM["실시간 검출 (yolo_cam_web.py :5000 · YOLO11n TensorRT v4_3)"]
-        DET["좌표·형상 변환 (detect_bridge.py · H.npy 호모그래피 · 옆 시선 ±17°)"]
-        REG["고정 ID 출석부 (object_registry.py · C안 하이브리드 판정)"]
-    end
-
-    subgraph CTRL["Jetson Nano — L2 제어 · 파지 · 검증 (jetson_agent.py :5001)"]
-        AGENT["제어 에이전트 (/observe · /execute_step)"]
-        TYPE{"물체별 파지 분기 (sort_l2.py)"}
-        CUPW["정상 컵 / 가로·끝잘림 불량 컵 (cup_grasp · roll=90° · grip=180 · 잘림 시 바닥중심 폴백)"]
-        CUPN["세로 불량 컵 (몸통 파지 · roll=0° · z=30 · grip=170)"]
-        ERA["지우개 (roll=0° 고정 · z=8 · grip=170)"]
-        AA["건전지 (roll=0° 고정 · z=8 · grip=170 · 가로 시 -10mm 보정)"]
-        ETC["비타500 / 공 / 큐브 (전용 파지 · BITA_FWD / ROUND_FWD / SQUARE_ROLL)"]
-        ARM["로봇 팔 구동 (dofbot_arm.py + dofbot_kin.py · IK·크레인 운반)"]
+    subgraph CTRL["3. 제어 파트 (Jetson Nano — 팔 · 안전 계층)"]
+        AGENT["제어 에이전트 API (jetson_agent.py :5001 · /observe · /execute_step)"]
+        SORT["물체별 파지 전략 (sort_l2.py · 컵 벽/몸통 전환 · AA/eraser roll=0° · 가로 AA -10mm)"]
+        KIN["기구학 · 보정 (dofbot_kin.py + dofbot_arm.py · S1_ZERO=85° · CORR 17.5,0,8.5 · I2C 잠금)"]
+        MOVE["안전 구동 (수직 하강 · 둥근 물체 옆 접근 · 크레인 운반 s3=0 · 도착 확인)"]
         CHK{"파지 성공 검증"}
         RETRY["자동 재시도 (최대 3회)"]
-        DONE["좌/우 박스 배치 완료 (205x110mm 실측 슬롯)"]
+        BOX["좌/우 실측 박스 배치 완료 (205x110mm 5슬롯)"]
+        AGENT --> SORT --> KIN --> MOVE --> CHK
+        CHK -- "실패 (서보 빈손 g>=167 / 컵 제자리 60mm 잔류)" --> RETRY --> AGENT
+        CHK -- "성공" --> BOX
     end
 
-    UI --> CLR --> AGENT
-    CAM --> DET --> REG --> AGENT
-    AGENT -- "장면 JSON + 이미지 + Crop" --> INSP --> PLAN --> VAL --> DEC
-    DEC -- "refuse" --> REF
-    DEC -- "clarify" --> ASK --> CLR
+    TRT --> YCAM
+    IDREG --> AGENT
+    YCAM -- "MJPEG /video_feed" --> UI
+    AGENT -- "장면 JSON + 이미지 + Crop" --> UI
     DEC -- "ok (steps)" --> AGENT
-    AGENT --> TYPE
-    TYPE --> CUPW --> ARM
-    TYPE --> CUPN --> ARM
-    TYPE --> ERA --> ARM
-    TYPE --> AA --> ARM
-    TYPE --> ETC --> ARM
-    ARM --> CHK
-    CHK -- "실패 (서보 빈손 g>=167 / 컵 제자리 60mm 잔류)" --> RETRY --> AGENT
-    CHK -- "성공" --> DONE
 ```
 
 ---
 
-## 버전 2. 영역별 분리 블록도
+## 버전 2. 파트별 분리 블록도 (비전 / 제어 / VLA)
 
-### 2-1. 전체 시스템 아키텍처 (PC ↔ Jetson Nano)
-
-```mermaid
-flowchart LR
-    subgraph PC["노트북 PC (두뇌 · UI)"]
-        UI["웹 UI (webui_v2 :8443) / CLI (laptop_cmd.py)"]
-        VLM["VLM 계획·검증 (inspector.py → planner.py → validator.py)"]
-    end
-
-    subgraph JETSON["Jetson Nano (엣지 보드)"]
-        L1["L1 비전 (:5000 · YOLO11n TRT v4_3 + detect_bridge + object_registry)"]
-        L2["L2 제어 에이전트 (:5001 · jetson_agent + sort_l2 + dofbot_arm/kin)"]
-        HW["DOFBOT 6축 로봇 팔 + USB 카메라"]
-    end
-
-    UI --> VLM
-    VLM -- "HTTP /observe · /execute_step" --> L2
-    L1 -- "실시간 스트림 + 검출 결과" --> L2
-    L1 -- "MJPEG /video_feed" --> UI
-    L2 <--> HW
-```
-
----
-
-### 2-2. L3~L5 VLM 계획 · 안전 거절 · 되묻기 흐름도
+### 2-1. 비전(Vision) 파트 블록도
 
 ```mermaid
 flowchart TD
-    CMD["사용자 자연어 명령 입력"] --> NEW{"답변대기 중 새 명령/취소어?"}
-    NEW -- "취소어 (아니/취소/그만)" --> CANCEL["대기 초기화"]
-    NEW -- "완전한 새 명령 (15자+박스+동작어)" --> RESET["이전 대기 자동 해제"] --> OBS
-    NEW -- "일반 명령 / 되묻기 답변" --> OBS["장면 조회 (/observe) + shape→real_cls 보강"]
+    subgraph OFF["모델 학습 · 변환 (오프라인)"]
+        C1["이미지 수집 (collect.py / collection_web.py)"]
+        C2["Roboflow 라벨링 · 증강 (7종: AA, ball, bita500, cup, defective, eraser, square)"]
+        C3["Colab YOLO11n 학습 (v4_3 best.pt → ONNX opset=12)"]
+        C4["Jetson TensorRT FP16 빌드 (v4_3.engine · 25~35ms)"]
+        C1 --> C2 --> C3 --> C4
+    end
 
-    OBS --> COND{"불량·외관 키워드 포함?"}
-    COND -- "예" --> INSP["L5 확대 Crop 외관 검사 (inspector.py)"] --> PLAN
-    COND -- "아니오" --> PLAN["VLM 계획 생성 (planner.py + system_prompt.txt)"]
+    subgraph LIVE["실시간 검출 · 좌표화 (Jetson Nano)"]
+        V1["USB 카메라 640x480 입력"]
+        V2["yolo_cam_web.py (:5000) · TRT 추론 · /dev/shm/yolo_dets.json · #ID 오버레이"]
+        V3["detect_bridge.py · 6마커 ArUco 캘리브레이션 H.npy (RMS 0.20mm) → 로봇 좌표 (x,y)"]
+        V4["형상 · 컵 기하 추정 (infer_defective_shape 불량 4종 · cup_geometry)"]
+        V5["다중 시선 보정 (화면 끝 옆 시선 ±17° · 상단 잘림 손목 +18° 뚜껑 확인)"]
+        V6["object_registry.py · 위치 기반 고정 ID · 3프레임 오검출 제거 · C안 하이브리드 판정"]
+        V7["jetson_agent.py /observe 출력 (고정 ID · 좌표 · Crop · 주석 이미지)"]
+        V1 --> V2 --> V3 --> V4 --> V5 --> V6 --> V7
+    end
 
-    PLAN --> VAL["검증기 (validator.py · 스키마/도달성/중복 ID)"]
-    VAL --> ST{"status 분기"}
-    ST -- "refuse" --> R1["실행 거절 (위험 동작 · 없는 물체 · 제외 후 0개)"]
-    ST -- "clarify" --> C1["되묻기 (박스 누락 · 정상/불량 혼합 · 조건 분기 박스 누락)"] --> CMD
-    ST -- "ok" --> EXEC["단계별 실행 (/execute_step)"]
+    C4 --> V2
 ```
 
 ---
 
-### 2-3. L2 물체별 파지 · 실패 검증 흐름도
+### 2-2. 제어(Control) 파트 블록도
 
 ```mermaid
 flowchart TD
-    OBJ["파지 대상 선택 (고정 ID 기반 재관측)"] --> TYPE{"물체 형상 분류"}
+    IN["실행 요청 (/execute_step · object_id + target box)"] --> REOBS["고정 ID 기반 재관측 (최신 좌표·옆 시선 반영)"]
+    REOBS --> PLAN{"물체별 파지 전략 선택 (sort_l2.py)"}
 
-    TYPE -- "정상 컵 / 가로·끝잘림 불량 컵 (width>=55mm)" --> CUPW["벽 파지 cup_grasp (roll=90° · grip=180 · z=h-15)"]
-    CUPW --> CUPFB["상단·좌우 잘림 시 바닥중심 (x,y) + 실측 (r=34, h=75) 폴백"]
-    TYPE -- "세로 불량 컵 (width<55mm)" --> CUPN["몸통 파지 (roll=0° · z=30 · grip=170)"]
-    TYPE -- "지우개 (eraser)" --> ERA["수평 파지 (roll=0° 고정 · z=8 · grip=170)"]
-    TYPE -- "건전지 (AA)" --> AA{"배치 방향"}
-    AA -- "세로 배치" --> AAV["수평 파지 (roll=0° 고정 · z=8 · grip=170)"]
-    AA -- "가로 배치 (width>1.3*depth)" --> AAH["로봇 쪽 -10mm 보정 (AA_HORIZ_FWD) + roll=0° · z=8 · grip=170"]
-    TYPE -- "비타500 / 공 / 큐브" --> ETC["전용 파지 (bita500: z=60 grip=145 / ball: ROUND_FWD / square: SQUARE_ROLL)"]
+    PLAN -- "정상 컵 / 가로·끝잘림 불량 컵 (width>=55mm)" --> P1["벽 파지 cup_grasp (roll=90° · grip=180 · 잘림 시 바닥중심 r=34 h=75 폴백)"]
+    PLAN -- "세로 불량 컵 (width<55mm)" --> P2["몸통 파지 (roll=0° · z=30 · grip=170)"]
+    PLAN -- "지우개 (eraser)" --> P3["수평 파지 (roll=0° 고정 · z=8 · grip=170)"]
+    PLAN -- "건전지 (AA)" --> P4["수평 파지 (roll=0° 고정 · z=8 · grip=170 · 가로 시 -10mm 보정)"]
+    PLAN -- "비타500 / 공 / 큐브" --> P5["전용 파지 (bita500: z=60 grip=145 / ball: ROUND_FWD+5 / square: SQUARE_ROLL)"]
 
-    CUPFB --> VER_CUP["종이컵 전수 사후 검증 (LOOK 복귀 후 반경 60mm 제자리 잔류 확인)"]
-    CUPN --> VER_CUP
-    ERA --> VER_SRV["서보 빈손 판별 (EMPTY_MARGIN=3 · g>=167 이면 빈손)"]
-    AAV --> VER_SRV
-    AAH --> VER_SRV
-    ETC --> VER_SRV
+    P1 --> KIN
+    P2 --> KIN
+    P3 --> KIN
+    P4 --> KIN
+    P5 --> KIN
 
-    VER_CUP --> RES{"성공 여부"}
-    VER_SRV --> RES
-    RES -- "실패" --> RETRY["자동 재시도 (최대 3회)"] --> OBJ
-    RES -- "성공" --> BOX["좌/우 박스 슬롯 배치 완료"]
+    subgraph ARM_LAYER["기구학 · 구동 · 안전 계층 (dofbot_kin.py + dofbot_arm.py)"]
+        KIN["5축 IK 계산 (S1_ZERO=85° · CORR 17.5,0,8.5 · 작업영역/서보 한계 검사)"]
+        BUS["I2C 파일 락 (_BusLock) + 서보 명령 전송 · _check_grip 누락 방지"]
+        PICK["하강·파지 (수직 하강 move_vertical / 둥근 물체 옆 접근 pick_side)"]
+        CRANE["크레인 운반 ([s1, 135, 0, 55, 90] · ensure_pose 어깨 도착 확인)"]
+        KIN --> BUS --> PICK --> CRANE
+    end
+
+    CRANE --> DROP["좌/우 실측 박스 배치 (205x110mm · 5슬롯 순환 · 놓기 후 1.2초 대기)"]
+    DROP --> VER{"파지 성공 검증"}
+    VER -- "일반 물체: 서보 빈손 판별 (EMPTY_MARGIN=3 · g>=167)" --> RES
+    VER -- "종이컵 전수: LOOK 복귀 후 60mm 카메라 잔류 확인" --> RES
+    RES{"성공?"}
+    RES -- "실패" --> RETRY["자동 재시도 (최대 3회)"] --> REOBS
+    RES -- "성공" --> OK["완료 보고 및 슬롯 카운트 증가"]
+```
+
+---
+
+### 2-3. VLA · 언어 · 웹 UI 파트 블록도
+
+```mermaid
+flowchart TD
+    subgraph FRONT["사용자 인터페이스"]
+        WUI["통합 웹 UI (webui_v2 :8443 HTTPS · 음성 STT/텍스트 · SSE 실시간 목록 동기화 · 긴급정지)"]
+        CLI["콘솔 CLI (laptop_cmd.py · UTF-8/CP949 안전 입력 · MOCK/EXECUTE 모드)"]
+    end
+
+    subgraph STATE["대화 상태 관리"]
+        CHK_IN{"되묻기 답변대기 중?"}
+        CANC["취소어 (아니/취소/그만) → 대기 초기화"]
+        AUTO["새 전체 명령 (15자+박스+동작어) → 자동 초기화"]
+        COMB["기존 명령 + (추가 지정: 답변) 결합"]
+        CHK_IN -- "취소어" --> CANC
+        CHK_IN -- "새 명령" --> AUTO --> SCENE
+        CHK_IN -- "답변 / 일반 명령" --> COMB --> SCENE
+    end
+
+    subgraph BRAIN["L3~L5 추론 · 검증 파이프라인"]
+        SCENE["장면 수집 (/observe) + shape→real_cls 자동 보강"]
+        KWD{"외관/불량 키워드 포함?"}
+        INSP["L5 외관 검사원 (inspector.py · 확대 Crop + 정상 기준 비교 · NORMAL_ONLY_CLS)"]
+        LLM["VLM 계획기 (planner.py + system_prompt.txt · Gemini → Ollama → planner_local.py 폴백)"]
+        VAL["계획 검증기 (validator.py · JSON 스키마/도달성/중복 ID 검사 · 실패 시 1회 재요청)"]
+        ST{"status 분기"}
+        REF["거절 (refuse · 던지기/파손/서보조작/없는 물체/제외 후 0개)"]
+        ASK["되묻기 (clarify · 박스 누락/조건 분기 박스 누락/정상·불량 혼합)"]
+        EXEC["실행 요청 (/execute_step 순차 호출 + 결과 보고)"]
+        SCENE --> KWD
+        KWD -- "예" --> INSP --> LLM
+        KWD -- "아니오" --> LLM
+        LLM --> VAL --> ST
+        ST -- "refuse" --> REF
+        ST -- "clarify" --> ASK --> CHK_IN
+        ST -- "ok" --> EXEC
+    end
+
+    WUI --> CHK_IN
+    CLI --> CHK_IN
 ```
