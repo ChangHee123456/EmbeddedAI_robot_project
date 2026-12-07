@@ -448,7 +448,7 @@ def main():
             else:
                 print("사용법: /retries 2  (현재: %d회 재시도)" % retries)
             continue
-        if line == "/cancel":
+        if line == "/cancel" or (pending_cmd and line.lower() in ("아니", "아니요", "아니오", "취소", "그만", "안해", "안 해", "no", "cancel")):
             pending_cmd = None
             print("이전 되묻기 대기를 취소했습니다.")
             continue
