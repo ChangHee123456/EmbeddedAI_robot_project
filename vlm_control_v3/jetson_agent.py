@@ -913,9 +913,7 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     eff_real = real_cls or o.get("real_cls") or o.get("shape")
     if eff_real:
         o_eff["real_cls"] = eff_real
-    use_normal_cup = (o["cls"] == "cup") or (
-        o["cls"] == "defective" and eff_real == "cup" and getattr(sort_l2, "DEFECTIVE_CUP_LIKE_NORMAL", False)
-    )
+    use_normal_cup = sort_l2.is_cup_grasp(o_eff)
     if o_eff["cls"] == "defective" and eff_real in sort_l2.GRASP:
         if eff_real != "cup" or use_normal_cup:
             o_eff["cls"] = eff_real
@@ -926,6 +924,12 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     if use_normal_cup and not o_eff.get("cup") and o_eff.get("box"):
         g_cup = detect_bridge.cup_geometry(detect_bridge.load_H(), o_eff["box"], detect_bridge.HEIGHT["cup"])
         if g_cup:
+            vdeg = o_eff.get("view_deg")
+            if vdeg and g_cup.get("rim_center"):
+                va = math.radians(vdeg)
+                vc, vs = math.cos(va), math.sin(va)
+                rx, ry = g_cup["rim_center"]
+                g_cup["rim_center"] = (round(rx * vc - ry * vs, 1), round(rx * vs + ry * vc, 1))
             o_eff["cup"] = g_cup
     cg = sort_l2.cup_grasp(o_eff) if use_normal_cup else None
     if cg:
@@ -1027,6 +1031,22 @@ def pick_and_place_to_box(o, box, z_offset=0.0, real_cls=None):
     if not arm.move_vertical(dx, dy, drop_z, drop_z + 50, drop_plan[1], steps=3, roll=roll):
         arm.move_xyz(dx, dy, drop_z + 50, roll)     # 같은 기울기로 못 들면 기울기 자유로 위로
     arm.move_pose([drop_s1, arm.CARRY_S2, 0, 55, 90], 1500)
+    if sort_l2.effective_cls(o_eff) == "cup" and o.get("x") is not None and o.get("y") is not None:
+        # 종이컵(정상·불량)은 벽이 얇아 서보 각도로 빈손 판별이 부정확 -> LOOK 복귀 후 원래 자리에 컵이 남았는지 카메라로 확인
+        arm.move_pose_checked(arm.LOOK, 1500)
+        try:
+            after_objs = detect_bridge.detect(settle=0.4, frames=2)
+            still_there = any(
+                a.get("x") is not None and a.get("y") is not None
+                and a.get("cls") in ("cup", "defective")
+                and math.hypot(a["x"] - o["x"], a["y"] - o["y"]) <= 60.0
+                for a in after_objs
+            )
+            if still_there:
+                sort_l2.diag_log(o_eff, box, z, grip, roll, rnd, False, "종이컵 제자리 잔류(파지 실패)", g, src="agent")
+                return False, "종이컵 파지 실패 감지 (원래 자리에 그대로 남아있음)", None
+        except Exception as e:
+            print("[종이컵 확인] 재관측 오류(무시):", e)
     return True,"%s 슬롯#%d (%d, %d) 완료 (그리퍼 %s)" % (box, slot_idx, dx, dy, g), [dx, dy]
 
 
