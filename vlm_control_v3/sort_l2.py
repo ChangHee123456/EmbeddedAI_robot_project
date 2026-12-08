@@ -127,7 +127,7 @@ def grasp_of(o):
     return z, grip, rnd
 
 
-ELONG_CLS = ("defective", "bita500")   # 12/7: AA/eraser 는 손목 회전 시 기울기 높이차·우측 각도 어긋남으로 전패 -> roll=0 고정
+ELONG_CLS = ("defective",)   # 12/7: AA/eraser roll=0 고정; 12/8: bita500(세워진 병) 상단 잘림 시 roll=83도 회전 방지
 ELONG_RATIO = 1.5
 FINGER_CLOSE = "lateral"
 SQUARE_ROLL = os.environ.get("SQUARE_ROLL", "1") == "1"   # 2026-12-04: 정육면체 손목을 면 방향에 맞춤 (0 이면 예전처럼 회전 0)
@@ -168,6 +168,8 @@ def roll_of(o):
             th = -math.degrees(math.atan2(o["y"], o["x"]))
         r = (th + 45.0) % 90.0 - 45.0
         return round(ROLL_SIGN * r, 1)
+    if effective_cls(o) == "bita500":
+        return 0.0
     if o["cls"] not in ELONG_CLS or is_round(o) or o["box"][3] - o["box"][1] > TALL_PX:
         return 0.0
     if o.get("axis_deg") is not None and (o.get("elong") or 0) >= AXIS_ELONG:
