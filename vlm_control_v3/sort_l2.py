@@ -91,9 +91,9 @@ ROUND_FWD = 5.0
 
 
 def effective_cls(o):
-    """파지법 선택용 실제 형상 클래스. defective 는 shape/real_cls 가 있으면 그 형상을 따른다."""
+    """파지법 선택용 실제 형상 클래스. defective 는 VLM 판정(real_cls)을 우선하고 없으면 픽셀 추정(shape)을 따른다."""
     if o["cls"] == "defective":
-        return o.get("shape") or o.get("real_cls") or "defective"
+        return o.get("real_cls") or o.get("shape") or "defective"
     return o["cls"]
 
 
