@@ -241,7 +241,12 @@ def inspect_scene_objects(objects, provider=None, model=None):
         # YOLO가 이미 defective로 검출한 물체는 VLM이 각도 때문에 정상으로 뒤집지 않도록 불량 유지
         elif o.get("cls") == "defective" and not defect:
             defect = True
-            default_kind = "stain" if real_cls == "square" else ("no_cap" if real_cls == "bita500" else "dent")
+            if real_cls == "square":
+                default_kind = "stain"
+            elif real_cls == "bita500":
+                default_kind = "label_damage" if res.get("has_cap") is True else "no_cap"
+            else:
+                default_kind = "dent"
             kinds = [default_kind]
         o["has_cap"] = res.get("has_cap")
         o["has_label"] = res.get("has_label")
