@@ -126,11 +126,11 @@ def build(scene, jitter=0.0, seed=None):
     return xml, items
 
 
-# 2026-12-07: 실물 박스 (안쪽 205 x 110, 벽 높이 66, 긴 쪽 앞뒤). 가운데는 vlm_control_v3/sort_l2.BOX_CENTER 와 같게.
+# 2026-12-07: 실물 박스 (안쪽 205 x 110, 벽 높이 50 (12/8 잘라 낮춤), 긴 쪽 앞뒤). 가운데는 vlm_control_v3/sort_l2.BOX_CENTER 와 같게.
 # SIM_BOXES=1 일 때만 넣는다 (예전 결과와 비교할 땐 끔). 벽이 없으면 위에서 놓은 물체가 굴러 나가 실패로 판정됨
-BOX_CENTERS = [(15.0, 168.0), (25.0, -168.0)]
+BOX_CENTERS = [(32.5, 215.0), (32.5, -200.0)]   # 12/8 실측
 BOX_IN = (205.0, 110.0)
-BOX_H, BOX_T = 66.0, 4.0
+BOX_H, BOX_T = 50.0, 4.0
 
 
 def boxes_xml():
